@@ -925,7 +925,7 @@ function openDetail(i,tab){if(tab)dTab=tab;if(i!==dCur)pend=null;dCur=i;const s=
       <div class="dl">${row('原料编码',`<span class="mono">${r.code}</span>`)}${row('原料名称',esc(r.name)+'<br><span class="fh">'+esc(r.en)+'</span>')}${row('计量单位',r.unit)}${row('净含量','1'+r.unit)}${row('使用它的商品',users.length+' 个'+(users.length>1?'：'+users.map(x=>esc(x.name)).join('、'):''))}
       ${row('状态',swH(r.status==='启用',"ask('rawStatus')",selfI,NOP,r.status))}${row('是否可采',swH(r.purch==='是',"ask('rawPurch')",selfI,NOP,r.purch==='是'?'可采':'不可采'))}${row('创建方式','原料采购')}
       ${row('效期管理',rb.validP)}${row('保质期',rb.period?rb.period+rb.periodUnit:'—')}${extRows(ext(r),row)}</div>${zone==='raw'?cb:''}</div>
-      <div class="dsec"><h4>成品货品与 BOM</h4><table><thead><tr><th>成品货品编码</th><th>成品名称</th><th>净含量</th><th>计量单位</th><th>是否可采</th><th>成品状态</th><th>BOM 编号</th><th>原料用量 → 成品</th><th>BOM 状态</th>${self?'<th style="width:90px">操作</th>':''}</tr></thead><tbody>`+
+      <div class="dsec"><h4 style="display:flex;align-items:center">成品货品与 BOM${self?`<span style="margin-left:auto;font-weight:400">${selfI?`<button class="lk" onclick="rvOpen()">改为成品采购</button>`:NOPERM('货品操作')+'改为成品采购</span>'}</span>`:''}</h4>${rvPanel(s)}<table><thead><tr><th>成品货品编码</th><th>成品名称</th><th>净含量</th><th>计量单位</th><th>是否可采</th><th>成品状态</th><th>BOM 编号</th><th>原料用量 → 成品</th><th>BOM 状态</th>${self?'<th style="width:90px">操作</th>':''}</tr></thead><tbody>`+
       s.skus.map(k=>{const pd=k.itemStatus==='待启用',off=k.itemStatus==='停用',lock=k.bomStatus==='废弃',bOff=k.bomStatus==='禁用';return`<tr><td class="mono">${k.item}</td><td>${esc(skuNameOf(s,k))}</td><td>${fmtQty(k.qty)}${s.stockUnit}</td><td>${k.su}</td><td>${swH(false,'',false,'原料做的成品固定不可采','不可采')}</td>
         <td>${lock?'<span class="tag tgr">已停用规格</span>':pd?swH(false,`ask('finEnable','${k.sku}')`,selfI,NOP,'待启用'):swH(!off,`ask('finStatus','${k.sku}')`,selfI,NOP,off?'停用':'启用')}</td>
         <td class="mono">${k.bom}</td><td>${fmtQty(k.qty)} ${s.stockUnit} → 1 ${k.su}</td><td>${lock?'<span class="tag tgr">废弃</span>':bOff?'<span class="tag tgr">禁用</span>':'<span class="tag tg">启用</span>'}</td>
@@ -944,7 +944,7 @@ function openDetail(i,tab){if(tab)dTab=tab;if(i!==dCur)pend=null;dCur=i;const s=
   $('mask').classList.add('on');$('dwDetail').classList.add('on')}
 /* 开关：on=开，act=点击动作，can=能否操作，tip=不能操作时的原因 */
 const swH=(on,act,can,tip,label)=>`<span style="white-space:nowrap"><button class="sw ${on?'on':''}" ${can?`onclick="${act}"`:'disabled'} title="${can?'':esc(tip||'')}"></button><span class="swl">${label}</span></span>`;
-function closeDetail(){AI_ASK=null;CV=null;$('dwDetail').classList.remove('on');if(!$('dwForm').classList.contains('on'))$('mask').classList.remove('on')}
+function closeDetail(){AI_ASK=null;CV=null;RV=null;$('dwDetail').classList.remove('on');if(!$('dwForm').classList.contains('on'))$('mask').classList.remove('on')}
 
 /* ============ 货品字段：100% 对齐 SCM 线上「编辑货品」页 h5-ddxm-intl-scm@b0ed4072 src/views/commodity/product-create.vue ============ */
 const VENDORS=['示例供应商 A','示例供应商 B','示例供应商 C'];   /* 仅「货品批量操作 › 批量设置默认供应商」用（SCM /admin/item/batch/setDefaultVendor） */
@@ -1130,15 +1130,52 @@ function pdMedia(value,empty='未上传'){
  return urls.length?'<div class="pd-images">'+urls.map((u,i)=>`<a href="${esc(u)}" aria-label="查看第 ${i+1} 张图片，共 ${urls.length} 张" data-image-index="${i}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="图片 ${i+1}"></a>`).join('')+(urls.length>3?`<button type="button" class="pd-media-more" aria-label="查看全部 ${urls.length} 张图片">+${urls.length-3}</button>`:'')+'</div>':`<span class="pd-empty">${empty}</span>`;
 }
 
+/* ============ 非标品改为成品采购（11-30 用户定做法） ============
+   选一个规格当标品货品：该成品改为可采、成品采购，禁用它和原料的 BOM（禁用不是废弃，改回原料加工时重新启用），商品变标品。
+   · 其他在用规格改绑到这个货品，1 份扣「规格数量 ÷ 基准规格数量」个（须为整数）；它们原来的成品停用、BOM 禁用
+   · 前提：其他规格的成品库存为 0；没有进行中的加工任务
+   · SKU 编码、报价单不变；多退少补自动关掉（标品不支持）；原料不动（共用的照常给别的商品用） */
+let RV=null;
+function rvLive(s){return s.skus.filter(k=>k.bomStatus!=='废弃')}
+function rvOpen(){const s=SPUS[dCur],live=rvLive(s);const base=live.slice().sort((a,b)=>Number(a.qty)-Number(b.qty))[0];RV={spu:s.spu,base:base&&base.sku};pend=null;CV=null;openDetail(dCur,'货品')}
+function rvClose(){RV=null;openDetail(dCur,'货品')}
+function rvSet(v){RV.base=v;const pos=$('dBody').scrollTop;openDetail(dCur,'货品');$('dBody').scrollTop=pos}
+function rvChecks(s,b){const live=rvLive(s),bad=live.filter(k=>!Number.isInteger(+(Number(k.qty)/Number(b.qty)).toFixed(6))),stock=live.filter(k=>k!==b&&(k.finStock||0)>0);
+  return[{ok:!bad.length,t:'其他规格是基准规格的整数倍',v:bad.length?bad.map(k=>`${fmtQty(k.qty)}${s.stockUnit} ÷ ${fmtQty(b.qty)}${s.stockUnit} 不是整数`).join('；'):'是'},
+    {ok:!stock.length,t:'其他规格的成品库存为 0',v:stock.length?stock.map(k=>`${k.item} 还有 ${k.finStock} ${k.su}`).join('；')+'，卖完再改':'是'},
+    {ok:!s.processing,t:'没有进行中的加工任务',v:s.processing?'有加工任务未完成':'无'}]}
+function rvPanel(s){if(!RV||RV.spu!==s.spu)return'';const live=rvLive(s),b=live.find(k=>k.sku===RV.base);if(!b)return'';const ck=rvChecks(s,b),ok=ck.every(x=>x.ok),u=b.su;
+  let h=`<div class="confirm" style="display:block;line-height:1.9;margin:8px 0 12px"><b>改为成品采购</b>：选一个规格当标品货品，改为可采、禁用它和原料的 BOM，商品变成标品。SKU 编码、报价单都保留；之后可以再改回原料加工（重新启用 BOM）。
+    <div style="margin:6px 0;display:flex;gap:16px;flex-wrap:wrap;align-items:center">基准规格：${live.map(k=>`<label><input type="radio" name="rvb" ${k===b?'checked':''} onchange="rvSet('${k.sku}')"> ${esc(skuNameOf(s,k))}</label>`).join('')}</div>
+    <div style="margin:6px 0">${ck.map(x=>`<div>${x.ok?'<span style="color:var(--p)">✓</span>':'<span style="color:var(--r)">✗</span>'} ${x.t}<span class="fh" style="margin-left:8px">${esc(x.v)}</span></div>`).join('')}</div>`;
+  if(!ok)return h+`<div style="color:var(--r)">不满足上面的条件，不能改。</div><div style="margin-top:8px"><button class="btn sm" onclick="rvClose()">关闭</button></div></div>`;
+  const st=live.some(k=>k.st);
+  h+=`<div style="margin:4px 0">标品货品 = <span class="mono">${b.item}</span>（单件净含量 ${fmtQty(b.qty)} ${s.stockUnit} / ${u}，库存单位 ${u}），改为<b>成品采购、可采</b>；商品属性 非标品 → 标品。原料「${esc((rawBy(s.rawCode)||{}).name||'')}」不动${spusOfRaw(s.rawCode).length>1?`，还给另外 ${spusOfRaw(s.rawCode).length-1} 个商品用`:''}。</div>
+    <table style="margin:6px 0;background:#fff"><thead><tr><th>SKU</th><th>改前</th><th>改后绑定</th><th>原成品</th><th>BOM</th><th>改后 SKU 名称</th></tr></thead><tbody>`+
+    live.map(k=>{const r=Math.round(Number(k.qty)/Number(b.qty));return`<tr><td class="mono">${k.sku}</td><td>${esc(skuNameOf(s,k))}${k.st?'<br><span class="fh" style="margin:0">多退少补：开 → 关</span>':''}</td>
+      <td>${k===b?`标品货品 <span class="mono">${b.item}</span>，1 份扣 1 ${u}`:`改绑 <span class="mono">${b.item}</span>，1 份扣 ${r} ${u}`}</td>
+      <td>${k===b?'保留，改为可采':`<span class="mono">${k.item}</span> 停用`}</td><td><span class="mono">${k.bom}</span> 禁用</td>
+      <td>${esc(k===b?`${s.name} 1${u}`:k.su===u?`${s.name} ${r}${u}`:`${s.name} ${r}${u}/${k.su}`)}</td></tr>`}).join('')+`</tbody></table>
+    <div class="fh" style="margin:0">${st?'标品不支持多退少补，开着的规格会自动关掉；':''}基准成品现有库存照常卖，之后按采购补货。</div>
+    <div style="margin-top:8px;display:flex;gap:8px"><button class="btn sm pr" onclick="rvDo()">确认改为成品采购</button><button class="btn sm" onclick="rvClose()">取消</button></div></div>`;
+  return h}
+function rvDo(){const s=SPUS[dCur],live=rvLive(s),b=live.find(k=>k.sku===RV.base);if(!rvChecks(s,b).every(x=>x.ok))return;const u=b.su,raw=s.rawCode;
+  s.std={minPack:u,net:fmtQty(b.qty),netUnit:s.stockUnit,stockIsPack:'是',stockUnit:u,packQty:'',item:b.item,bcrs:'否',status:b.itemStatus==='停用'?'停用':'启用',purch:'是',openPO:0};
+  live.forEach(k=>{const r=Math.round(Number(k.qty)/Number(b.qty));k._ns={raw,item:k.item,bom:k.bom,qty:k.qty,su:k.su,base:k===b};
+    log(s,'货品',k.bom,'禁用 BOM（改为成品采购）');if(k!==b)log(s,'货品',k.item,'停用成品（改为成品采购，SKU 改绑 '+b.item+'）');
+    Object.assign(k,{qty:String(r),su:k===b||k.su===u?'':k.su,st:false});delete k.item;delete k.bom;delete k.itemStatus;delete k.bomStatus});
+  log(s,'货品',b.item,'改为成品采购：非标品成品 → 标品货品，可采');log(s,'商品',s.spu,'商品属性 非标品 → 标品（改为成品采购）');
+  s._nsBefore={rawCode:raw,stockUnit:s.stockUnit};delete s.rawCode;delete s.stockUnit;s.attr='标品';
+  RV=null;toast('已改为成品采购');renderList();openDetail(dCur,'货品')}
 /* ============ 标品改为原料加工（11-30 原型，待拍板） ============
    已建好的成品采购标品，改成由原料加工；支持多规格（11-30 用户定）：
    · 前提：净含量单位是 g / kg（BOM 用量按净含量自动算，不让人填）；有一个「1 库存单位」的规格接住原货品和现有库存；没有未完成的采购单
    · 1 库存单位的规格：沿用原货品（编码、库存不变），改成原料制造的成品
    · 其他规格：各新建 1 个成品，计量单位 = 该规格售卖单位，BOM 用量 = 规格数量 × 每库存单位净含量；新成品库存从 0 开始，加工后才有货
-   · SKU 编码、报价单不变；原料可新建或选已有原料（一个原料可以供多个商品）；不能改回成品采购 */
+   · SKU 编码、报价单不变；原料可新建或选已有原料（一个原料可以供多个商品）；之前改为成品采购时禁用的成品 / BOM 直接重新启用，不新建 */
 let CV=null;
 const KG={kg:1000,g:1};
-function cvOpen(){const s=SPUS[dCur];CV={spu:s.spu,mode:'新建',raw:''};pend=null;openDetail(dCur,'货品')}
+function cvOpen(){const s=SPUS[dCur];RV=null;const prev=s._nsBefore&&rawBy(s._nsBefore.rawCode);CV={spu:s.spu,mode:prev?'已有':'新建',raw:prev?prev.code:''};pend=null;openDetail(dCur,'货品')}
 function cvClose(){CV=null;openDetail(dCur,'货品')}
 function cvSet(k,v){CV[k]=v;const pos=$('dBody').scrollTop;openDetail(dCur,'货品');$('dBody').scrollTop=pos}
 function cvPer(d,unit){const per=d.stockIsPack==='是'?Number(d.net):Number(d.net)*Number(d.packQty||0);return per*KG[d.netUnit]/KG[unit]}
@@ -1149,8 +1186,9 @@ function cvChecks(s){const d=s.std,one=s.skus.find(k=>cvOne(d,k));
     {ok:!(d.openPO>0),t:'没有未完成的采购单',v:d.openPO>0?`有 ${d.openPO} 张未收货完成，收完或取消后再改`:'无'}]}
 function cvPlan(s,unit){const d=s.std,per=cvPer(d,unit);return s.skus.map(k=>{const keep=cvOne(d,k);const su=keep?d.stockUnit:(k.su||d.stockUnit);
   return{k,keep,su,use:+(per*Number(k.qty)).toFixed(3),name:`${s.name} ${fmtQty(+(per*Number(k.qty)).toFixed(3))}${unit}/${su}`}})}
+function cvOld(x,raw){const o=x.k._ns;return !!(o&&raw&&o.raw===raw.code&&fmtQty(o.qty)===fmtQty(x.use)&&o.su===x.su)}
 function cvPanel(s){if(!CV||CV.spu!==s.spu||!s.std)return'';const d=s.std,ck=cvChecks(s),ok=ck.every(x=>x.ok);
-  let h=`<div class="confirm" style="display:block;line-height:1.9;margin:8px 0 12px"><b>改为原料加工</b>：SKU 编码、报价单都保留，每个规格改成由原料加工的成品。改完不能改回成品采购。
+  let h=`<div class="confirm" style="display:block;line-height:1.9;margin:8px 0 12px"><b>改为原料加工</b>：SKU 编码、报价单都保留，每个规格改成由原料加工的成品。之后可以用「改为成品采购」改回。
     <div style="margin:6px 0">${ck.map(x=>`<div>${x.ok?'<span style="color:var(--p)">✓</span>':'<span style="color:var(--r)">✗</span>'} ${x.t}<span class="fh" style="margin-left:8px">${esc(x.v)}</span></div>`).join('')}</div>`;
   if(!ok)return h+`<div style="color:var(--r)">不满足上面的条件，不能改。</div><div style="margin-top:8px"><button class="btn sm" onclick="cvClose()">关闭</button></div></div>`;
   const cand=RAWS.filter(r=>r.cat===s.cat&&KG[r.unit]&&r.status!=='停用');
@@ -1160,20 +1198,23 @@ function cvPanel(s){if(!CV||CV.spu!==s.spu||!s.std)return'';const d=s.std,ck=cvC
     <label><input type="radio" name="cvm" ${CV.mode==='已有'?'checked':''} ${cand.length?'':'disabled'} onchange="cvSet('mode','已有')"> 选择已有原料${cand.length?'':'（同类目没有可选原料）'}</label>
     ${CV.mode==='已有'?`<select style="width:280px" onchange="cvSet('raw',this.value)"><option value="">请选择同类目原料</option>${cand.map(r=>`<option value="${r.code}" ${r.code===CV.raw?'selected':''}>${esc(r.name)}（${r.code}，${r.unit}，${spusOfRaw(r.code).length} 个商品在用）</option>`).join('')}</select>`:''}</div>`;
   if(!raw)return h+`<div style="margin-top:8px;display:flex;gap:8px"><button class="btn sm pr" disabled>确认改为原料加工</button><button class="btn sm" onclick="cvClose()">取消</button></div></div>`;
-  const plan=cvPlan(s,raw.unit),nNew=plan.filter(x=>!x.keep).length;
+  const plan=cvPlan(s,raw.unit),nNew=plan.filter(x=>!x.keep&&!cvOld(x,raw)).length,nBom=plan.filter(x=>!cvOld(x,raw)).length,nRe=plan.length-nBom;
   h+=`<div style="margin:4px 0">${CV.mode==='新建'?`新建原料「${esc(raw.name)}」，计量单位 ${raw.unit}（取净含量单位）`:`挂到已有原料「${esc(raw.name)}」<span class="mono">${raw.code}</span>`}；商品属性 标品 → 非标品（库存单位 ${raw.unit}）；BOM 用量 = 规格数量 × 每 ${d.stockUnit} 净含量 ${fmtQty(+cvPer(d,raw.unit).toFixed(3))}${raw.unit}，系统算。</div>
-    <table style="margin:6px 0;background:#fff"><thead><tr><th>SKU</th><th>改前</th><th>成品货品</th><th>BOM（新建）</th><th>改后 SKU 名称</th><th>库存</th></tr></thead><tbody>`+
+    <table style="margin:6px 0;background:#fff"><thead><tr><th>SKU</th><th>改前</th><th>成品货品</th><th>BOM</th><th>改后 SKU 名称</th><th>库存</th></tr></thead><tbody>`+
     plan.map(x=>`<tr><td class="mono">${x.k.sku}</td><td>${esc(skuNameOf(s,x.k))}<br><span class="fh" style="margin:0">1 份扣原货品 ${x.k.qty} ${d.stockUnit}</span></td>
-      <td>${x.keep?`沿用原货品 <span class="mono">${d.item}</span><br><span class="fh" style="margin:0">改为原料制造、固定不可采</span>`:`新建成品（1 ${x.su}）<br><span class="fh" style="margin:0">原料制造、固定不可采</span>`}</td>
-      <td><b>${fmtQty(x.use)} ${raw.unit}</b> 原料 → <b>1 ${x.su}</b></td><td>${esc(x.name)}</td>
+      <td>${x.keep?`沿用原货品 <span class="mono">${d.item}</span><br><span class="fh" style="margin:0">改为原料制造、固定不可采</span>`:cvOld(x,raw)?`重新启用原成品 <span class="mono">${x.k._ns.item}</span>`:`新建成品（1 ${x.su}）<br><span class="fh" style="margin:0">原料制造、固定不可采</span>`}</td>
+      <td><b>${fmtQty(x.use)} ${raw.unit}</b> 原料 → <b>1 ${x.su}</b>${cvOld(x,raw)?`<br><span class="fh" style="margin:0">重新启用 <span class="mono">${x.k._ns.bom}</span></span>`:''}</td><td>${esc(x.name)}</td>
       <td>${x.keep?'现有库存照常卖':'从 0 开始，加工后才有货；没货时按库存不足自动下架'}</td></tr>`).join('')+`</tbody></table>
-    <div class="fh" style="margin:0">之后原货品不能再采购，补货靠原料加工。${nNew?`将新建 ${nNew} 个成品、`:''}${plan.length} 条 BOM。</div>
+    <div class="fh" style="margin:0">之后原货品不能再采购，补货靠原料加工。${nNew?`将新建 ${nNew} 个成品、`:''}${nBom?`新建 ${nBom} 条 BOM`:''}${nBom&&nRe?'，':''}${nRe?`重新启用 ${nRe} 条 BOM`:''}。</div>
     <div style="margin-top:8px;display:flex;gap:8px"><button class="btn sm pr" onclick="cvDo()">确认改为原料加工</button><button class="btn sm" onclick="cvClose()">取消</button></div></div>`;
   return h}
 function cvDo(){const s=SPUS[dCur],d=s.std;if(!cvChecks(s).every(x=>x.ok))return;let rc=CV.raw;
   if(CV.mode==='新建'){rc=code('item');RAWS.push({code:rc,name:s.name+'原料',en:s.en+' Raw',unit:d.netUnit,cat:s.cat,status:'启用',purch:'是'});log(s,'货品',rc,'新建原料（标品改为原料加工）')}
   const raw=rawBy(rc),plan=cvPlan(s,raw.unit);
-  plan.forEach(x=>{const item=x.keep?d.item:code('item');
+  plan.forEach(x=>{const old=x.k._ns&&x.k._ns.raw===rc&&fmtQty(x.k._ns.qty)===fmtQty(x.use)&&x.k._ns.su===x.su?x.k._ns:null;
+    if(old){Object.assign(x.k,{qty:String(x.use),su:x.su,st:false,item:old.item,bom:old.bom,itemStatus:'启用',bomStatus:'启用'});delete x.k._ns;
+      log(s,'货品',old.bom,'重新启用 BOM（改回原料加工）');if(!old.base)log(s,'货品',old.item,'重新启用成品（改回原料加工）');return}
+    const item=x.keep?d.item:code('item');
     Object.assign(x.k,{qty:String(x.use),su:x.su,st:false,item,bom:code('BM'),itemStatus:x.keep&&d.status==='停用'?'停用':'启用',bomStatus:'启用'});
     log(s,'货品',item,x.keep?`改为原料加工：标品 → 非标品成品，原料制造，固定不可采，挂原料 ${rc}`:`新建成品（标品改为原料加工），对应 ${x.k.sku}`);
     log(s,'货品',x.k.bom,`新建 BOM：${fmtQty(x.use)} ${raw.unit} 原料 → 1 ${x.su}`)});
