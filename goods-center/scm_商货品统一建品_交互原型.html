@@ -936,7 +936,7 @@ function openDetail(i,tab){if(tab)dTab=tab;if(i!==dCur)pend=null;dCur=i;const s=
       <div class="dsec"><h4>绑定的 SKU</h4><table><thead><tr><th>SKU 编码</th><th>SKU 名称</th><th>1 份扣减货品库存</th><th>SKU 状态</th></tr></thead><tbody>`+
       s.skus.map(k=>`<tr><td class="mono">${k.sku}</td><td>${esc(skuNameOf(s,k))}</td><td>${k.qty} ${d.stockUnit}</td><td>${stTagK(k.status)}</td></tr>`).join('')+`</tbody></table></div>`+whBlock(s)+logsBlock(s,'货品')}
   $('dBody').innerHTML=h;{const c=$('dBody').querySelector('.confirm');if(c)c.scrollIntoView({block:'nearest'})}
-  $('dFt').innerHTML=`<button class="btn" onclick="closeDetail()">关闭</button>${selfP?`<button class="btn pr" onclick="closeDetail();openEdit(${i})">编辑商品</button>`:''}`;
+  $('dFt').innerHTML=`<button class="btn" onclick="closeDetail()">关闭</button>${selfP?`<button class="btn pr" onclick="closeDetail();openEdit(${i})">编辑</button>`:''}`;
   $('mask').classList.add('on');$('dwDetail').classList.add('on')}
 /* 开关：on=开，act=点击动作，can=能否操作，tip=不能操作时的原因 */
 const swH=(on,act,can,tip,label)=>`<span style="white-space:nowrap"><button class="sw ${on?'on':''}" ${can?`onclick="${act}"`:'disabled'} title="${can?'':esc(tip||'')}"></button><span class="swl">${label}</span></span>`;
