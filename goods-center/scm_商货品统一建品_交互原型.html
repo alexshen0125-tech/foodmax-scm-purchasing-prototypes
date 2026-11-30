@@ -691,8 +691,8 @@ function renderForm(){const sc=$('fBody').scrollTop;const ed=F.mode==='edit';
 
   /* ④ 展示配置 */
   h+=`<div class="sec"><div class="sec-hd"><span class="no">${F.attr?4:3}</span>展示配置</div><div class="sec-bd"><div class="g2">
-    <div class="fr"><label class="fl"><span class="rq">*</span>商品主图<span class="hint">拖动调整顺序；第 1 张须为白底图，同时作货品图片。至少 800×800，单张 ≤8M，最多 15 张</span></label><div class="thumbs">${thumbs('imgs')}${F.imgs<15?`<div class="up" onclick="F.imgs++;renderForm()">＋<span>上传主图</span></div>`:''}</div>${E(!F.imgs&&'请至少上传一张商品主图')}</div>
-    <div class="fr"><label class="fl">商品详情<span class="hint">拖动调整顺序；所有规格共用。宽 750-1242px，限高 2000px，单张 ≤8M，最多 10 张</span></label><div class="thumbs">${thumbs('dimgs')}${F.dimgs<10?`<div class="up" onclick="F.dimgs++;renderForm()">＋<span>上传详情图</span></div>`:''}</div></div>
+    <div class="fr"><label class="fl"><span class="rq">*</span>商品主图<span class="hint">拖动调整顺序；第 1 张请用白底图（系统不校验），同时作货品图片。至少 800×800，单张 ≤8M，最多 15 张</span></label><div class="thumbs">${thumbs('imgs')}${F.imgs<15?`<div class="up" onclick="F.imgs++;renderForm()">＋<span>上传主图</span></div>`:''}</div>${E(!F.imgs&&'请至少上传一张商品主图')}</div>
+    <div class="fr"><label class="fl">商品详情图<span class="hint">拖动调整顺序；所有规格共用。宽 750-1242px，限高 2000px，单张 ≤8M，最多 10 张</span></label><div class="thumbs">${thumbs('dimgs')}${F.dimgs<10?`<div class="up" onclick="F.dimgs++;renderForm()">＋<span>上传详情图</span></div>`:''}</div></div>
   </div></div></div>`;
 
   /* ⑤ 采购与仓储 */
