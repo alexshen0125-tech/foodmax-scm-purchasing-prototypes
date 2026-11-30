@@ -1131,48 +1131,54 @@ function pdMedia(value,empty='未上传'){
 }
 
 /* ============ 标品改为原料加工（11-30 原型，待拍板） ============
-   已建好的成品采购标品，改成由原料加工：原货品编码、库存、SKU、报价单都保留，货品改为原料制造的非标品成品，挂原料 + 建 BOM。
-   · 前提：净含量单位是 g / kg（BOM 用量按净含量自动算，不让人填）；只有 1 个在用规格；没有未完成的采购单
-   · 原料：新建（名称、计量单位系统带出）或选已有原料（一个原料可以供多个商品）
-   · 不能改回成品采购 */
+   已建好的成品采购标品，改成由原料加工；支持多规格（11-30 用户定）：
+   · 前提：净含量单位是 g / kg（BOM 用量按净含量自动算，不让人填）；有一个「1 库存单位」的规格接住原货品和现有库存；没有未完成的采购单
+   · 1 库存单位的规格：沿用原货品（编码、库存不变），改成原料制造的成品
+   · 其他规格：各新建 1 个成品，计量单位 = 该规格售卖单位，BOM 用量 = 规格数量 × 每库存单位净含量；新成品库存从 0 开始，加工后才有货
+   · SKU 编码、报价单不变；原料可新建或选已有原料（一个原料可以供多个商品）；不能改回成品采购 */
 let CV=null;
 const KG={kg:1000,g:1};
 function cvOpen(){const s=SPUS[dCur];CV={spu:s.spu,mode:'新建',raw:''};pend=null;openDetail(dCur,'货品')}
 function cvClose(){CV=null;openDetail(dCur,'货品')}
 function cvSet(k,v){CV[k]=v;const pos=$('dBody').scrollTop;openDetail(dCur,'货品');$('dBody').scrollTop=pos}
-function cvUsage(d,unit){const per=d.stockIsPack==='是'?Number(d.net):Number(d.net)*Number(d.packQty||0);return +(per*KG[d.netUnit]/KG[unit]).toFixed(3)}
-function cvChecks(s){const d=s.std,live=s.skus.filter(k=>k.status!=='已下架'||!k.itemStatus);const act=s.skus.length;
+function cvPer(d,unit){const per=d.stockIsPack==='是'?Number(d.net):Number(d.net)*Number(d.packQty||0);return per*KG[d.netUnit]/KG[unit]}
+const cvOne=(d,k)=>Number(k.qty)===1&&(!k.su||k.su===d.stockUnit);
+function cvChecks(s){const d=s.std,one=s.skus.find(k=>cvOne(d,k));
   return[{ok:!!KG[d.netUnit],t:'净含量单位是 g / kg',v:`当前 ${d.net} ${d.netUnit} / ${d.minPack}`},
-    {ok:act===1,t:'只有 1 个规格',v:`当前 ${act} 个规格`+(act>1?'（多规格要先停用多余规格，或停掉后新建非标品）':'')},
+    {ok:!!one,t:`有「1 ${d.stockUnit}」的规格`,v:one?`${skuNameOf(s,one)}，原货品和现有库存留给它`:`现有库存按 ${d.stockUnit} 计，要先加一个 1 ${d.stockUnit} 的规格接住库存`},
     {ok:!(d.openPO>0),t:'没有未完成的采购单',v:d.openPO>0?`有 ${d.openPO} 张未收货完成，收完或取消后再改`:'无'}]}
+function cvPlan(s,unit){const d=s.std,per=cvPer(d,unit);return s.skus.map(k=>{const keep=cvOne(d,k);const su=keep?d.stockUnit:(k.su||d.stockUnit);
+  return{k,keep,su,use:+(per*Number(k.qty)).toFixed(3),name:`${s.name} ${fmtQty(+(per*Number(k.qty)).toFixed(3))}${unit}/${su}`}})}
 function cvPanel(s){if(!CV||CV.spu!==s.spu||!s.std)return'';const d=s.std,ck=cvChecks(s),ok=ck.every(x=>x.ok);
-  let h=`<div class="confirm" style="display:block;line-height:1.9;margin:8px 0 12px"><b>改为原料加工</b>：原货品编码、库存、SKU、报价单都保留，货品改成由原料加工的非标品成品。改完不能改回成品采购。
+  let h=`<div class="confirm" style="display:block;line-height:1.9;margin:8px 0 12px"><b>改为原料加工</b>：SKU 编码、报价单都保留，每个规格改成由原料加工的成品。改完不能改回成品采购。
     <div style="margin:6px 0">${ck.map(x=>`<div>${x.ok?'<span style="color:var(--p)">✓</span>':'<span style="color:var(--r)">✗</span>'} ${x.t}<span class="fh" style="margin-left:8px">${esc(x.v)}</span></div>`).join('')}</div>`;
   if(!ok)return h+`<div style="color:var(--r)">不满足上面的条件，不能改。</div><div style="margin-top:8px"><button class="btn sm" onclick="cvClose()">关闭</button></div></div>`;
   const cand=RAWS.filter(r=>r.cat===s.cat&&KG[r.unit]&&r.status!=='停用');
   const raw=CV.mode==='新建'?{name:s.name+'原料',en:s.en+' Raw',unit:d.netUnit,code:'（提交后生成）'}:rawBy(CV.raw);
-  const use=raw?cvUsage(d,raw.unit):0,su=d.stockUnit;
   h+=`<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin:6px 0">原料：
     <label><input type="radio" name="cvm" ${CV.mode==='新建'?'checked':''} onchange="cvSet('mode','新建')"> 新建原料</label>
     <label><input type="radio" name="cvm" ${CV.mode==='已有'?'checked':''} ${cand.length?'':'disabled'} onchange="cvSet('mode','已有')"> 选择已有原料${cand.length?'':'（同类目没有可选原料）'}</label>
     ${CV.mode==='已有'?`<select style="width:280px" onchange="cvSet('raw',this.value)"><option value="">请选择同类目原料</option>${cand.map(r=>`<option value="${r.code}" ${r.code===CV.raw?'selected':''}>${esc(r.name)}（${r.code}，${r.unit}，${spusOfRaw(r.code).length} 个商品在用）</option>`).join('')}</select>`:''}</div>`;
   if(!raw)return h+`<div style="margin-top:8px;display:flex;gap:8px"><button class="btn sm pr" disabled>确认改为原料加工</button><button class="btn sm" onclick="cvClose()">取消</button></div></div>`;
-  const k=s.skus[0],newName=`${s.name} ${fmtQty(use)}${raw.unit}/${su}`;
-  h+=`<table style="margin:6px 0;background:#fff"><thead><tr><th style="width:130px">改什么</th><th>改前</th><th>改后</th></tr></thead><tbody>
-    <tr><td>原料</td><td>—</td><td>${CV.mode==='新建'?`新建「${esc(raw.name)}」，计量单位 ${raw.unit}（取净含量单位）`:`挂到已有原料「${esc(raw.name)}」<span class="mono">${raw.code}</span>`}</td></tr>
-    <tr><td>货品 <span class="mono">${d.item}</span></td><td>标品 · 成品采购 · ${d.purch==='否'?'不可采':'可采'}</td><td>非标品成品 · 原料制造 · <b>固定不可采</b></td></tr>
-    <tr><td>BOM</td><td>—</td><td>新建：<b>${fmtQty(use)} ${raw.unit}</b> 原料 → <b>1 ${su}</b> 成品<span class="fh" style="margin-left:6px">用量 = 单件净含量 ${d.net}${d.netUnit}${d.stockIsPack==='是'?'':` × ${d.packQty}`}，系统算</span></td></tr>
-    <tr><td>商品属性</td><td>标品</td><td>非标品（库存单位 ${raw.unit}）</td></tr>
-    <tr><td>SKU <span class="mono">${k.sku}</span></td><td>${esc(skuNameOf(s,k))}</td><td>编码、报价单、上下架不变；名称改为「${esc(newName)}」</td></tr>
-    <tr><td>现有库存</td><td colspan="2">这个货品现有库存照常卖；之后不能再采购，补货靠原料加工</td></tr></tbody></table>
+  const plan=cvPlan(s,raw.unit),nNew=plan.filter(x=>!x.keep).length;
+  h+=`<div style="margin:4px 0">${CV.mode==='新建'?`新建原料「${esc(raw.name)}」，计量单位 ${raw.unit}（取净含量单位）`:`挂到已有原料「${esc(raw.name)}」<span class="mono">${raw.code}</span>`}；商品属性 标品 → 非标品（库存单位 ${raw.unit}）；BOM 用量 = 规格数量 × 每 ${d.stockUnit} 净含量 ${fmtQty(+cvPer(d,raw.unit).toFixed(3))}${raw.unit}，系统算。</div>
+    <table style="margin:6px 0;background:#fff"><thead><tr><th>SKU</th><th>改前</th><th>成品货品</th><th>BOM（新建）</th><th>改后 SKU 名称</th><th>库存</th></tr></thead><tbody>`+
+    plan.map(x=>`<tr><td class="mono">${x.k.sku}</td><td>${esc(skuNameOf(s,x.k))}<br><span class="fh" style="margin:0">1 份扣原货品 ${x.k.qty} ${d.stockUnit}</span></td>
+      <td>${x.keep?`沿用原货品 <span class="mono">${d.item}</span><br><span class="fh" style="margin:0">改为原料制造、固定不可采</span>`:`新建成品（1 ${x.su}）<br><span class="fh" style="margin:0">原料制造、固定不可采</span>`}</td>
+      <td><b>${fmtQty(x.use)} ${raw.unit}</b> 原料 → <b>1 ${x.su}</b></td><td>${esc(x.name)}</td>
+      <td>${x.keep?'现有库存照常卖':'从 0 开始，加工后才有货；没货时按库存不足自动下架'}</td></tr>`).join('')+`</tbody></table>
+    <div class="fh" style="margin:0">之后原货品不能再采购，补货靠原料加工。${nNew?`将新建 ${nNew} 个成品、`:''}${plan.length} 条 BOM。</div>
     <div style="margin-top:8px;display:flex;gap:8px"><button class="btn sm pr" onclick="cvDo()">确认改为原料加工</button><button class="btn sm" onclick="cvClose()">取消</button></div></div>`;
   return h}
 function cvDo(){const s=SPUS[dCur],d=s.std;if(!cvChecks(s).every(x=>x.ok))return;let rc=CV.raw;
   if(CV.mode==='新建'){rc=code('item');RAWS.push({code:rc,name:s.name+'原料',en:s.en+' Raw',unit:d.netUnit,cat:s.cat,status:'启用',purch:'是'});log(s,'货品',rc,'新建原料（标品改为原料加工）')}
-  const raw=rawBy(rc),use=cvUsage(d,raw.unit),k=s.skus[0];
-  Object.assign(k,{qty:String(use),su:d.stockUnit,st:false,item:d.item,bom:code('BM'),itemStatus:d.status==='停用'?'停用':'启用',bomStatus:'启用'});
+  const raw=rawBy(rc),plan=cvPlan(s,raw.unit);
+  plan.forEach(x=>{const item=x.keep?d.item:code('item');
+    Object.assign(x.k,{qty:String(x.use),su:x.su,st:false,item,bom:code('BM'),itemStatus:x.keep&&d.status==='停用'?'停用':'启用',bomStatus:'启用'});
+    log(s,'货品',item,x.keep?`改为原料加工：标品 → 非标品成品，原料制造，固定不可采，挂原料 ${rc}`:`新建成品（标品改为原料加工），对应 ${x.k.sku}`);
+    log(s,'货品',x.k.bom,`新建 BOM：${fmtQty(x.use)} ${raw.unit} 原料 → 1 ${x.su}`)});
   s._stdBefore=d;delete s.std;s.attr='非标品';s.rawCode=rc;s.stockUnit=raw.unit;
-  log(s,'货品',d.item,`改为原料加工：标品 → 非标品成品，原料制造，固定不可采，挂原料 ${rc}`);log(s,'货品',k.bom,`新建 BOM：${fmtQty(use)} ${raw.unit} 原料 → 1 ${k.su}`);log(s,'商品',s.spu,'商品属性 标品 → 非标品（改为原料加工）');
+  log(s,'商品',s.spu,'商品属性 标品 → 非标品（改为原料加工）');
   CV=null;toast('已改为原料加工');renderList();openDetail(dCur,'货品')}
 /* ============ 商品 AI 主图优化：照现网（商品服务 /admin/spu/image-optimize/*，11-12 上线「采用 / 恢复」版） ============
    · 按商品主图每个图位生成 B 端、C 端两张优化图，第 1 张按首图规则、其余按实物图规则；生成不覆盖原图
