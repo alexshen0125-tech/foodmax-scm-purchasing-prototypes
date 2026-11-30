@@ -491,6 +491,10 @@ let SPUS=[
    std:{minPack:'罐',net:'330',netUnit:'ml',stockIsPack:'是',stockUnit:'罐',packQty:'',item:'item202611170003',bcrs:'是',status:'待启用',purch:'是'},
    base:{origin:'新加坡',brand:'7UP',storage:'常温',fulfil:'常温履约',validP:'是',period:'12',periodUnit:'月',halal:'HALAL',halalShow:'是',appExp:'不展示',sale:'销售品'},
    skus:[{sku:'SKU261117100001',qty:'1',su:'',status:'已下架'}]},
+  {spu:'SPU261102080006',pl:['示例报价单 1'],name:'冻鸡翅中',en:'Frozen Chicken Mid Wings',cat:'鸡肉',part:'',attr:'标品',src:'自营',creator:'陆璇',at:'2026-11-02 08:40',status:'在售',
+   std:{minPack:'袋',net:'1',netUnit:'kg',stockIsPack:'是',stockUnit:'袋',packQty:'',item:'item202611020011',bcrs:'否',status:'启用',purch:'是',openPO:0},
+   base:{alias:'鸡翅中',desc:'整袋采购的冻鸡翅中，1kg/袋。',origin:'巴西',brand:'Seara',storage:'冷冻',fulfil:'冷链履约',validP:'是',period:'12',periodUnit:'月',halal:'HALAL',halalShow:'是',appExp:'展示',sale:'销售品'},
+   skus:[{sku:'SKU261102080011',qty:'1',su:'',status:'在售'}]},
   {spu:'SPU261118090001',pl:['示例报价单 1'],name:'西瓜（按个）',en:'Watermelon (Per Piece)',cat:'瓜类',part:'',attr:'标品',src:'自营',creator:'王帅',at:'2026-11-18 09:10',status:'在售',
    std:{minPack:'个',net:'5',netUnit:'kg',stockIsPack:'是',stockUnit:'个',packQty:'',item:'item202611180001',bcrs:'否',status:'启用',purch:'是'},
    base:{alias:'整个西瓜',desc:'整个西瓜按个卖，单个约 5kg，按件计价不称重。',origin:'马来西亚',brand:'',storage:'常温',fulfil:'常温履约',validP:'是',period:'7',periodUnit:'天',halal:'非HALAL',halalShow:'是',appExp:'展示',sale:'销售品'},
@@ -929,7 +933,7 @@ function openDetail(i,tab){if(tab)dTab=tab;if(i!==dCur)pend=null;dCur=i;const s=
       ${zone==='fin'?cb:''}<div class="fh" style="margin-top:6px">原料做的成品固定不可采：库存靠原料加工补充，库存不足 1 份时 SKU 自动下架。BOM 用量 = 规格数量，在这里只读。成品货品图片 = 对应 SKU 规格图第 1 张。</div>
       ${pendItem?`<div class="warn">商品已建好，成品货品启用失败（系统已自动重试 3 次）。启用前仓库不能收货、采购不能下单。</div>`:''}</div>`+whBlock(s)+logsBlock(s,'货品');
   }else{const d=s.std;
-    h+=`<div class="dsec"><h4>成品货品</h4>
+    h+=`<div class="dsec"><h4 style="display:flex;align-items:center">成品货品${self?`<span style="margin-left:auto;font-weight:400">${selfI?`<button class="lk" onclick="cvOpen()">改为原料加工</button>`:NOPERM('货品操作')+'改为原料加工</span>'}</span>`:''}</h4>${cvPanel(s)}
       <div class="dl">${row('货品编码',`<span class="mono">${d.item}</span>`)}${row('货品名称',esc(s.name)+'<br><span class="fh">'+esc(s.en)+'</span>')}${row('单件净含量',d.net+d.netUnit+'/'+d.minPack)}${row('计量单位（库存单位）',d.stockUnit)}${row('包装规格',d.stockIsPack==='否'?`${d.packQty} ${d.minPack} / ${d.stockUnit}`:'—')}
       ${row('状态',d.status==='待启用'?swH(false,"ask('stdEnable')",selfI,self?NOP:'三方货品由商家维护','待启用'):swH(d.status!=='停用',"ask('stdStatus')",selfI,self?NOP:'三方货品由商家维护',d.status))}${row('是否可采',swH(d.purch!=='否',"ask('stdPurch')",selfI,self?NOP:'三方货品由商家维护',d.purch!=='否'?'可采':'不可采'))}${row('创建方式','成品采购')}${row('BCRS',d.bcrs==='是'?'支持':'不支持')}
       ${row('效期管理',b.validP)}${row('保质期',b.period?b.period+b.periodUnit:'—')}${extRows(ext(d),row)}</div>${zone==='std'?cb:''}</div>
@@ -940,7 +944,7 @@ function openDetail(i,tab){if(tab)dTab=tab;if(i!==dCur)pend=null;dCur=i;const s=
   $('mask').classList.add('on');$('dwDetail').classList.add('on')}
 /* 开关：on=开，act=点击动作，can=能否操作，tip=不能操作时的原因 */
 const swH=(on,act,can,tip,label)=>`<span style="white-space:nowrap"><button class="sw ${on?'on':''}" ${can?`onclick="${act}"`:'disabled'} title="${can?'':esc(tip||'')}"></button><span class="swl">${label}</span></span>`;
-function closeDetail(){AI_ASK=null;$('dwDetail').classList.remove('on');if(!$('dwForm').classList.contains('on'))$('mask').classList.remove('on')}
+function closeDetail(){AI_ASK=null;CV=null;$('dwDetail').classList.remove('on');if(!$('dwForm').classList.contains('on'))$('mask').classList.remove('on')}
 
 /* ============ 货品字段：100% 对齐 SCM 线上「编辑货品」页 h5-ddxm-intl-scm@b0ed4072 src/views/commodity/product-create.vue ============ */
 const VENDORS=['示例供应商 A','示例供应商 B','示例供应商 C'];   /* 仅「货品批量操作 › 批量设置默认供应商」用（SCM /admin/item/batch/setDefaultVendor） */
@@ -1125,6 +1129,51 @@ function pdMedia(value,empty='未上传'){
  const urls=a.map(v=>typeof v==='string'?v:v.url||v.src).filter(v=>typeof v==='string'&&/^(https?:|data:image\/|file:)/.test(v));
  return urls.length?'<div class="pd-images">'+urls.map((u,i)=>`<a href="${esc(u)}" aria-label="查看第 ${i+1} 张图片，共 ${urls.length} 张" data-image-index="${i}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="图片 ${i+1}"></a>`).join('')+(urls.length>3?`<button type="button" class="pd-media-more" aria-label="查看全部 ${urls.length} 张图片">+${urls.length-3}</button>`:'')+'</div>':`<span class="pd-empty">${empty}</span>`;
 }
+
+/* ============ 标品改为原料加工（11-30 原型，待拍板） ============
+   已建好的成品采购标品，改成由原料加工：原货品编码、库存、SKU、报价单都保留，货品改为原料制造的非标品成品，挂原料 + 建 BOM。
+   · 前提：净含量单位是 g / kg（BOM 用量按净含量自动算，不让人填）；只有 1 个在用规格；没有未完成的采购单
+   · 原料：新建（名称、计量单位系统带出）或选已有原料（一个原料可以供多个商品）
+   · 不能改回成品采购 */
+let CV=null;
+const KG={kg:1000,g:1};
+function cvOpen(){const s=SPUS[dCur];CV={spu:s.spu,mode:'新建',raw:''};pend=null;openDetail(dCur,'货品')}
+function cvClose(){CV=null;openDetail(dCur,'货品')}
+function cvSet(k,v){CV[k]=v;const pos=$('dBody').scrollTop;openDetail(dCur,'货品');$('dBody').scrollTop=pos}
+function cvUsage(d,unit){const per=d.stockIsPack==='是'?Number(d.net):Number(d.net)*Number(d.packQty||0);return +(per*KG[d.netUnit]/KG[unit]).toFixed(3)}
+function cvChecks(s){const d=s.std,live=s.skus.filter(k=>k.status!=='已下架'||!k.itemStatus);const act=s.skus.length;
+  return[{ok:!!KG[d.netUnit],t:'净含量单位是 g / kg',v:`当前 ${d.net} ${d.netUnit} / ${d.minPack}`},
+    {ok:act===1,t:'只有 1 个规格',v:`当前 ${act} 个规格`+(act>1?'（多规格要先停用多余规格，或停掉后新建非标品）':'')},
+    {ok:!(d.openPO>0),t:'没有未完成的采购单',v:d.openPO>0?`有 ${d.openPO} 张未收货完成，收完或取消后再改`:'无'}]}
+function cvPanel(s){if(!CV||CV.spu!==s.spu||!s.std)return'';const d=s.std,ck=cvChecks(s),ok=ck.every(x=>x.ok);
+  let h=`<div class="confirm" style="display:block;line-height:1.9;margin:8px 0 12px"><b>改为原料加工</b>：原货品编码、库存、SKU、报价单都保留，货品改成由原料加工的非标品成品。改完不能改回成品采购。
+    <div style="margin:6px 0">${ck.map(x=>`<div>${x.ok?'<span style="color:var(--p)">✓</span>':'<span style="color:var(--r)">✗</span>'} ${x.t}<span class="fh" style="margin-left:8px">${esc(x.v)}</span></div>`).join('')}</div>`;
+  if(!ok)return h+`<div style="color:var(--r)">不满足上面的条件，不能改。</div><div style="margin-top:8px"><button class="btn sm" onclick="cvClose()">关闭</button></div></div>`;
+  const cand=RAWS.filter(r=>r.cat===s.cat&&KG[r.unit]&&r.status!=='停用');
+  const raw=CV.mode==='新建'?{name:s.name+'原料',en:s.en+' Raw',unit:d.netUnit,code:'（提交后生成）'}:rawBy(CV.raw);
+  const use=raw?cvUsage(d,raw.unit):0,su=d.stockUnit;
+  h+=`<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin:6px 0">原料：
+    <label><input type="radio" name="cvm" ${CV.mode==='新建'?'checked':''} onchange="cvSet('mode','新建')"> 新建原料</label>
+    <label><input type="radio" name="cvm" ${CV.mode==='已有'?'checked':''} ${cand.length?'':'disabled'} onchange="cvSet('mode','已有')"> 选择已有原料${cand.length?'':'（同类目没有可选原料）'}</label>
+    ${CV.mode==='已有'?`<select style="width:280px" onchange="cvSet('raw',this.value)"><option value="">请选择同类目原料</option>${cand.map(r=>`<option value="${r.code}" ${r.code===CV.raw?'selected':''}>${esc(r.name)}（${r.code}，${r.unit}，${spusOfRaw(r.code).length} 个商品在用）</option>`).join('')}</select>`:''}</div>`;
+  if(!raw)return h+`<div style="margin-top:8px;display:flex;gap:8px"><button class="btn sm pr" disabled>确认改为原料加工</button><button class="btn sm" onclick="cvClose()">取消</button></div></div>`;
+  const k=s.skus[0],newName=`${s.name} ${fmtQty(use)}${raw.unit}/${su}`;
+  h+=`<table style="margin:6px 0;background:#fff"><thead><tr><th style="width:130px">改什么</th><th>改前</th><th>改后</th></tr></thead><tbody>
+    <tr><td>原料</td><td>—</td><td>${CV.mode==='新建'?`新建「${esc(raw.name)}」，计量单位 ${raw.unit}（取净含量单位）`:`挂到已有原料「${esc(raw.name)}」<span class="mono">${raw.code}</span>`}</td></tr>
+    <tr><td>货品 <span class="mono">${d.item}</span></td><td>标品 · 成品采购 · ${d.purch==='否'?'不可采':'可采'}</td><td>非标品成品 · 原料制造 · <b>固定不可采</b></td></tr>
+    <tr><td>BOM</td><td>—</td><td>新建：<b>${fmtQty(use)} ${raw.unit}</b> 原料 → <b>1 ${su}</b> 成品<span class="fh" style="margin-left:6px">用量 = 单件净含量 ${d.net}${d.netUnit}${d.stockIsPack==='是'?'':` × ${d.packQty}`}，系统算</span></td></tr>
+    <tr><td>商品属性</td><td>标品</td><td>非标品（库存单位 ${raw.unit}）</td></tr>
+    <tr><td>SKU <span class="mono">${k.sku}</span></td><td>${esc(skuNameOf(s,k))}</td><td>编码、报价单、上下架不变；名称改为「${esc(newName)}」</td></tr>
+    <tr><td>现有库存</td><td colspan="2">这个货品现有库存照常卖；之后不能再采购，补货靠原料加工</td></tr></tbody></table>
+    <div style="margin-top:8px;display:flex;gap:8px"><button class="btn sm pr" onclick="cvDo()">确认改为原料加工</button><button class="btn sm" onclick="cvClose()">取消</button></div></div>`;
+  return h}
+function cvDo(){const s=SPUS[dCur],d=s.std;if(!cvChecks(s).every(x=>x.ok))return;let rc=CV.raw;
+  if(CV.mode==='新建'){rc=code('item');RAWS.push({code:rc,name:s.name+'原料',en:s.en+' Raw',unit:d.netUnit,cat:s.cat,status:'启用',purch:'是'});log(s,'货品',rc,'新建原料（标品改为原料加工）')}
+  const raw=rawBy(rc),use=cvUsage(d,raw.unit),k=s.skus[0];
+  Object.assign(k,{qty:String(use),su:d.stockUnit,st:false,item:d.item,bom:code('BM'),itemStatus:d.status==='停用'?'停用':'启用',bomStatus:'启用'});
+  s._stdBefore=d;delete s.std;s.attr='非标品';s.rawCode=rc;s.stockUnit=raw.unit;
+  log(s,'货品',d.item,`改为原料加工：标品 → 非标品成品，原料制造，固定不可采，挂原料 ${rc}`);log(s,'货品',k.bom,`新建 BOM：${fmtQty(use)} ${raw.unit} 原料 → 1 ${k.su}`);log(s,'商品',s.spu,'商品属性 标品 → 非标品（改为原料加工）');
+  CV=null;toast('已改为原料加工');renderList();openDetail(dCur,'货品')}
 /* ============ 商品 AI 主图优化：照现网（商品服务 /admin/spu/image-optimize/*，11-12 上线「采用 / 恢复」版） ============
    · 按商品主图每个图位生成 B 端、C 端两张优化图，第 1 张按首图规则、其余按实物图规则；生成不覆盖原图
    · 「采用」= 二次确认后用优化图替换该图位的商品主图（B/C 共用原图，两端都换），同时替换仍沿用这张旧图的 SKU 规格图，单独上传的规格图不动
