@@ -146,8 +146,15 @@ tbody tr:hover>td{background:#f5f9f5}
 .thumb.first{outline:2px solid var(--p);outline-offset:-2px}
 .thumb .cap{position:absolute;left:0;right:0;bottom:0;background:var(--p);color:#fff;font-size:11px;text-align:center;line-height:18px;border-radius:0 0 4px 4px}
 .thumb.dragging{opacity:.4}
-.simg{display:flex;align-items:center;gap:6px;font-size:12px;flex-wrap:wrap}
-.simg .mini{width:28px;height:28px;border-radius:3px;background:linear-gradient(135deg,#e7efe8,#cfe3d3);color:#5f8a66;display:flex;align-items:center;justify-content:center;font-size:11px}
+.simg{display:flex;gap:8px;align-items:center;padding:3px 0}
+.sth{position:relative;width:44px;height:44px;border-radius:4px;background:linear-gradient(135deg,#e7efe8,#cfe3d3);border:1px solid var(--bd2);display:flex;align-items:center;justify-content:center;color:#5f8a66;font-size:11px;cursor:zoom-in}
+.sth .n{position:absolute;right:-6px;bottom:-6px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--p);color:#fff;font-size:10px;line-height:16px;text-align:center;box-shadow:0 0 0 2px #fff}
+.sth .x{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:11px;line-height:15px;text-align:center;cursor:pointer;opacity:0;transition:opacity .15s}
+.sth:hover .x{opacity:1}
+.sadd{width:44px;height:44px;border:1px dashed var(--bd);border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--tt);cursor:pointer;background:#fbfdff;font-size:16px;line-height:1;transition:border-color .15s,color .15s}
+.sadd span{font-size:10px;margin-top:3px}
+.sadd:hover{border-color:var(--p);color:var(--p)}
+.sadd.err{border-color:var(--r);color:var(--r);background:var(--rl)}
 .steps{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--ts);margin-right:auto}
 .steps .st{display:flex;align-items:center;gap:5px}
 .steps .dot{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--bd);display:inline-flex;align-items:center;justify-content:center;font-size:10px}
@@ -712,7 +719,9 @@ function rmImg(k,i){imgL(k).splice(i,1);F[k]--;renderForm()}
 function thumbs(k){return imgL(k).map((id,i)=>`<div class="thumb${k==='imgs'&&i===0?' first':''}" draggable="true" ondragstart="dragS('${k}',${i},this)" ondragend="this.classList.remove('dragging')" ondragover="event.preventDefault()" ondrop="dropT('${k}',${i})">图片 ${id}${k==='imgs'&&i===0?'<span class="cap">白底主图 · 货品图</span>':''}<span class="rm" onclick="rmImg('${k}',${i})">×</span></div>`).join('')}
 /* SKU 规格图：必填 1～15 张，不预填商品主图；只有主图，没有规格详情图（BR-24） */
 function skuImgCell(i){const r=F.rows[i];const off=r.status==='已下架'||r._off;const err=showErr&&!off&&!r.img;
-  return`<div class="simg">${r.img?`<span class="mini">${r.img}张</span>${r.img<15?`<button class="lk" onclick="setRow(${i},'img',${r.img+1})">＋</button>`:''}<button class="lk dg" onclick="setRow(${i},'img',0)">清空</button>`:`<button class="btn sm" style="${err?'border-color:var(--r);color:var(--r)':''}" onclick="setRow(${i},'img',1)">＋ 上传</button>`}</div>`}
+  const add=(lbl)=>`<div class="sadd${err?' err':''}" title="上传规格图（至少 800×800，单张 ≤8M，最多 15 张）" onclick="setRow(${i},'img',${Math.min(15,r.img+1)})">＋${lbl?`<span>${lbl}</span>`:''}</div>`;
+  if(!r.img)return`<div class="simg">${add('上传')}</div>`;
+  return`<div class="simg"><div class="sth" title="规格图 ${r.img} 张，第 1 张同时作成品货品图片">图1${r.img>1?`<span class="n">${r.img}</span>`:''}<span class="x" title="清空规格图" onclick="event.stopPropagation();setRow(${i},'img',0)">×</span></div>${r.img<15?add(''):''}</div>`}
 
 function stdSpecBlock(ed){const lock=ed?'disabled':'';
   let h=`<div class="fr" style="margin-bottom:14px"><label class="fl"><span class="rq">*</span>单件净含量<span class="hint">先选净含量申报的是哪一件，再填包装上的数值，如 罐 / 330 ml</span></label>
