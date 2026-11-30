@@ -940,7 +940,7 @@ function openDetail(i,tab){if(tab)dTab=tab;if(i!==dCur)pend=null;dCur=i;const s=
   $('mask').classList.add('on');$('dwDetail').classList.add('on')}
 /* 开关：on=开，act=点击动作，can=能否操作，tip=不能操作时的原因 */
 const swH=(on,act,can,tip,label)=>`<span style="white-space:nowrap"><button class="sw ${on?'on':''}" ${can?`onclick="${act}"`:'disabled'} title="${can?'':esc(tip||'')}"></button><span class="swl">${label}</span></span>`;
-function closeDetail(){$('dwDetail').classList.remove('on');if(!$('dwForm').classList.contains('on'))$('mask').classList.remove('on')}
+function closeDetail(){AI_ASK=null;$('dwDetail').classList.remove('on');if(!$('dwForm').classList.contains('on'))$('mask').classList.remove('on')}
 
 /* ============ 货品字段：100% 对齐 SCM 线上「编辑货品」页 h5-ddxm-intl-scm@b0ed4072 src/views/commodity/product-create.vue ============ */
 const VENDORS=['示例供应商 A','示例供应商 B','示例供应商 C'];   /* 仅「货品批量操作 › 批量设置默认供应商」用（SCM /admin/item/batch/setDefaultVendor） */
@@ -1125,29 +1125,77 @@ function pdMedia(value,empty='未上传'){
  const urls=a.map(v=>typeof v==='string'?v:v.url||v.src).filter(v=>typeof v==='string'&&/^(https?:|data:image\/|file:)/.test(v));
  return urls.length?'<div class="pd-images">'+urls.map((u,i)=>`<a href="${esc(u)}" aria-label="查看第 ${i+1} 张图片，共 ${urls.length} 张" data-image-index="${i}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="图片 ${i+1}"></a>`).join('')+(urls.length>3?`<button type="button" class="pd-media-more" aria-label="查看全部 ${urls.length} 张图片">+${urls.length-3}</button>`:'')+'</div>':`<span class="pd-empty">${empty}</span>`;
 }
-function pdAiMedia(s,key){
- const images=Array.isArray(s[key])?s[key]:s[key]?[s[key]]:[];
- const entries=images.length?images:[null];
- return '<div class="pd-images pd-ai-images">'+entries.map((value,index)=>{
-  const url=typeof value==='string'?value:value?.url||value?.src;
-  const preview=url&&/^(https?:|data:image\/|file:)/.test(url)?`<a href="${esc(url)}" data-image-index="${index}" aria-label="查看第 ${index+1} 张优化图"><img src="${esc(url)}" alt="优化图 ${index+1}"></a>`:'<span class="pd-empty">暂无优化图</span>';
-  return `<div class="pd-ai-image">${preview}<div class="pd-ai-actions"><button type="button" onclick="pdAiAction('${key}',${index},'generate')" aria-label="生成第 ${index+1} 张${key==='bAiImages'?'B':'C'}端优化图">生成</button><button type="button" onclick="pdAiAction('${key}',${index},'replace')" aria-label="替换第 ${index+1} 张${key==='bAiImages'?'B':'C'}端优化图">替换</button></div></div>`;
- }).join('')+'</div>';
-}
-function pdAiAction(key,index,action){
- if(!['bAiImages','cAiImages'].includes(key))return;
- const product=SPUS[dCur];
- if(action==='generate'){toast('原型演示：生成入口已预留，尚未接入 AI 图片生成服务');return;}
- const input=document.createElement('input');input.type='file';input.accept='image/png,image/jpeg,image/webp';
- input.onchange=()=>{const file=input.files?.[0];if(!file)return;
-  if(!['image/png','image/jpeg','image/webp'].includes(file.type)){toast('请选择 PNG、JPG 或 WebP 图片',true);return;}
-  if(file.size>20*1024*1024){toast('图片不能超过 20MB',true);return;}
-  const reader=new FileReader();reader.onerror=()=>toast('图片读取失败，请重新选择',true);
-  reader.onload=()=>{if(!Array.isArray(product[key]))product[key]=product[key]?[product[key]]:[];product[key][index]=reader.result;
-   if(SPUS[dCur]===product){const pos=$('dBody').scrollTop;openDetail(dCur,'商品');$('dBody').scrollTop=pos;}
-   toast('图片已替换（本次原型会话有效）');};reader.readAsDataURL(file);
- };input.click();
-}
+/* ============ 商品 AI 主图优化：照现网（商品服务 /admin/spu/image-optimize/*，11-12 上线「采用 / 恢复」版） ============
+   · 按商品主图每个图位生成 B 端、C 端两张优化图，第 1 张按首图规则、其余按实物图规则；生成不覆盖原图
+   · 「采用」= 二次确认后用优化图替换该图位的商品主图（B/C 共用原图，两端都换），同时替换仍沿用这张旧图的 SKU 规格图，单独上传的规格图不动
+   · 采用前核对原图版本：图位原图换过（含拖动排序）后旧结果不能采用，需重新生成；降级结果不算合格，不能采用
+   · 采用记录可「恢复」：该图位之后没被改过才能恢复，恢复不自动重新生成
+   · 规格图不做 AI 优化（现网只处理商品主图） */
+const AI_CH={b:'B 端',c:'C 端'};
+let AI_ASK=null;
+function aiImg(s,ch,i){return pdDemoImage(s.name,s.pdKind||'',ch,(i===0?'首图':'实物图 '+(i+1))+' · '+AI_CH[ch]+'优化')}
+function aiOf(s){if(s.ai)return s.ai;const m=s.mainImages||[];s.ai={slots:[],hist:[]};
+  const seed=[{b:'成功',c:'成功'},{b:'成功',c:'失败'},{b:'降级',c:'成功'}];
+  m.forEach((u,i)=>{const sd=seed[i]||{},slot={};['b','c'].forEach(ch=>{const st=sd[ch];
+    slot[ch]=st?{status:st,img:st==='失败'?'':aiImg(s,ch,i),src:u,fail:st==='失败'?'生成结果改动了包装文字，验收未通过':''}:{status:'未生成'}});s.ai.slots[i]=slot});
+  return s.ai}
+const aiTh=u=>u?`<img src="${esc(u)}" alt="" style="width:56px;height:56px;object-fit:contain;border:1px solid var(--bd2);border-radius:3px;display:block;background:#fff">`:'<span class="pd-empty">—</span>';
+const aiPos=i=>i===0?'第 1 张（首图）':`第 ${i+1} 张（实物图）`;
+function aiStale(s,i,ch){const r=aiOf(s).slots[i][ch];return !!(r.src&&r.src!==(s.mainImages||[])[i]&&!['生成中','已采用'].includes(r.status))}
+function aiFollowers(s,old){return s.skus.filter(k=>(k.mainImages||[]).includes(old))}
+function aiBtn(label,act,can,tip,cls=''){return can?`<button class="lk ${cls}" onclick="${act}">${label}</button>`:`<span class="fh" style="margin:0" title="${esc(tip)}">${label}</span>`}
+function aiCell(s,i,ch){const r=aiOf(s).slots[i][ch],can=canSpu(),NP='当前岗位没有商品编辑权限',stale=aiStale(s,i,ch);
+  const tag={成功:'tg',已采用:'tg',降级:'ty',失败:'tr',生成中:'tb',未生成:'tgr'}[r.status];
+  let h=`<div style="display:flex;gap:8px;align-items:flex-start">${r.img?aiTh(r.img):''}<div style="display:flex;flex-direction:column;gap:4px;font-size:12px">
+    <span><span class="tag ${tag}">${r.status}</span>${stale?' <span class="tag ty" title="生成后这个图位的原图换过了">原图已变更</span>':''}</span>`;
+  if(r.status==='失败')h+=`<span style="color:var(--r)">${esc(r.fail)}</span>`;
+  if(r.status==='降级')h+=`<span class="fh" style="margin:0">降级结果，不能采用</span>`;
+  if(r.status==='生成中')h+=`<span class="fh" style="margin:0">生成中，完成后自动刷新</span>`;
+  else{const acts=[];
+    if(r.status==='成功'&&!stale)acts.push(aiBtn('采用',`aiAsk('adopt',${i},'${ch}')`,can,NP));
+    acts.push(aiBtn(r.status==='未生成'?'生成':'重新生成',`aiGen(${i},'${ch}')`,can,NP));
+    h+=`<span style="display:flex;gap:10px">${acts.join('')}</span>`}
+  return h+'</div></div>'}
+function pdAiSection(s){const ai=aiOf(s),m=s.mainImages||[],can=canSpu();
+  const todo=m.reduce((n,_,i)=>n+['b','c'].filter(ch=>{const r=ai.slots[i][ch];return !(r.status==='成功'&&!aiStale(s,i,ch))&&r.status!=='生成中'&&r.status!=='已采用'}).length,0);
+  const extra=`<span class="fh" style="margin:0">按商品主图逐张生成，不覆盖原图；采用后才替换主图。规格图不做优化</span><span style="margin-left:auto">${can?`<button class="btn sm" ${todo?'':'disabled title="所有图位都已有合格结果"'} onclick="aiAsk('genAll')">全部生成（${todo}）</button>`:`<button class="btn sm" disabled title="当前岗位没有商品编辑权限">全部生成</button>`}</span>`;
+  const rows=m.map((u,i)=>`<tr><td style="white-space:nowrap">${aiPos(i)}</td><td>${aiTh(u)}</td><td>${aiCell(s,i,'b')}</td><td>${aiCell(s,i,'c')}</td></tr>`).join('')||'<tr><td colspan="4" class="pd-no-data">没有商品主图</td></tr>';
+  let body=pdTable(['图位','当前原图','B 端优化图','C 端优化图'],rows)+aiConfirm(s);
+  if(ai.hist.length){body+=`<div class="pd-label" style="margin:14px 0 6px">采用记录</div>`+pdTable(['时间','操作人','图位','采用','替换前','替换后','同步 SKU','状态','操作'],
+    ai.hist.map((x,j)=>{const ok=!x.restored&&m[x.idx]===x.new;return`<tr><td>${x.at}</td><td>${x.who}</td><td>${aiPos(x.idx)}</td><td>${AI_CH[x.ch]}优化图</td><td>${aiTh(x.old)}</td><td>${aiTh(x.new)}</td><td>${x.skus.length} 个</td><td>${x.restored?'<span class="tag tgr">已恢复</span>':'<span class="tag tg">生效中</span>'}</td>
+      <td>${x.restored?'—':ok?aiBtn('恢复',`aiAsk('restore',${j})`,can,'当前岗位没有商品编辑权限'):'<span class="fh" style="margin:0" title="这个图位之后又被改过，不能恢复">不能恢复</span>'}</td></tr>`}).join(''))}
+  return pdSection('AI 优化图',body,extra)}
+function aiConfirm(s){if(!AI_ASK||AI_ASK.spu!==s.spu)return'';const m=s.mainImages||[],ai=aiOf(s);const q=AI_ASK;
+  const box=(html,ok,okLabel)=>`<div class="confirm" style="display:block;margin-top:10px;line-height:1.8">${html}<div style="margin-top:8px;display:flex;gap:8px"><button class="btn sm pr" onclick="${ok}">${okLabel}</button><button class="btn sm" onclick="AI_ASK=null;aiRefresh()">取消</button></div></div>`;
+  if(q.kind==='genAll'){const n=m.length;return box(`为 ${n} 个图位生成 B 端、C 端优化图：已有合格结果且原图没换过的跳过，其余（含失败、降级、原图已变更）重新生成。生成会产生模型费用，提交后已发生的费用不能撤销；生成不会改动商品主图。`,'aiGenAll()','确认生成')}
+  if(q.kind==='adopt'){const r=ai.slots[q.idx][q.ch],old=m[q.idx],fol=aiFollowers(s,old),own=s.skus.length-fol.length;
+    const goods=q.idx===0?(s.attr==='非标品'?(spusOfRaw(s.rawCode).length===1?'首图换了，独用原料的货品图片同步更新；':'首图换了，共用原料的货品图片不改；'):'首图换了，标品货品图片同步更新；'):'';
+    return box(`用 <b>${AI_CH[q.ch]}优化图</b>替换${aiPos(q.idx)}。B 端、C 端共用这张原图，<b>两端展示都会换</b>。
+      <div style="display:flex;gap:18px;margin:8px 0;align-items:center"><div>当前${aiTh(old)}</div><div style="font-size:18px">→</div><div>替换后${aiTh(r.img)}</div></div>
+      同步规格图：${fol.length?`${fol.length} 个规格（${fol.map(k=>esc(skuNameOf(s,k))).join('、')}）还在用这张旧图，跟着换；`:''}${own} 个规格单独上传了规格图，不变。${goods}这个图位的${AI_CH[q.ch==='b'?'c':'b']}优化图基于旧原图生成，采用后需重新生成才能再采用。可在采用记录里恢复。`,'aiAdopt()','确认采用')}
+  if(q.kind==='restore'){const x=ai.hist[q.hid];return box(`把${aiPos(x.idx)}恢复成替换前的图。当时一起换的 ${x.skus.length} 个规格，规格图还没被单独改过的一起恢复。恢复不会自动重新生成优化图。<div style="display:flex;gap:18px;margin:8px 0;align-items:center"><div>当前${aiTh(x.new)}</div><div style="font-size:18px">→</div><div>恢复后${aiTh(x.old)}</div></div>`,'aiRestore()','确认恢复')}
+  return''}
+function aiRefresh(){if(dCur<0||!$('dwDetail').classList.contains('on'))return;const pos=$('dBody').scrollTop;openDetail(dCur,'商品');$('dBody').scrollTop=pos}
+function aiAsk(kind,a,b){const s=SPUS[dCur];AI_ASK=kind==='restore'?{kind,hid:a,spu:s.spu}:{kind,idx:a,ch:b,spu:s.spu};aiRefresh()}
+function aiRun(s,i,ch){const r=aiOf(s).slots[i][ch];Object.assign(r,{status:'生成中',img:'',fail:'',src:(s.mainImages||[])[i]});
+  setTimeout(()=>{r.status='成功';r.img=aiImg(s,ch,i)+'#'+Date.now();aiRefresh()},1600)}
+function aiGen(i,ch){const s=SPUS[dCur];AI_ASK=null;aiRun(s,i,ch);log(s,'商品',s.spu,`生成${aiPos(i)}的${AI_CH[ch]}优化图`);toast('已提交生成，完成后自动刷新');aiRefresh()}
+function aiGenAll(){const s=SPUS[dCur];let n=0;(s.mainImages||[]).forEach((_,i)=>['b','c'].forEach(ch=>{const r=aiOf(s).slots[i][ch];if(!(r.status==='成功'&&!aiStale(s,i,ch))&&!['生成中','已采用'].includes(r.status)){aiRun(s,i,ch);n++}}));
+  AI_ASK=null;log(s,'商品',s.spu,`批量生成优化图 ${n} 张`);toast(`已提交 ${n} 张，完成后自动刷新`);aiRefresh()}
+function aiAdopt(){const s=SPUS[dCur],q=AI_ASK,ai=aiOf(s),r=ai.slots[q.idx][q.ch],old=s.mainImages[q.idx];
+  if(aiStale(s,q.idx,q.ch)||r.status!=='成功'){AI_ASK=null;toast('原图已变更，请重新生成后再采用',true);return aiRefresh()}
+  const fol=aiFollowers(s,old);fol.forEach(k=>{k.mainImages=k.mainImages.map(u=>u===old?r.img:u)});
+  s.mainImages[q.idx]=r.img;r.status='已采用';
+  ai.hist.unshift({at:now(),who:ME,idx:q.idx,ch:q.ch,old,new:r.img,skus:fol.map(k=>k.sku),restored:false});
+  log(s,'商品',s.spu,`采用${AI_CH[q.ch]}优化图替换${aiPos(q.idx)}，同步 ${fol.length} 个规格图`);
+  if(q.idx===0){const g=s.attr==='非标品'?(spusOfRaw(s.rawCode).length===1?s.rawCode:''):(s.std||{}).item;if(g)log(s,'货品',g,'货品图片随首图更新')}
+  AI_ASK=null;toast('已采用，主图已替换');aiRefresh()}
+function aiRestore(){const s=SPUS[dCur],x=aiOf(s).hist[AI_ASK.hid];
+  if(s.mainImages[x.idx]!==x.new){AI_ASK=null;toast('这个图位之后又被改过，不能恢复',true);return aiRefresh()}
+  s.mainImages[x.idx]=x.old;s.skus.filter(k=>x.skus.includes(k.sku)).forEach(k=>{k.mainImages=(k.mainImages||[]).map(u=>u===x.new?x.old:u)});x.restored=true;
+  const r=aiOf(s).slots[x.idx][x.ch];if(r.status==='已采用'&&r.img===x.new){r.status='成功';r.src=x.new}
+  log(s,'商品',s.spu,`恢复${aiPos(x.idx)}为替换前的图`);if(x.idx===0){const g=s.attr==='非标品'?(spusOfRaw(s.rawCode).length===1?s.rawCode:''):(s.std||{}).item;if(g)log(s,'货品',g,'货品图片随首图恢复')}
+  AI_ASK=null;toast('已恢复');aiRefresh()}
 function pdCertificate(value,empty){
  if(!value)return `<span class="pd-empty">${empty}</span>`;
  const media=pdMedia(value,empty);
@@ -1169,9 +1217,9 @@ function pdProduct(s){
    pdField('商品描述（中文）',b.desc,'half'),pdField('商品描述（英文）',b.descEn,'half'),pdField('产地（中文）',b.origin),pdField('产地（英文）',b.originEn),
    pdField('品牌（中文）',b.brand),pdField('品牌（英文）',b.brandEn),pdField('商品属性',s.attr),pdField('销售类型',b.sale),
    pdField('商品经营类型',b.businessType||s.src),pdField('履约模式',b.fulfilMode),
-   pdField('商品主图',pdMedia(s.mainImages),false,true),pdField('B 端 AI 优化图',pdAiMedia(s,'bAiImages'),false,true),
-   pdField('C 端 AI 优化图',pdAiMedia(s,'cAiImages'),false,true),pdField('商品详情图',pdMedia(s.detailImages),false,true)
+   pdField('商品主图',pdMedia(s.mainImages),false,true),pdField('商品详情图',pdMedia(s.detailImages),false,true)
   ].join('')+'</div>');
+  h+=pdAiSection(s);
   const halal=b.halal==='HALAL';
   h+=pdSection('商品属性信息','<div class="pd-fields">'+[
    pdField('是否测试商品',b.isTest?'是':'否'),pdField('是否HALAL',b.halal),pdField('是否对HALAL客户展示',b.halalShow),
@@ -1235,7 +1283,7 @@ const PD_DEMO=[
 ];
 SPUS.forEach((s,index)=>{
  const demo=PD_DEMO[index];if(!demo)return;
- const {kind,price,...base}=demo;
+ const {kind,price,...base}=demo;s.pdKind=kind;
  Object.assign(s.base,base,{businessType:s.src,isTest:true,sale:s.base.sale||'销售品'});
  if(s.src==='三方')Object.assign(s.base,{storage:'常温',fulfil:'常温履约',validP:'是',period:'9',periodUnit:'月',appExp:'展示'});
  if(base.halal==='HALAL'){s.base.halalCertificate=pdDemoImage(s.name,'certificate','certificate');s.base.halalExpiry='2027-12-31';}
@@ -1248,7 +1296,7 @@ SPUS.forEach((s,index)=>{
   if(s.attr==='标品')k.nameEn=s.en+(Number(k.qty)>1?' · '+k.qty+' cans per case':' · 1 '+(units[sp.unit]||sp.unit));
   k.desc=`${sp.sale}/${sp.unit}，每${sp.unit}净含量${sp.net}。${j===0?'适合小批量采购，独立包装便于分装。':'适合餐饮批量采购，按整包装出库。'}`;
   k.descEn=`${sp.net} net per ${units[sp.unit]||sp.unit}. ${j===0?'Individually packed for small orders and easy portioning.':'Packed for bulk food-service orders; dispatched as a complete pack.'}`;
-  k.mainImages=[1,2].map(i=>pdDemoImage(s.name,kind,'main',sp.sale+' / '+sp.unit+' · 规格图示例 '+i));
+  k.mainImages=j===0?[s.mainImages[0]]:[1,2].map(i=>pdDemoImage(s.name,kind,'main',sp.sale+' / '+sp.unit+' · 规格图示例 '+i));   /* 第 1 个规格沿用商品首图（迁移补齐的情况），AI 采用首图时会跟着换 */
   k.inventories=PD_WAREHOUSES.map((warehouse,w)=>({warehouse,mode:w%3===0?'货物库存':'虚拟库存',available:Math.max(0,120-index*10-j*12-w*3),stock:w%3===0?150-index*10-j*12-w*3:'---',locked:w%3===0?20:'---',safety:10}));
   k.presaleInventories=PD_WAREHOUSES.slice(0,3).map((warehouse,w)=>({warehouse,mode:'虚拟库存',available:60-j*10-w*5,stock:'---',locked:'---',safety:5}));
   const gross=price*1.09;
