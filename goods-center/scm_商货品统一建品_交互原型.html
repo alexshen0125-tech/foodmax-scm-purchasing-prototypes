@@ -142,6 +142,12 @@ tbody tr:hover>td{background:#f5f9f5}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap}
 .thumb{width:96px;height:96px;border-radius:4px;background:linear-gradient(135deg,#e7efe8,#cfe3d3);display:flex;align-items:center;justify-content:center;color:#5f8a66;font-size:12px;position:relative}
 .thumb .rm{position:absolute;right:3px;top:1px;cursor:pointer;color:#5f8a66}
+.thumb[draggable=true]{cursor:grab}
+.thumb.first{outline:2px solid var(--p);outline-offset:-2px}
+.thumb .cap{position:absolute;left:0;right:0;bottom:0;background:var(--p);color:#fff;font-size:11px;text-align:center;line-height:18px;border-radius:0 0 4px 4px}
+.thumb.dragging{opacity:.4}
+.simg{display:flex;align-items:center;gap:6px;font-size:12px;flex-wrap:wrap}
+.simg .mini{width:28px;height:28px;border-radius:3px;background:linear-gradient(135deg,#e7efe8,#cfe3d3);color:#5f8a66;display:flex;align-items:center;justify-content:center;font-size:11px}
 .steps{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--ts);margin-right:auto}
 .steps .st{display:flex;align-items:center;gap:5px}
 .steps .dot{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--bd);display:inline-flex;align-items:center;justify-content:center;font-size:10px}
@@ -601,13 +607,13 @@ function blank(){return{mode:'create',idx:-1,name:'',en:'',enAuto:false,alias:''
   halal:'非HALAL',halalShow:'是',validP:'是',period:'',periodUnit:'天',storage:'',fulfil:'',appExp:'不展示',
   attr:'',minPack:'',net:'',netUnit:'',stockIsPack:'是',stockUnit:'',packQty:'',bcrs:'否',bcrsQty:'1',
   nsUnit:'',rawMode:'新建',rawCode:'',rawKw:'',rows:[],imgs:0,dimgs:0,purch:'是',rawPurch:'是',over:{},fee:'',rej:'',supplyOpen:false,confirmOff:-1}}
-function newRow(){const last=F.rows[F.rows.length-1];return{qty:'',su:last?last.su:'',st:false,locked:false}}
+function newRow(){const last=F.rows[F.rows.length-1];return{qty:'',su:last?last.su:'',st:false,locked:false,img:0}}
 function openCreate(){F=blank();showErr=false;WAREHOUSES.forEach(w=>F.over[w]=99);$('fTitle').textContent='新建商品（自营）';$('btnSubmit').textContent='保存并创建';$('btnSubmit').disabled=false;$('steps').innerHTML='';renderForm();showForm()}
 function openEdit(i){const s=SPUS[i];F=blank();showErr=false;F.mode='edit';F.idx=i;
   Object.assign(F,{name:s.name,en:s.en,cat:s.cat,part:s.part,attr:s.attr},s.base);
-  if(s.attr==='非标品'){F.nsUnit=s.stockUnit;F.rawMode='已有';F.rawCode=s.rawCode;F.rows=s.skus.map(k=>({qty:k.qty,su:k.su,st:k.st,locked:true,sku:k.sku,item:k.item,bom:k.bom,status:k.status,itemStatus:k.itemStatus,bomStatus:k.bomStatus}))}
+  if(s.attr==='非标品'){F.nsUnit=s.stockUnit;F.rawMode='已有';F.rawCode=s.rawCode;F.rows=s.skus.map(k=>({qty:k.qty,su:k.su,st:k.st,img:(k.mainImages||[]).length,locked:true,sku:k.sku,item:k.item,bom:k.bom,status:k.status,itemStatus:k.itemStatus,bomStatus:k.bomStatus}))}
   else{Object.assign(F,{minPack:s.std.minPack,net:s.std.net,netUnit:s.std.netUnit,stockIsPack:s.std.stockIsPack,stockUnit:s.std.stockUnit,packQty:s.std.packQty||'',bcrs:s.std.bcrs||'否',bcrsQty:s.std.bcrsQty||'1'});
-    F.rows=s.skus.map(k=>({qty:k.qty,su:k.su,locked:true,sku:k.sku,status:k.status}))}
+    F.rows=s.skus.map(k=>({qty:k.qty,su:k.su,img:(k.mainImages||[]).length,locked:true,sku:k.sku,status:k.status}))}
   F.imgs=3;F.dimgs=2;WAREHOUSES.forEach(w=>F.over[w]=99);
   $('fTitle').textContent='编辑商品 · '+s.name;$('btnSubmit').textContent='保存';$('btnSubmit').disabled=false;$('steps').innerHTML='';renderForm();showForm()}
 function showForm(){$('mask').classList.add('on');$('dwForm').classList.add('on')}
@@ -685,15 +691,23 @@ function renderForm(){const sc=$('fBody').scrollTop;const ed=F.mode==='edit';
 
   /* ④ 展示配置 */
   h+=`<div class="sec"><div class="sec-hd"><span class="no">${F.attr?4:3}</span>展示配置</div><div class="sec-bd"><div class="g2">
-    <div class="fr"><label class="fl"><span class="rq">*</span>商品主图<span class="hint">第一张请上传白底图，至少 800×800，单张 ≤8M，最多 15 张</span></label><div class="thumbs">${thumbs('imgs')}${F.imgs<15?`<div class="up" onclick="F.imgs++;renderForm()">＋<span>上传主图</span></div>`:''}</div>${E(!F.imgs&&'请至少上传一张商品主图')}</div>
-    <div class="fr"><label class="fl">商品详情<span class="hint">宽 750-1242px，限高 2000px，单张 ≤8M，最多 10 张</span></label><div class="thumbs">${thumbs('dimgs')}${F.dimgs<10?`<div class="up" onclick="F.dimgs++;renderForm()">＋<span>上传详情图</span></div>`:''}</div></div>
+    <div class="fr"><label class="fl"><span class="rq">*</span>商品主图<span class="hint">拖动调整顺序；第 1 张须为白底图，同时作货品图片。至少 800×800，单张 ≤8M，最多 15 张</span></label><div class="thumbs">${thumbs('imgs')}${F.imgs<15?`<div class="up" onclick="F.imgs++;renderForm()">＋<span>上传主图</span></div>`:''}</div>${E(!F.imgs&&'请至少上传一张商品主图')}</div>
+    <div class="fr"><label class="fl">商品详情<span class="hint">拖动调整顺序；所有规格共用。宽 750-1242px，限高 2000px，单张 ≤8M，最多 10 张</span></label><div class="thumbs">${thumbs('dimgs')}${F.dimgs<10?`<div class="up" onclick="F.dimgs++;renderForm()">＋<span>上传详情图</span></div>`:''}</div></div>
   </div></div></div>`;
 
   /* ⑤ 采购与仓储 */
   if(F.attr){const n=5;h+=`<div class="sec"><div class="sec-hd"><span class="no">${n}</span>采购与仓储（自营）<span class="tip">写入货品，仓库与采购使用</span><button class="lk fold" onclick="F.supplyOpen=!F.supplyOpen;renderForm()">${F.supplyOpen?'收起 ▴':'展开 ▾'}</button></div>${F.supplyOpen?supplyBlock():''}</div>`}
 
   $('fBody').innerHTML=h;$('fBody').scrollTop=sc;livePreview();if(showErr)renderErrbar()}
-function thumbs(k){return Array.from({length:F[k]},(_,i)=>`<div class="thumb">${k==='imgs'&&i===0?'白底主图':'图 '+(i+1)}<span class="rm" onclick="F.${k}--;renderForm()">×</span></div>`).join('')}
+/* 图片顺序：F.L[k] 记每张图的编号，拖动只换顺序；主图第 1 张 = 白底图 + 货品图片（R-14） */
+function imgL(k){F.L=F.L||{};const L=F.L[k]=F.L[k]||[];F._seq=F._seq||0;while(L.length<F[k])L.push(++F._seq);L.length=F[k];return L}
+let DRAG=null;
+function dragS(k,i,el){DRAG={k,i};el.classList.add('dragging')}
+function dropT(k,j){if(!DRAG||DRAG.k!==k)return;const L=imgL(k);L.splice(j,0,L.splice(DRAG.i,1)[0]);DRAG=null;renderForm()}
+function rmImg(k,i){imgL(k).splice(i,1);F[k]--;renderForm()}
+function thumbs(k){return imgL(k).map((id,i)=>`<div class="thumb${k==='imgs'&&i===0?' first':''}" draggable="true" ondragstart="dragS('${k}',${i},this)" ondragend="this.classList.remove('dragging')" ondragover="event.preventDefault()" ondrop="dropT('${k}',${i})">图片 ${id}${k==='imgs'&&i===0?'<span class="cap">白底主图 · 货品图</span>':''}<span class="rm" onclick="rmImg('${k}',${i})">×</span></div>`).join('')}
+/* SKU 规格图：选填，不传 = 同商品主图；只有主图，没有规格详情图 */
+function skuImgCell(i){const r=F.rows[i];return`<div class="simg">${r.img?`<span class="mini">${r.img}张</span><button class="lk" onclick="setRow(${i},'img',${Math.min(15,r.img+1)})">＋</button><button class="lk dg" onclick="setRow(${i},'img',0)">清空</button>`:`<span class="fh" style="margin:0">同商品主图</span><button class="lk" onclick="setRow(${i},'img',1)">上传</button>`}</div>`}
 
 function stdSpecBlock(ed){const lock=ed?'disabled':'';
   let h=`<div class="fr" style="margin-bottom:14px"><label class="fl"><span class="rq">*</span>单件净含量<span class="hint">先选净含量申报的是哪一件，再填包装上的数值，如 罐 / 330 ml</span></label>
@@ -740,8 +754,8 @@ function nsSpecBlock(ed){
   }
   return h}
 
-function nsRows(){const cols='1.7fr 110px 90px 120px 1.3fr 100px 60px';
-  let h=`<div class="skut"><div class="hd" style="grid-template-columns:${cols}"><div>成品 / SKU 名称（自动）</div><div><span style="color:var(--r)">*</span>售卖规格数量</div><div>售卖规格单位</div><div><span style="color:var(--r)">*</span>售卖单位</div><div>BOM（原料用量 → 成品）</div><div>多退少补</div><div></div></div>`;
+function nsRows(){const cols='1.6fr 100px 86px 110px 1.2fr 110px 90px 56px';
+  let h=`<div class="skut"><div class="hd" style="grid-template-columns:${cols}"><div>成品 / SKU 名称（自动）</div><div><span style="color:var(--r)">*</span>售卖规格数量</div><div>售卖规格单位</div><div><span style="color:var(--r)">*</span>售卖单位</div><div>BOM（原料用量 → 成品）</div><div>规格图<span class="fh" style="margin:0"> 选填</span></div><div>多退少补</div><div></div></div>`;
   const seen={};
   F.rows.forEach((r,i)=>{const qE=r.locked?'':qtyErr(r.qty,'非标品');const key=fmtQty(r.qty)+'|'+r.su;const dupSelf=r.qty&&r.su&&seen[key]!==undefined;if(r.qty&&r.su&&seen[key]===undefined)seen[key]=i;
     const off=r.status==='已下架';
@@ -751,6 +765,7 @@ function nsRows(){const cols='1.7fr 110px 90px 120px 1.3fr 100px 60px';
       <div class="cell-ro">🔒 ${F.nsUnit||'库存单位'}</div>
       <div>${r.locked?`<div class="cell-ro">🔒 ${r.su}</div>`:`<select class="${showErr&&!r.su?'err':''}" onchange="setRow(${i},'su',this.value)">${opts(SALE_UNIT_NS,r.su)}</select>`}</div>
       <div class="bom">${r.qty&&F.nsUnit?`<b>${fmtQty(r.qty)} ${F.nsUnit}</b> 原料 → <b>1 ${r.su||'?'}</b> 成品`:'—'}${r.bom?`<br><span class="mono">${r.bom}</span>${r.bomStatus==='废弃'?' <span class="tag tgr">已废弃</span>':''}`:''}</div>
+      <div>${skuImgCell(i)}</div>
       <div><span class="tgl ${r.st?'on':''} ${off?'dis':''}" onclick="${off?'':`setRow(${i},'st',${!r.st})`}"><i></i>${r.st?'按重量':'否'}</span></div>
       <div>${r.locked?(r._off?`<span class="tag ty">保存后停用</span> <button class="lk" onclick="undoOff(${i})">撤销</button>`:off?'<span class="tag tgr">已停用</span>':`<button class="lk dg" onclick="F.confirmOff=${i};renderForm()">停用</button>`):`<button class="lk dg" ${F.rows.length<=1?'disabled':''} onclick="delRow(${i})">删除</button>`}</div>
       ${r.locked?`<div class="rowx fh">SKU <span class="mono">${r.sku}</span> · 成品 <span class="mono">${r.item}</span>${r.itemStatus==='待启用'?' · <span class="tag ty">货品待启用</span>':''}${off?' · SKU 已下架、成品已停用':''}</div>`:''}
@@ -767,8 +782,8 @@ function summaryNs(){const act=F.rows.filter(r=>!r.locked);const n=act.length;
   const raw=F.mode==='create'&&F.rawMode==='新建'?'1 个原料货品、':'';
   return act.length?`提交后新建：${raw}${n} 个成品货品、${n} 条 BOM、${n} 个 SKU`:'没有新增规格'}
 
-function stdRows(){const cols='1.6fr 110px 110px 120px 120px 1.2fr 60px';const u=F.stockUnit||F.minPack;
-  let h=`<div class="skut"><div class="hd" style="grid-template-columns:${cols}"><div>规格名称（自动）</div><div><span style="color:var(--r)">*</span>售卖规格数量</div><div>售卖规格单位</div><div>售卖单位</div><div>内含最小包装数</div><div>库存扣减</div><div></div></div>`;
+function stdRows(){const cols='1.5fr 100px 100px 110px 110px 1.1fr 110px 56px';const u=F.stockUnit||F.minPack;
+  let h=`<div class="skut"><div class="hd" style="grid-template-columns:${cols}"><div>规格名称（自动）</div><div><span style="color:var(--r)">*</span>售卖规格数量</div><div>售卖规格单位</div><div>售卖单位</div><div>内含最小包装数</div><div>库存扣减</div><div>规格图<span class="fh" style="margin:0"> 选填</span></div><div></div></div>`;
   const seen={};
   F.rows.forEach((r,i)=>{const qE=r.locked?'':qtyErr(r.qty,'标品');const key=r.qty+'|'+r.su;const dup=r.qty&&seen[key]!==undefined;if(r.qty&&seen[key]===undefined)seen[key]=i;
     const pack=F.stockIsPack==='是'?r.qty:(r.qty&&F.packQty?r.qty*F.packQty:'');
@@ -778,6 +793,7 @@ function stdRows(){const cols='1.6fr 110px 110px 120px 120px 1.2fr 60px';const u
       <div><select ${r.locked?'disabled':''} onchange="setRow(${i},'su',this.value)">${opts(SALE_UNIT_STD,r.su,'无')}</select></div>
       <div class="cell-ro">${pack?pack+' '+(F.minPack||''):'—'}</div>
       <div class="bom">${r.qty&&u?`下单 1 份扣减 <b>${r.qty} ${u}</b> 货品库存`:'—'}</div>
+      <div>${skuImgCell(i)}</div>
       <div>${r.locked?'':`<button class="lk dg" ${F.rows.length<=1?'disabled':''} onclick="delRow(${i})">删除</button>`}</div>
       ${r.locked?`<div class="rowx fh">SKU <span class="mono">${r.sku}</span></div>`:''}
       ${showErr&&qE?`<div class="rowx fe">规格 ${i+1}：${qE}</div>`:''}${dup?`<div class="rowx fe">规格 ${i+1} 与规格 ${seen[key]+1} 重复</div>`:''}</div>`});
@@ -798,7 +814,7 @@ function supplyBlock(){const ns=F.attr==='非标品';const newRaw=ns&&F.rawMode=
   <div class="g3" style="margin-top:14px">
     <div class="fr"><label class="fl">公司质检扣点</label><div style="display:flex;gap:6px;align-items:center"><input type="number" min="0" max="99" value="${esc(F.fee)}" onchange="F.fee=this.value">%</div></div>
     <div class="fr"><label class="fl">质检拒收下限</label><div style="display:flex;gap:6px;align-items:center"><input type="number" min="0" max="99" value="${esc(F.rej)}" onchange="F.rej=this.value">%</div></div>
-    <div class="fr"><label class="fl">第三方检测报告<span class="hint">pdf 或图片，最多 10 张</span></label><div class="up" style="width:120px;height:56px">＋ 上传</div></div>
+    <div class="fr"><label class="fl">第三方检测报告<span class="hint">png / jpg / gif 图片，单张 ≤8M，最多 10 张</span></label><div class="up" style="width:120px;height:56px">＋ 上传</div></div>
   </div></div>`}
 
 /* ============ 校验与提交 ============ */
@@ -829,11 +845,14 @@ function finish(){const ns=F.attr==='非标品';let s;
     else s.std={minPack:F.minPack,net:F.net,netUnit:F.netUnit,stockIsPack:F.stockIsPack,stockUnit:F.stockIsPack==='是'?F.minPack:F.stockUnit,packQty:F.packQty,item:code('item'),bcrs:F.bcrs,bcrsQty:F.bcrsQty,status:'启用',purch:F.purch};
     SPUS.unshift(s)}
   else{s=SPUS[F.idx];s.name=cleanName(F.name);s.en=cleanName(F.en);s.cat=F.cat;s.part=F.part;Object.assign(s.base,{alias:F.alias,desc:F.desc,origin:F.origin,brand:F.brand,storage:F.storage,fulfil:F.fulfil,validP:F.validP,period:F.period,periodUnit:F.periodUnit,halal:F.halal,halalShow:F.halalShow,appExp:F.appExp,sale:F.sale});
-    seedLogs(s);s.skus.forEach((k,i)=>{const r=F.rows[i];if(r&&r._off){k.status='已下架';k.itemStatus='停用';k.bomStatus='废弃';log(s,'商品',k.sku,'下架（停用规格）');log(s,'货品',k.item,'停用成品（停用规格）');log(s,'货品',k.bom,'废弃 BOM（停用规格）')}if(r&&ns)k.st=r.st});
+    seedLogs(s);s.skus.forEach((k,i)=>{const r=F.rows[i];if(r&&r._off){k.status='已下架';k.itemStatus='停用';k.bomStatus='废弃';log(s,'商品',k.sku,'下架（停用规格）');log(s,'货品',k.item,'停用成品（停用规格）');log(s,'货品',k.bom,'废弃 BOM（停用规格）')}if(r&&ns)k.st=r.st;if(r)k.mainImages=skuImgs(s,k,r.img)});
     }
-  F.rows.filter(r=>!r.locked).forEach(r=>{const k={sku:code('SKU'),qty:ns?fmtQty(r.qty):r.qty,su:r.su,status:'在售',st:r.st};
+  F.rows.filter(r=>!r.locked).forEach(r=>{const k={sku:code('SKU'),qty:ns?fmtQty(r.qty):r.qty,su:r.su,status:'在售',st:r.st};k.mainImages=skuImgs(s,k,r.img);
     if(ns){k.item=code('item');k.bom=code('BM')}s.skus.push(k)});
   const i=SPUS.indexOf(s);openRows[s.spu]=true;closeForm();renderList();if(F.mode==='edit'){seedLogs(s);log(s,'商品',s.spu,'编辑商品')}else{s.logs=null}toast(F.mode==='create'?'建档成功':'保存成功');openDetail(i,'商品')}
+
+/* 保存规格图：张数不变保留原图，改了张数按新张数生成示例图；0 = 同商品主图 */
+function skuImgs(s,k,n){const cur=k.mainImages||[];if(!n)return[];if(cur.length===n)return cur;return Array.from({length:n},(_,i)=>cur[i]||pdDemoImage(s.name,'','main','规格图 '+(i+1)))}
 
 /* ============ 详情 ============ */
 let dTab='商品',dCur=-1,pend=null;
@@ -907,7 +926,7 @@ function openDetail(i,tab){if(tab)dTab=tab;if(i!==dCur)pend=null;dCur=i;const s=
         <td>${lock?'<span class="tag tgr">已停用规格</span>':pd?swH(false,`ask('finEnable','${k.sku}')`,selfI,NOP,'待启用'):swH(!off,`ask('finStatus','${k.sku}')`,selfI,NOP,off?'停用':'启用')}</td>
         <td class="mono">${k.bom}</td><td>${fmtQty(k.qty)} ${s.stockUnit} → 1 ${k.su}</td><td>${lock?'<span class="tag tgr">废弃</span>':bOff?'<span class="tag tgr">禁用</span>':'<span class="tag tg">启用</span>'}</td>
         ${self?`<td style="white-space:nowrap">${lock?'—':selfI?`<button class="lk ${bOff?'':'dg'}" onclick="ask('bomStatus','${k.sku}')">${bOff?'启用 BOM':'禁用 BOM'}</button>`:NOPERM('货品操作')+(bOff?'启用 BOM':'禁用 BOM')+'</span>'}</td>`:''}</tr>`}).join('')+`</tbody></table>
-      ${zone==='fin'?cb:''}<div class="fh" style="margin-top:6px">原料做的成品固定不可采：库存靠原料加工补充，库存不足 1 份时 SKU 自动下架。BOM 用量 = 规格数量，在这里只读。</div>
+      ${zone==='fin'?cb:''}<div class="fh" style="margin-top:6px">原料做的成品固定不可采：库存靠原料加工补充，库存不足 1 份时 SKU 自动下架。BOM 用量 = 规格数量，在这里只读。成品货品图片 = 对应 SKU 规格图第 1 张，没传规格图用商品主图第 1 张。</div>
       ${pendItem?`<div class="warn">商品已建好，成品货品启用失败（系统已自动重试 3 次）。启用前仓库不能收货、采购不能下单。</div>`:''}</div>`+whBlock(s)+logsBlock(s,'货品');
   }else{const d=s.std;
     h+=`<div class="dsec"><h4>成品货品</h4>
@@ -926,8 +945,8 @@ function closeDetail(){$('dwDetail').classList.remove('on');if(!$('dwForm').clas
 /* ============ 货品字段：100% 对齐 SCM 线上「编辑货品」页 h5-ddxm-intl-scm@b0ed4072 src/views/commodity/product-create.vue ============ */
 const VENDORS=['示例供应商 A','示例供应商 B','示例供应商 C'];   /* 仅「货品批量操作 › 批量设置默认供应商」用（SCM /admin/item/batch/setDefaultVendor） */
 function ext(o){if(!o.ext)o.ext={unitRemark:'',vendor:{},over:WAREHOUSES.map(w=>({wh:w,rate:99})),fee:'',rej:'',report:0,other:'',bcrsPrice:''};return o.ext}
-function extRows(e,row){
-  return row('货品图片','随商品主图（第 1 张）')+row('入仓超收',e.over.length?e.over.map(x=>`${x.wh} ${x.rate}%`).join(' · '):'—')+row('质检扣点',e.fee!==''?e.fee+'%':'—')+row('质检拒收下限',e.rej!==''?e.rej+'%':'—')
+function extRows(e,row,img='商品主图第 1 张'){
+  return row('货品图片',img)+row('入仓超收',e.over.length?e.over.map(x=>`${x.wh} ${x.rate}%`).join(' · '):'—')+row('质检扣点',e.fee!==''?e.fee+'%':'—')+row('质检拒收下限',e.rej!==''?e.rej+'%':'—')
     +row('第三方检测报告',e.report?e.report+' 份':'')+row('其他检测报告',e.other)+row('备注',e.unitRemark)}
 
 
@@ -1169,7 +1188,7 @@ function pdProduct(s){
    pdField('SKU编码',k.sku,'half'),pdField('对应成品货品编码',s.attr==='非标品'?k.item:d.item,'half'),
    pdField('规格名称（中文）',k.nameZh||skuNameOf(s,k),'half'),pdField('规格名称（英文）',k.nameEn,'half'),
    pdField('规格信息',pdTable(['标准单位规格','标准单位换算比例','净含量','售卖规格','售卖单位'],'<tr>'+cells+'</tr>'),true,true),
-   pdField('规格描述（中文）',k.desc,'half'),pdField('规格描述（英文）',k.descEn,'half'),pdField('规格主图',pdMedia(k.mainImages),false,true),pdField('规格详情图',pdMedia(k.detailImages),false,true)
+   pdField('规格描述（中文）',k.desc,'half'),pdField('规格描述（英文）',k.descEn,'half'),pdField('规格图',pdMedia(k.mainImages,'未单独上传，同商品主图'),false,true)
   ].join('')+'</div>';
   h+=`<div class="pd-sku-area"><div class="pd-sku-bar"><div class="pd-heading"><h4>规格信息</h4></div>${skuTabs}</div><section class="pd-section">${skuBody}</section>`;
   h+=pdSection('规格属性信息','<div class="pd-fields">'+pdField('是否支持多退少补',k.st?'是':'否')+'</div>');
@@ -1229,7 +1248,7 @@ SPUS.forEach((s,index)=>{
   if(s.attr==='标品')k.nameEn=s.en+(Number(k.qty)>1?' · '+k.qty+' cans per case':' · 1 '+(units[sp.unit]||sp.unit));
   k.desc=`${sp.sale}/${sp.unit}，每${sp.unit}净含量${sp.net}。${j===0?'适合小批量采购，独立包装便于分装。':'适合餐饮批量采购，按整包装出库。'}`;
   k.descEn=`${sp.net} net per ${units[sp.unit]||sp.unit}. ${j===0?'Individually packed for small orders and easy portioning.':'Packed for bulk food-service orders; dispatched as a complete pack.'}`;
-  k.mainImages=[1,2].map(i=>pdDemoImage(s.name,kind,'main',sp.sale+' / '+sp.unit+' · 主图示例 '+i));k.detailImages=[1,2,3,4].map(i=>pdDemoImage(s.name,kind,'detail','净含量 '+sp.net+' · 详情示例 '+i));
+  k.mainImages=s.attr==='标品'&&Number(k.qty)>1?[1,2].map(i=>pdDemoImage(s.name,kind,'main',sp.sale+' / '+sp.unit+' · 规格图示例 '+i)):[];
   k.inventories=PD_WAREHOUSES.map((warehouse,w)=>({warehouse,mode:w%3===0?'货物库存':'虚拟库存',available:Math.max(0,120-index*10-j*12-w*3),stock:w%3===0?150-index*10-j*12-w*3:'---',locked:w%3===0?20:'---',safety:10}));
   k.presaleInventories=PD_WAREHOUSES.slice(0,3).map((warehouse,w)=>({warehouse,mode:'虚拟库存',available:60-j*10-w*5,stock:'---',locked:'---',safety:5}));
   const gross=price*1.09;
