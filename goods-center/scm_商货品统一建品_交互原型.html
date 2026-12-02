@@ -1616,18 +1616,18 @@ function ivFiltered(){const q=id=>($(id).value||'').trim(),sk=q('ivStock');
 /* 设置虚拟库存时校验：货品虚拟库存 ≤ 实物合计；设置后实物减少（出库、转不良品等）会变成超出，列表标红 */
 const ivOver=g=>!!g.virt&&g.vStock>g.phys;
 const ivTip=(t,tip)=>`${t} <span title="${tip}" style="cursor:help;color:var(--tt)">ⓘ</span>`;
-const IV_TIP={pcs:'标品各规格共用同一个货品的库存：这里是把货品库存按该规格折成几份（向下取整），各规格不能相加',un:'仓库里不能发货的库存：不良品、退货、越库、中转、包装物退货库位（取 WMS 库位）；非标品成品按每份用原料折合。已含在实物合计里',fold:'已加工成品折合成原料 = Σ（成品实物 × 每份用原料）',phys:'实物合计 = 未加工原料 + 已加工成品（折合）；标品 = 货品实物',occ:'已下单还没出库的数量；非标品 = Σ（各 SKU 占用份数 × 每份用原料）。虚拟库存的货品，订单占的是虚拟库存',left:'实物可售 = 实物合计 − 订单占用；非标品是原料和所有成品、所有关联商品共用的一本账。虚拟库存的货品不按实物卖，这里不显示',vleft:'虚拟可售 = 虚拟库存 − 订单占用，单位同货品库存单位。虚拟库存设置时不能超过实物合计；设置后实物减少导致超出的标红',val:'库存货值 = 成本均价 × 实物；非标品 = 原料与各成品各自的货值相加',can:'可售份数 = 可售（实物可售或虚拟可售）÷ 每份用量，向下取整；同一货品下各 SKU 共用库存，份数不能相加',mode:'按货品 × 仓库设置，同一货品下所有规格共用。虚拟库存按运营填的数卖，不看仓库实物；原料池（非标品）不能切虚拟库存'};
+const IV_TIP={pcs:'标品各规格共用同一个货品的库存：这里是把货品库存按该规格折成几份（向下取整），各规格不能相加',un:'仓库里不能发货的库存：不良品、退货、越库、中转、包装物退货库位（取 WMS 库位）；非标品成品按每份用原料折合。已含在实物合计里',fold:'已加工成品折合成原料 = Σ（成品实物 × 每份用原料）',phys:'实物合计 = 未加工原料 + 已加工成品（折合）；标品 = 货品实物',occ:'已下单还没出库的数量；非标品 = Σ（各 SKU 占用份数 × 每份用原料）。虚拟库存的货品，订单占的是虚拟库存',left:'实物可售 = 实物合计 − 订单占用；非标品是原料和所有成品、所有关联商品共用的一本账。虚拟库存的货品不按实物卖，这里不显示',vleft:'虚拟可售 = 虚拟库存 − 订单占用，单位同货品库存单位',val:'库存货值 = 成本均价 × 实物；非标品 = 原料与各成品各自的货值相加',can:'可售份数 = 可售（实物可售或虚拟可售）÷ 每份用量，向下取整；同一货品下各 SKU 共用库存，份数不能相加',vstock:'运营在商品详情「修改销售库存」里填的数，按货品 × 仓库一份，同一货品下所有规格共用；设置时不能超过实物合计，超出的标红',mode:'按货品 × 仓库设置，同一货品下所有规格共用。虚拟库存按运营填的数卖，不看仓库实物；原料池（非标品）不能切虚拟库存'};
 let IV_OPEN={};
 function renderInv(){const rows=IV_ROWS=ivFiltered();
   $('ivSum').innerHTML=`共 ${rows.length} 行`;
   const nsRows=rows;$('ivExp').textContent=nsRows.length&&nsRows.every(g=>IV_OPEN[g.key])?'全部收起':'全部展开';
-  const H=['','仓库','原料 / 货品编码','名称','商品属性','关联商品',ivTip('售卖方式',IV_TIP.mode),'未加工原料',ivTip('已加工成品（折合）',IV_TIP.fold),ivTip('实物合计',IV_TIP.phys),ivTip('不可用库存',IV_TIP.un),ivTip('订单占用',IV_TIP.occ),ivTip('实物可售',IV_TIP.left),ivTip('虚拟可售',IV_TIP.vleft),'单位','操作'];
+  const H=['','仓库','原料 / 货品编码','名称','商品属性','关联商品',ivTip('售卖方式',IV_TIP.mode),'未加工原料',ivTip('已加工成品（折合）',IV_TIP.fold),ivTip('实物合计',IV_TIP.phys),ivTip('不可用库存',IV_TIP.un),ivTip('订单占用',IV_TIP.occ),ivTip('实物可售',IV_TIP.left),ivTip('虚拟库存',IV_TIP.vstock),ivTip('虚拟可售',IV_TIP.vleft),'单位','操作'];
   const tn=v=>`<td style="text-align:right" class="mono">${v}</td>`;
   let h=`<thead><tr>${H.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>`;
   if(!rows.length)h+=`<tr><td colspan="${H.length}" style="text-align:center;color:var(--tt);padding:40px">暂无数据</td></tr>`;
   rows.forEach((g,i)=>{const ns=g.attr==='非标品',op=IV_OPEN[g.key];
     h+=`<tr style="cursor:pointer" onclick="IV_OPEN['${g.key}']=!IV_OPEN['${g.key}'];renderInv()"><td class="exp" style="width:28px">${op?'▾':'▸'}</td><td>${g.wh}</td><td class="mono">${g.code}</td><td><b style="font-weight:500">${esc(g.name)}</b></td><td>${ns?'<span class="tag tb">非标品</span>':'<span class="tag tg">标品</span>'}</td><td>${g.spus.map(s=>esc(s.name)).join('、')}</td><td>${ivModeTag(g)}</td>
-      ${tn(ns?g.raw:'—')}${tn(ns?g.fold:'—')}${tn(g.phys)}${tn(g.un)}${tn(g.occ)}${g.virt?tn('—'):`<td style="text-align:right" class="mono"><b>${g.left}</b></td>`}${!g.virt?tn('—'):ivOver(g)?`<td style="text-align:right" class="mono" title="虚拟库存 ${g.vStock} ${g.unit}，超出实物合计 ${g.vStock-g.phys} ${g.unit}"><b style="color:var(--r)">${g.vLeft}</b></td>`:`<td style="text-align:right" class="mono"><b>${g.vLeft}</b></td>`}<td>${g.unit}</td>
+      ${tn(ns?g.raw:'—')}${tn(ns?g.fold:'—')}${tn(g.phys)}${tn(g.un)}${tn(g.occ)}${g.virt?tn('—'):`<td style="text-align:right" class="mono"><b>${g.left}</b></td>`}${!g.virt?tn('—'):ivOver(g)?`<td style="text-align:right;color:var(--r)" class="mono" title="超出实物合计 ${g.vStock-g.phys} ${g.unit}">${g.vStock}</td>`:tn(g.vStock)}${!g.virt?tn('—'):`<td style="text-align:right" class="mono"><b>${g.vLeft}</b></td>`}<td>${g.unit}</td>
       <td style="white-space:nowrap"><button class="lk" onclick="event.stopPropagation();IV_OPEN['${g.key}']=!IV_OPEN['${g.key}'];renderInv()">${op?'收起':'展开'}</button></td></tr>`;
     if(op)h+=`<tr class="sub"><td></td><td colspan="${H.length-1}" style="padding:10px 12px 14px">${ledgerHtml(g)}${skuTable(g)}</td></tr>`});
   $('ivTable').innerHTML=h+'</tbody>'}
