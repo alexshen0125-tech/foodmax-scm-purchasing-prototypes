@@ -1644,11 +1644,11 @@ function ledgerHtml(g){const u=g.unit,ns=g.attr==='非标品';
 function skuTable(g){const u=g.unit,ns=g.attr==='非标品',tn=v=>`<td style="text-align:right" class="mono">${v}</td>`;
   const sk=s=>s==='在售'?'<span class="tag tg">在售</span>':s==='售罄'?'<span class="tag ty">售罄</span>':'<span class="tag tgr">'+(s||'已下架')+'</span>';
   const H=ns?['关联商品','SKU 编码','规格','成品货品编码','每份用原料','成品实物','成品不可用',ivTip('折合原料（'+u+'）',IV_TIP.fold),'订单占用（份）','占用折合（'+u+'）',ivTip('可售份数',IV_TIP.can),'SKU 状态']
-           :['关联商品','SKU 编码','规格','货品编码','每份扣货品',ivTip('实物（按规格）',IV_TIP.pcs),ivTip('不可用（按规格）',IV_TIP.pcs),'订单占用（份）','占用折合（'+u+'）',ivTip('可售份数',IV_TIP.can),'SKU 状态'];
+           :['关联商品','SKU 编码','规格','货品编码','每份扣货品',ivTip('实物（按规格）',IV_TIP.pcs),ivTip('不可用（按规格）',IV_TIP.pcs),...(g.virt?[ivTip('虚拟库存（按规格）',IV_TIP.pcs)]:[]),'订单占用（份）','占用折合（'+u+'）',ivTip('可售份数',IV_TIP.can),'SKU 状态'];
   let h=`<div style="overflow-x:auto"><table><thead><tr>${H.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>`,last='';
   h+=g.lines.map(f=>{const first=f.spu.name!==last;last=f.spu.name;const sp=first?'<b style="font-weight:500">'+esc(f.spu.name)+'</b>':'';
     return ns?`<tr><td>${sp}</td><td class="mono">${f.sku}</td><td>${esc(f.spec)}</td><td class="mono">${f.item}</td><td class="mono">${f.per} ${u}</td>${tn(f.qty+' '+f.unitPack)}${tn(f.un+' '+f.unitPack)}${tn(f.fold)}${tn(f.occ)}${tn(f.occRaw)}<td style="text-align:right" class="mono"><b>${f.can}</b></td><td>${sk(f.skuStatus)}</td></tr>`
-             :`<tr><td>${sp}</td><td class="mono">${f.sku}</td><td>${esc(f.spec)}</td><td class="mono">${f.item}</td><td class="mono">${f.per} ${u}</td>${tn(f.physPcs+' '+f.su)}${tn(f.unPcs+' '+f.su)}${tn(f.occ)}${tn(f.occRaw)}<td style="text-align:right" class="mono"><b>${f.can}</b></td><td>${sk(f.skuStatus)}</td></tr>`}).join('');
+             :`<tr><td>${sp}</td><td class="mono">${f.sku}</td><td>${esc(f.spec)}</td><td class="mono">${f.item}</td><td class="mono">${f.per} ${u}</td>${tn(f.physPcs+' '+f.su)}${tn(f.unPcs+' '+f.su)}${!g.virt?'':ivOver(g)?`<td style="text-align:right;color:var(--r)" class="mono" title="货品虚拟库存 ${g.vStock} ${u}，超出实物合计 ${g.vStock-g.phys} ${u}">${Math.floor(g.vStock/f.per)} ${f.su}</td>`:tn(Math.floor(g.vStock/f.per)+' '+f.su)}${tn(f.occ)}${tn(f.occRaw)}<td style="text-align:right" class="mono"><b>${f.can}</b></td><td>${sk(f.skuStatus)}</td></tr>`}).join('');
   return h+`</tbody></table></div>`}
 function closeInv(){$('dwInv').classList.remove('on');$('mask').classList.remove('on')}
 function resetInv(){['ivWh','ivCat','ivAttr','ivSpu','ivItem','ivStock','ivMode'].forEach(i=>$(i).value='');renderInv()}
