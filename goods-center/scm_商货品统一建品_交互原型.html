@@ -632,12 +632,12 @@ function resetQ(){QIDS.forEach(i=>$(i).value='');tab='全部';renderList()}
 let F=null,showErr=false;
 function blank(){return{mode:'create',idx:-1,name:'',en:'',enAuto:false,alias:'',cat:'',part:'',sale:'销售品',origin:'',brand:'',desc:'',
   halal:'非HALAL',halalShow:'是',validP:'是',period:'',periodUnit:'天',storage:'',fulfil:'',appExp:'不展示',
-  attr:'',minPack:'',net:'',netUnit:'',stockIsPack:'是',stockUnit:'',packQty:'',bcrs:'否',bcrsQty:'1',
+  fw:'',attr:'',minPack:'',net:'',netUnit:'',stockIsPack:'是',stockUnit:'',packQty:'',bcrs:'否',bcrsQty:'1',
   nsUnit:'',rawMode:'新建',rawCode:'',rawKw:'',rows:[],imgs:0,dimgs:0,purch:'是',rawPurch:'是',over:{},fee:'',rej:'',supplyOpen:false,confirmOff:-1}}
 function newRow(){const last=F.rows[F.rows.length-1];return{qty:'',su:last?last.su:'',st:false,locked:false,img:0}}
 function openCreate(){F=blank();showErr=false;WAREHOUSES.forEach(w=>F.over[w]=99);$('fTitle').textContent='新建商品（自营）';$('btnSubmit').textContent='保存并创建';$('btnSubmit').disabled=false;$('steps').innerHTML='';renderForm();showForm()}
 function openEdit(i){const s=SPUS[i];F=blank();showErr=false;F.mode='edit';F.idx=i;F._kind=s.pdKind||'';
-  Object.assign(F,{name:s.name,en:s.en,cat:s.cat,part:s.part,attr:s.attr},s.base);
+  Object.assign(F,{name:s.name,en:s.en,cat:s.cat,part:s.part,attr:s.attr},s.base);F.fw=s.attr==='标品'?'是':'否';
   if(s.attr==='非标品'){F.nsUnit=s.stockUnit;F.rawMode='已有';F.rawCode=s.rawCode;F.rows=s.skus.map(k=>({qty:k.qty,su:k.su,st:k.st,img:(k.mainImages||[]).length,locked:true,sku:k.sku,item:k.item,bom:k.bom,status:k.status,itemStatus:k.itemStatus,bomStatus:k.bomStatus}))}
   else{Object.assign(F,{minPack:s.std.minPack,net:s.std.net,netUnit:s.std.netUnit,stockIsPack:s.std.stockIsPack,stockUnit:s.std.stockUnit,packQty:s.std.packQty||'',bcrs:s.std.bcrs||'否',bcrsQty:s.std.bcrsQty||'1'});
     F.rows=s.skus.map(k=>({qty:k.qty,su:k.su,img:(k.mainImages||[]).length,locked:true,sku:k.sku,status:k.status}))}
@@ -649,6 +649,8 @@ function maskClick(){if($('dwBatch').classList.contains('on'))return;if($('dwInv
 function set(k,v){F[k]=v;afterSet(k);renderForm()}
 function afterSet(k){
   if(k==='cat'){if(!PARTS[F.cat]||!PARTS[F.cat].includes(F.part))F.part='';if(!BCRS_CATS.includes(F.cat))F.bcrs='否'}
+  /* 是否标重决定商品属性：标重=标品，非标重=非标品，不让手选成另一种 */
+  if(k==='fw'){const a=F.fw==='是'?'标品':'非标品';if(F.attr!==a){F.attr=a;afterSet('attr')}}
   if(k==='attr'){F.rows=[newRow()];F.rows[0].su='';if(F.attr==='非标品'){F.bcrs='否'}}
   if(k==='nsUnit'){F.rawCode=''}
   if(k==='rawMode'){F.rawCode='';if(F.rawMode==='已有')F.nsUnit=''}
@@ -704,11 +706,12 @@ function renderForm(){const sc=$('fBody').scrollTop;const ed=F.mode==='edit';
 
   /* ② 商品规格 */
   h+=`<div class="sec"><div class="sec-hd"><span class="no">2</span>商品规格</div><div class="sec-bd">
-    <div class="fr" style="margin-bottom:14px"><label class="fl"><span class="rq">*</span>商品属性<span class="hint">保存后不可修改</span></label>
-    <div class="cards">
-      <div class="card ${F.attr==='标品'?'on':''} ${ed?'dis':''}" onclick="${ed?'':"set('attr','标品')"}"><b>标品</b><p>预包装商品，按件卖。建 1 个成品货品，所有规格共用它，下单按售卖规格数量扣货品库存</p></div>
-      <div class="card ${F.attr==='非标品'?'on':''} ${ed?'dis':''}" onclick="${ed?'':"set('attr','非标品')"}"><b>非标品</b><p>按重量分装卖。自动建 1 个原料货品 + 每个规格 1 个成品货品 + 原料到成品的 BOM</p></div>
-    </div>${E(!F.attr&&'请选择商品属性')}</div>`;
+    <div class="fr" style="margin-bottom:14px"><label class="fl"><span class="rq">*</span>是否标重<span class="hint">每件重量固定、包装上印着净含量选「是」；按实际称重卖选「否」。保存后不可修改</span></label>
+    <div class="radios">${[['是','标重'],['否','非标重']].map(([v,t])=>`<label><input type="radio" name="fw" ${ed?'disabled':''} ${F.fw===v?'checked':''} onchange="set('fw','${v}')">${t}</label>`).join('')}</div>${E(!F.fw&&'请选择是否标重')}</div>
+    <div class="fr" style="margin-bottom:14px"><label class="fl"><span class="rq">*</span>商品属性<span class="hint">由是否标重决定：标重只能建标品，非标重只能建非标品；保存后不可修改</span></label>
+    <div class="cards">${[['标品','是','预包装商品，按件卖。建 1 个成品货品，所有规格共用它，下单按售卖规格数量扣货品库存'],['非标品','否','按重量分装卖。自动建 1 个原料货品 + 每个规格 1 个成品货品 + 原料到成品的 BOM']].map(([a,fw,d])=>{const ok=!ed&&F.fw===fw;
+      const why=!F.fw?'请先选择是否标重':F.fw!==fw?(fw==='是'?'非标重商品不能建标品':'标重商品不能建非标品'):'';
+      return`<div class="card ${F.attr===a?'on':''} ${ok||F.attr===a?'':'dis'}" ${why?`title="${why}"`:''} onclick="${ok?`set('attr','${a}')`:''}"><b>${a}</b><p>${d}</p>${why&&!ed?`<p style="color:var(--tt)">${why}</p>`:''}</div>`}).join('')}</div>${E(F.fw&&!F.attr&&'请选择商品属性')}</div>`;
   if(F.attr==='标品')h+=stdSpecBlock(ed);
   if(F.attr==='非标品')h+=nsSpecBlock(ed);
   h+=`</div></div>`;
@@ -876,7 +879,7 @@ function supplyBlock(){const ns=F.attr==='非标品';const newRaw=ns&&F.rawMode=
 function validate(){const e=[];const z=zhErr(F.name),en=enErr(F.en);if(z)e.push(z);if(en)e.push(en);
   if(!F.cat)e.push('请选择货品类目');else if(!prodCat(F.cat))e.push('该货品类目还没配商品类目映射，不能提交');if(PARTS[F.cat]&&!F.part)e.push('请选择商品部位');
   if(F.validP==='是'&&!F.period)e.push('请输入保质期');if(!F.storage)e.push('请选择保存条件');if(!F.fulfil)e.push('请选择履约方式');
-  if(!F.attr)e.push('请选择商品属性');
+  if(!F.fw)e.push('请选择是否标重');else if(F.attr!==(F.fw==='是'?'标品':'非标品'))e.push(F.fw==='是'?'标重商品只能建标品':'非标重商品只能建非标品');
   if(F.attr==='标品'){if(!F.minPack)e.push('请选择最小包装单位');if(!(Number(F.net)>0))e.push('请填写净含量（大于 0）');if(!F.netUnit)e.push('请选择净含量单位');
     if(F.stockIsPack==='否'){if(!F.stockUnit)e.push('请选择库存单位');if(!(F.packQty>1))e.push('请填写每库存单位含最小包装数')}}
   if(F.attr==='非标品'){if(F.rawMode==='新建'&&!F.nsUnit)e.push('请选择库存单位');if(F.rawMode==='已有'&&!F.rawCode)e.push('请选择原料货品')}
@@ -1362,7 +1365,7 @@ function pdProduct(s){
    pdField('SPU编码',s.spu,true),pdField('商品名称（中文）',s.name,'half'),pdField('商品名称（英文）',s.en,'half'),
    pdField('商品别名（中文）',b.alias),pdField('商品别名（英文）',b.aliasEn),pdField('后台类目',s.cat,'half'),
    pdField('商品描述（中文）',b.desc,'half'),pdField('商品描述（英文）',b.descEn,'half'),pdField('产地（中文）',b.origin),pdField('产地（英文）',b.originEn),
-   pdField('品牌（中文）',b.brand),pdField('品牌（英文）',b.brandEn),pdField('商品属性',s.attr),pdField('销售类型',b.sale),
+   pdField('品牌（中文）',b.brand),pdField('品牌（英文）',b.brandEn),pdField('是否标重',s.attr==='标品'?'标重':'非标重'),pdField('商品属性',s.attr),pdField('销售类型',b.sale),
    pdField('商品经营类型',b.businessType||s.src),pdField('履约模式',b.fulfilMode),
    pdField('商品主图',pdMedia(s.mainImages),false,true),pdField('商品详情图',pdMedia(s.detailImages),false,true)
   ].join('')+'</div>');
