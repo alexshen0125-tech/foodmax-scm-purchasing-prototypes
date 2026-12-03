@@ -628,11 +628,16 @@ function renderList(){renderTabs();const rows=filtered();const cq=codeQ();
 function toggleRow(k){openRows[k]=!openRows[k];renderList()}
 function resetQ(){QIDS.forEach(i=>$(i).value='');tab='全部';renderList()}
 
-/* 非标品原料的不可拆最小包装（名义净重，每包实重可不同）：售卖规格数量须为每包名义净重的整数倍 */
+/* 非标品原料的不可拆最小包装（名义净重，每包实重可不同）：售卖规格数量按最接近的整包数算，
+   整包数 n = 数量 ÷ 名义净重 四舍五入（至少 1），|数量 − n × 名义净重| ÷ (n × 名义净重) ≤ PACK_TOL
+   PACK_TOL 研发配置，不做页面，默认 40% */
+const PACK_TOL=0.4;
 const PACK_UNIT=['袋','包','盒','块','箱'];
 function packOf(){if(!F||F.attr!=='非标品')return null;if(F.rawMode==='新建')return F.rawPk==='有'&&Number(F.pkNet)>0&&F.pkUnit?{unit:F.pkUnit,net:F.pkNet}:null;const r=rawBy(F.rawCode);return r&&r.pack||null}
-function packN(q,pk){const n=Number(q)/Number(pk.net);return Math.abs(n-Math.round(n))<1e-6?Math.round(n):null}
-function packErr(q){const pk=packOf();if(!pk||!(Number(q)>0))return'';return packN(q,pk)?'':`原料按 ${fmtQty(pk.net)}${F.nsUnit}/${pk.unit} 整包出，不能拆，数量须为 ${fmtQty(pk.net)} 的整数倍`}
+function packN(q,pk){return Math.max(1,Math.round(Number(q)/Number(pk.net)))}
+function packDev(q,pk){const w=packN(q,pk)*Number(pk.net);return Math.abs(Number(q)-w)/w}
+function packErr(q){const pk=packOf();if(!pk||!(Number(q)>0))return'';const n=packN(q,pk),w=n*Number(pk.net),u=F.nsUnit;if(packDev(q,pk)<=PACK_TOL+1e-9)return'';
+  return`原料按 ${fmtQty(pk.net)}${u}/${pk.unit} 整包出，${fmtQty(q)}${u} 最接近 ${n} ${pk.unit}（${fmtQty(w)}${u}），误差 ${Math.round(packDev(q,pk)*100)}% 超过 ${Math.round(PACK_TOL*100)}%；${n} ${pk.unit}可填 ${fmtQty(w*(1-PACK_TOL))}～${fmtQty(w*(1+PACK_TOL))}${u}`}
 /* 原料净含量：有不可拆最小包装取名义净重（如 2kg/袋），没有就是 1 个计量单位 */
 const rawNet=(pk,u)=>u?(pk?`${fmtQty(pk.net)}${u}/${pk.unit}（名义）`:`1${u}`):'—';
 const packTxt=(pk,u)=>pk?`有，${fmtQty(pk.net)}${u}/${pk.unit}（名义净重，每${pk.unit}实重可不同）`:'无，可按任意重量分装';
@@ -834,7 +839,7 @@ function nsRows(){const cols='110px 1.6fr 100px 86px 110px 1.2fr 90px 56px';
       <div>${r.locked?`<div class="cell-ro">🔒 ${fmtQty(r.qty)}</div>`:`<input type="number" min="0.01" step="0.01" value="${esc(r.qty)}" placeholder="如 0.5" class="${showErr&&qE?'err':''}" onchange="setRow(${i},'qty',this.value)">`}</div>
       <div class="cell-ro">🔒 ${F.nsUnit||'库存单位'}</div>
       <div>${r.locked?`<div class="cell-ro">🔒 ${r.su}</div>`:`<select class="${showErr&&!r.su?'err':''}" onchange="setRow(${i},'su',this.value)">${opts(SALE_UNIT_NS,r.su)}</select>`}</div>
-      <div class="bom">${r.qty&&F.nsUnit?`<b>${fmtQty(r.qty)} ${F.nsUnit}</b> 原料 → <b>1 ${r.su||'?'}</b> 成品${pn?`<br><span class="fh">内含 ${pn} ${pk.unit}（整包出）</span>`:''}`:'—'}${r.bom?`<br><span class="mono">${r.bom}</span>${r.bomStatus==='废弃'?' <span class="tag tgr">已废弃</span>':''}`:''}</div>
+      <div class="bom">${r.qty&&F.nsUnit?`<b>${fmtQty(r.qty)} ${F.nsUnit}</b> 原料 → <b>1 ${r.su||'?'}</b> 成品${pn?`<br><span class="fh">约 ${pn} ${pk.unit}（整包出，按实重结算）</span>`:''}`:'—'}${r.bom?`<br><span class="mono">${r.bom}</span>${r.bomStatus==='废弃'?' <span class="tag tgr">已废弃</span>':''}`:''}</div>
       <div><span class="tgl ${r.st?'on':''} ${off?'dis':''}" onclick="${off?'':`setRow(${i},'st',${!r.st})`}"><i></i>${r.st?'按重量':'否'}</span></div>
       <div>${r.locked?(r._off?`<span class="tag ty">保存后停用</span> <button class="lk" onclick="undoOff(${i})">撤销</button>`:off?'<span class="tag tgr">已停用</span>':`<button class="lk dg" onclick="F.confirmOff=${i};renderForm()">停用</button>`):`<button class="lk dg" ${F.rows.length<=1?'disabled':''} onclick="delRow(${i})">删除</button>`}</div>
       ${r.locked?`<div class="rowx fh">SKU <span class="mono">${r.sku}</span> · 成品 <span class="mono">${r.item}</span>${r.itemStatus==='待启用'?' · <span class="tag ty">货品待启用</span>':''}${off?' · SKU 已下架、成品已停用':''}</div>`:''}
