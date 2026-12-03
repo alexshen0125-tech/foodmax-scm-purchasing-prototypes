@@ -464,7 +464,7 @@ let RAWS=[
   {code:'item202610200031',name:'三文鱼块原料',en:'Salmon Cubes Raw',unit:'kg',cat:'三文鱼',status:'启用',purch:'是'},
   {code:'item202610210007',name:'三文鱼片原料',en:'Salmon Slices Raw',unit:'kg',cat:'三文鱼',status:'启用',purch:'是'},
   {code:'item202609120011',name:'大白菜原料',en:'Napa Cabbage Raw',unit:'kg',cat:'叶菜',status:'启用',purch:'是'},
-  {code:'item202610080014',name:'冻鸡丁原料',en:'Frozen Diced Chicken Raw',unit:'kg',cat:'鸡肉',status:'启用',purch:'是'},
+  {code:'item202610080014',name:'冻鸡丁原料',en:'Frozen Diced Chicken Raw',unit:'kg',cat:'鸡肉',status:'启用',purch:'是',pack:{unit:'袋',net:'1'}},
   {code:'item202609220005',name:'鲜牛腿肉原料',en:'Fresh Beef Leg Raw',unit:'kg',cat:'牛肉',status:'启用',purch:'否'},
   {code:'item202611180004',name:'西瓜原料',en:'Watermelon Raw',unit:'kg',cat:'瓜类',status:'启用',purch:'是'},
   {code:'item202610280007',name:'冰鲜去骨猪后腿肉原料',en:'Chilled Boneless Pork Hind Leg Raw',unit:'kg',cat:'猪肉',status:'启用',purch:'是'},
@@ -628,12 +628,19 @@ function renderList(){renderTabs();const rows=filtered();const cq=codeQ();
 function toggleRow(k){openRows[k]=!openRows[k];renderList()}
 function resetQ(){QIDS.forEach(i=>$(i).value='');tab='全部';renderList()}
 
+/* 非标品原料的不可拆最小包装（名义净重，每包实重可不同）：售卖规格数量须为每包名义净重的整数倍 */
+const PACK_UNIT=['袋','包','盒','块','箱'];
+function packOf(){if(!F||F.attr!=='非标品')return null;if(F.rawMode==='新建')return F.rawPk==='有'&&Number(F.pkNet)>0&&F.pkUnit?{unit:F.pkUnit,net:F.pkNet}:null;const r=rawBy(F.rawCode);return r&&r.pack||null}
+function packN(q,pk){const n=Number(q)/Number(pk.net);return Math.abs(n-Math.round(n))<1e-6?Math.round(n):null}
+function packErr(q){const pk=packOf();if(!pk||!(Number(q)>0))return'';return packN(q,pk)?'':`原料按 ${fmtQty(pk.net)}${F.nsUnit}/${pk.unit} 整包出，不能拆，数量须为 ${fmtQty(pk.net)} 的整数倍`}
+const packTxt=(pk,u)=>pk?`有，${fmtQty(pk.net)}${u}/${pk.unit}（名义净重，每${pk.unit}实重可不同）`:'无，可按任意重量分装';
+
 /* ============ 表单状态 ============ */
 let F=null,showErr=false;
 function blank(){return{mode:'create',idx:-1,name:'',en:'',enAuto:false,alias:'',cat:'',part:'',sale:'销售品',origin:'',brand:'',desc:'',
   halal:'非HALAL',halalShow:'是',validP:'是',period:'',periodUnit:'天',storage:'',fulfil:'',appExp:'不展示',
   fw:'',attr:'',minPack:'',net:'',netUnit:'',stockIsPack:'是',stockUnit:'',packQty:'',bcrs:'否',bcrsQty:'1',
-  nsUnit:'',rawMode:'新建',rawCode:'',rawKw:'',rows:[],imgs:0,dimgs:0,purch:'是',rawPurch:'是',over:{},fee:'',rej:'',supplyOpen:false,confirmOff:-1}}
+  nsUnit:'',rawMode:'新建',rawCode:'',rawPk:'无',pkUnit:'',pkNet:'',rawKw:'',rows:[],imgs:0,dimgs:0,purch:'是',rawPurch:'是',over:{},fee:'',rej:'',supplyOpen:false,confirmOff:-1}}
 function newRow(){const last=F.rows[F.rows.length-1];return{qty:'',su:last?last.su:'',st:false,locked:false,img:0}}
 function openCreate(){F=blank();showErr=false;WAREHOUSES.forEach(w=>F.over[w]=99);$('fTitle').textContent='新建商品（自营）';$('btnSubmit').textContent='保存并创建';$('btnSubmit').disabled=false;$('steps').innerHTML='';renderForm();showForm()}
 function openEdit(i){const s=SPUS[i];F=blank();showErr=false;F.mode='edit';F.idx=i;F._kind=s.pdKind||'';
@@ -798,7 +805,11 @@ function nsSpecBlock(ed){
   if(F.rawMode==='新建'){
     h+=`<div class="box on"><div class="raw-hd"><span class="tag tg">新建原料</span><span class="fh">提交时随商品一起建，名称和字段都取自本页，不用另填</span></div>
     <div class="dl"><div><div class="k">原料名称（中文）</div><div class="v" id="rawZh"></div></div><div><div class="k">原料名称（英文）</div><div class="v" id="rawEn"></div></div>
-    <div><div class="k">计量单位</div><div class="v">${F.nsUnit||'—'}</div></div><div><div class="k">净含量</div><div class="v">1${F.nsUnit||''}</div></div><div><div class="k">货品属性</div><div class="v">原料 · 非标品</div></div></div></div>`;
+    <div><div class="k">计量单位</div><div class="v">${F.nsUnit||'—'}</div></div><div><div class="k">净含量</div><div class="v">1${F.nsUnit||''}</div></div><div><div class="k">货品属性</div><div class="v">原料 · 非标品</div></div></div>
+    <div class="fr" style="margin-top:12px"><label class="fl"><span class="rq">*</span>不可拆最小包装<span class="hint">供应商封好、仓库拆不开的选「有」，填包装上的名义净重；每包实重可以不一样，按实重结算</span></label>
+    <div class="radios">${['无','有'].map(v=>`<label><input type="radio" name="rpk" ${ed?'disabled':''} ${F.rawPk===v?'checked':''} onchange="set('rawPk','${v}')">${v}</label>`).join('')}
+    ${F.rawPk==='有'?`<span>每</span><select style="width:80px" class="${showErr&&!F.pkUnit?'err':''}" onchange="set('pkUnit',this.value)">${opts(PACK_UNIT,F.pkUnit)}</select><span>名义净重</span><input type="number" min="0.01" step="0.01" style="width:90px" class="${showErr&&!(Number(F.pkNet)>0)?'err':''}" value="${esc(F.pkNet)}" placeholder="如 1" onchange="set('pkNet',this.value)"><span>${F.nsUnit||'库存单位'}</span>`:''}</div>
+    ${F.rawPk==='有'?E(!F.pkUnit&&'请选择包装单位')+E(!(Number(F.pkNet)>0)&&'请填写每包名义净重（大于 0）'):''}</div></div>`;
     const sim=!ed&&F.cat&&F.nsUnit?RAWS.filter(x=>x.status==='启用'&&x.cat===F.cat&&x.unit===F.nsUnit):[];
     if(sim.length)h+=`<div class="warn">货品类目「${esc(F.cat)}」下已有计量单位为 ${F.nsUnit} 的原料：${sim.map(x=>`${esc(x.name)}（<span class="mono">${x.code}</span>）<button class="btn sm" onclick="F.rawMode='已有';set('rawCode','${x.code}')">改为选它</button>`).join(' ')} 同一种原料拆成不同商品卖时请选已有的，不要重复建。</div>`;
   }else{
@@ -808,7 +819,7 @@ function nsSpecBlock(ed){
     if(r){const own=ed?SPUS[F.idx].spu:'';const ex=existingFinished(r.code).filter(e=>!own||!SPUS[F.idx].skus.some(k=>k.item===e.item));
       h+=`<div class="box on"><div class="raw-hd"><span class="tag tb">已有原料</span><span class="fh">${ed?'原料只读；新加的规格挂在这个原料下':'原料只读，不会改动；本次只新建成品、BOM 和 SKU'}</span></div>
       <div class="dl" style="margin-bottom:10px"><div><div class="k">原料编码</div><div class="v mono">${r.code}</div></div><div><div class="k">原料名称</div><div class="v">${esc(r.name)}<br><span class="fh">${esc(r.en)}</span></div></div>
-      <div><div class="k">计量单位</div><div class="v">${r.unit}</div></div><div><div class="k">状态</div><div class="v">${r.status}</div></div><div><div class="k">是否可采</div><div class="v">${r.purch==='是'?'可采':'不可采'}</div></div></div>
+      <div><div class="k">计量单位</div><div class="v">${r.unit}</div></div><div><div class="k">不可拆最小包装</div><div class="v">${packTxt(r.pack,r.unit)}</div></div><div><div class="k">状态</div><div class="v">${r.status}</div></div><div><div class="k">是否可采</div><div class="v">${r.purch==='是'?'可采':'不可采'}</div></div></div>
       ${ex.length?`<div class="k fh" style="margin-bottom:4px">${ed?'这个原料在其他商品下的成品':'这个原料下已有的成品'}（${ex.length}）</div><table><thead><tr><th>成品货品编码</th><th>规格</th><th>所属商品</th><th>状态</th></tr></thead><tbody>${ex.map(e=>`<tr><td class="mono">${e.item}</td><td>${fmtQty(e.qty)}${r.unit}/${e.su}</td><td>${esc(e.spu)}</td><td>${e.off?'<span class="tag tgr">停用</span>':'<span class="tag tg">启用</span>'}</td></tr>`).join('')}</tbody></table>`:''}</div>`}
   }
   return h}
@@ -816,7 +827,7 @@ function nsSpecBlock(ed){
 function nsRows(){const cols='110px 1.6fr 100px 86px 110px 1.2fr 90px 56px';
   let h=`<div class="skut"><div class="hd" style="grid-template-columns:${cols}"><div><span style="color:var(--r)">*</span>规格图</div><div>成品 / SKU 名称（自动）</div><div><span style="color:var(--r)">*</span>售卖规格数量</div><div>售卖规格单位</div><div><span style="color:var(--r)">*</span>售卖单位</div><div>BOM（原料用量 → 成品）</div><div>多退少补</div><div></div></div>`;
   const seen={};
-  F.rows.forEach((r,i)=>{const qE=r.locked?'':qtyErr(r.qty,'非标品');const key=fmtQty(r.qty)+'|'+r.su;const dupSelf=r.qty&&r.su&&seen[key]!==undefined;if(r.qty&&r.su&&seen[key]===undefined)seen[key]=i;
+  F.rows.forEach((r,i)=>{const qE=r.locked?'':(qtyErr(r.qty,'非标品')||packErr(r.qty));const pk=packOf(),pn=pk&&r.qty?packN(r.qty,pk):null;const key=fmtQty(r.qty)+'|'+r.su;const dupSelf=r.qty&&r.su&&seen[key]!==undefined;if(r.qty&&r.su&&seen[key]===undefined)seen[key]=i;
     const off=r.status==='已下架';
     h+=`<div class="row ${off?'off':''}" style="grid-template-columns:${cols}">
       <div>${skuImgCell(i)}</div>
@@ -824,7 +835,7 @@ function nsRows(){const cols='110px 1.6fr 100px 86px 110px 1.2fr 90px 56px';
       <div>${r.locked?`<div class="cell-ro">🔒 ${fmtQty(r.qty)}</div>`:`<input type="number" min="0.01" step="0.01" value="${esc(r.qty)}" placeholder="如 0.5" class="${showErr&&qE?'err':''}" onchange="setRow(${i},'qty',this.value)">`}</div>
       <div class="cell-ro">🔒 ${F.nsUnit||'库存单位'}</div>
       <div>${r.locked?`<div class="cell-ro">🔒 ${r.su}</div>`:`<select class="${showErr&&!r.su?'err':''}" onchange="setRow(${i},'su',this.value)">${opts(SALE_UNIT_NS,r.su)}</select>`}</div>
-      <div class="bom">${r.qty&&F.nsUnit?`<b>${fmtQty(r.qty)} ${F.nsUnit}</b> 原料 → <b>1 ${r.su||'?'}</b> 成品`:'—'}${r.bom?`<br><span class="mono">${r.bom}</span>${r.bomStatus==='废弃'?' <span class="tag tgr">已废弃</span>':''}`:''}</div>
+      <div class="bom">${r.qty&&F.nsUnit?`<b>${fmtQty(r.qty)} ${F.nsUnit}</b> 原料 → <b>1 ${r.su||'?'}</b> 成品${pn?`<br><span class="fh">内含 ${pn} ${pk.unit}（整包出）</span>`:''}`:'—'}${r.bom?`<br><span class="mono">${r.bom}</span>${r.bomStatus==='废弃'?' <span class="tag tgr">已废弃</span>':''}`:''}</div>
       <div><span class="tgl ${r.st?'on':''} ${off?'dis':''}" onclick="${off?'':`setRow(${i},'st',${!r.st})`}"><i></i>${r.st?'按重量':'否'}</span></div>
       <div>${r.locked?(r._off?`<span class="tag ty">保存后停用</span> <button class="lk" onclick="undoOff(${i})">撤销</button>`:off?'<span class="tag tgr">已停用</span>':`<button class="lk dg" onclick="F.confirmOff=${i};renderForm()">停用</button>`):`<button class="lk dg" ${F.rows.length<=1?'disabled':''} onclick="delRow(${i})">删除</button>`}</div>
       ${r.locked?`<div class="rowx fh">SKU <span class="mono">${r.sku}</span> · 成品 <span class="mono">${r.item}</span>${r.itemStatus==='待启用'?' · <span class="tag ty">货品待启用</span>':''}${off?' · SKU 已下架、成品已停用':''}</div>`:''}
@@ -882,9 +893,9 @@ function validate(){const e=[];const z=zhErr(F.name),en=enErr(F.en);if(z)e.push(
   if(!F.fw)e.push('请选择是否标重');else if(F.attr!==(F.fw==='是'?'标品':'非标品'))e.push(F.fw==='是'?'标重商品只能建标品':'非标重商品只能建非标品');
   if(F.attr==='标品'){if(!F.minPack)e.push('请选择最小包装单位');if(!(Number(F.net)>0))e.push('请填写净含量（大于 0）');if(!F.netUnit)e.push('请选择净含量单位');
     if(F.stockIsPack==='否'){if(!F.stockUnit)e.push('请选择库存单位');if(!(F.packQty>1))e.push('请填写每库存单位含最小包装数')}}
-  if(F.attr==='非标品'){if(F.rawMode==='新建'&&!F.nsUnit)e.push('请选择库存单位');if(F.rawMode==='已有'&&!F.rawCode)e.push('请选择原料货品')}
+  if(F.attr==='非标品'){if(F.rawMode==='新建'&&!F.nsUnit)e.push('请选择库存单位');if(F.rawMode==='已有'&&!F.rawCode)e.push('请选择原料货品');if(F.rawMode==='新建'&&F.rawPk==='有'){if(!F.pkUnit)e.push('请选择不可拆最小包装的包装单位');if(!(Number(F.pkNet)>0))e.push('请填写每包名义净重（大于 0）')}}
   if(F.attr){const act=F.rows.filter(r=>!r.locked);if(!F.rows.length)e.push('至少添加 1 个售卖规格');
-    const seen={};F.rows.forEach((r,i)=>{if(!(r.status==='已下架'||r._off)&&!r.img)e.push(`规格 ${i+1}：请上传规格图`);if(!r.locked){const q=qtyErr(r.qty,F.attr);if(q)e.push(`规格 ${i+1}：${q}`);if(F.attr==='非标品'&&!r.su)e.push(`规格 ${i+1}：请选择售卖单位`);
+    const seen={};F.rows.forEach((r,i)=>{if(!(r.status==='已下架'||r._off)&&!r.img)e.push(`规格 ${i+1}：请上传规格图`);if(!r.locked){const q=qtyErr(r.qty,F.attr)||(F.attr==='非标品'?packErr(r.qty):'');if(q)e.push(`规格 ${i+1}：${q}`);if(F.attr==='非标品'&&!r.su)e.push(`规格 ${i+1}：请选择售卖单位`);
       }
       const k=(F.attr==='非标品'?fmtQty(r.qty):r.qty)+'|'+r.su;if(r.qty&&seen[k]!==undefined)e.push(`规格 ${i+1} 与规格 ${seen[k]+1} 重复`);else seen[k]=i});
     }
@@ -899,7 +910,7 @@ function submitForm(){showErr=true;renderForm();const e=validate();if(e.length){
 function finish(){const ns=F.attr==='非标品';let s;
   if(F.mode==='create'){s={spu:code('SPU'),name:cleanName(F.name),en:cleanName(F.en),cat:F.cat,part:F.part,attr:F.attr,src:'自营',creator:'沈亮',at:now(),status:'在售',
       base:{alias:F.alias,desc:F.desc,origin:F.origin,brand:F.brand,storage:F.storage,fulfil:F.fulfil,validP:F.validP,period:F.period,periodUnit:F.periodUnit,halal:F.halal,halalShow:F.halalShow,appExp:F.appExp,sale:F.sale},skus:[]};
-    if(ns){if(F.rawMode==='新建'){const rc=code('item');RAWS.push({code:rc,name:rawNameZh(),en:rawNameEn(),unit:F.nsUnit,cat:F.cat,status:'启用',purch:F.rawPurch});s.rawCode=rc}else s.rawCode=F.rawCode;s.stockUnit=F.nsUnit}
+    if(ns){if(F.rawMode==='新建'){const rc=code('item');RAWS.push({code:rc,name:rawNameZh(),en:rawNameEn(),unit:F.nsUnit,cat:F.cat,status:'启用',purch:F.rawPurch,pack:packOf()||undefined});s.rawCode=rc}else s.rawCode=F.rawCode;s.stockUnit=F.nsUnit}
     else s.std={minPack:F.minPack,net:F.net,netUnit:F.netUnit,stockIsPack:F.stockIsPack,stockUnit:F.stockIsPack==='是'?F.minPack:F.stockUnit,packQty:F.packQty,item:code('item'),bcrs:F.bcrs,bcrsQty:F.bcrsQty,status:'启用',purch:F.purch};
     SPUS.unshift(s)}
   else{s=SPUS[F.idx];s.name=cleanName(F.name);s.en=cleanName(F.en);s.cat=F.cat;s.part=F.part;Object.assign(s.base,{alias:F.alias,desc:F.desc,origin:F.origin,brand:F.brand,storage:F.storage,fulfil:F.fulfil,validP:F.validP,period:F.period,periodUnit:F.periodUnit,halal:F.halal,halalShow:F.halalShow,appExp:F.appExp,sale:F.sale});
@@ -976,7 +987,7 @@ function openDetail(i,tab){if(tab)dTab=tab;if(i!==dCur)pend=null;dCur=i;const s=
     h+=pdProduct(s);
   }else if(ns){const r=rawBy(s.rawCode)||{};const users=spusOfRaw(r.code);const rb=users.length>1?rawBase(r):b;
     h+=`<div class="dsec"><h4>原料货品</h4>
-      <div class="dl">${row('原料编码',`<span class="mono">${r.code}</span>`)}${row('原料名称',esc(r.name)+'<br><span class="fh">'+esc(r.en)+'</span>')}${row('计量单位',r.unit)}${row('净含量','1'+r.unit)}${row('使用它的商品',users.length+' 个'+(users.length>1?'：'+users.map(x=>esc(x.name)).join('、'):''))}
+      <div class="dl">${row('原料编码',`<span class="mono">${r.code}</span>`)}${row('原料名称',esc(r.name)+'<br><span class="fh">'+esc(r.en)+'</span>')}${row('计量单位',r.unit)}${row('净含量','1'+r.unit)}${row('不可拆最小包装',packTxt(r.pack,r.unit))}${row('使用它的商品',users.length+' 个'+(users.length>1?'：'+users.map(x=>esc(x.name)).join('、'):''))}
       ${row('状态',swH(r.status==='启用',"ask('rawStatus')",selfI,NOP,r.status))}${row('是否可采',swH(r.purch==='是',"ask('rawPurch')",selfI,NOP,r.purch==='是'?'可采':'不可采'))}${row('创建方式','原料采购')}
       ${row('效期管理',rb.validP)}${row('保质期',rb.period?rb.period+rb.periodUnit:'—')}${extRows(ext(r),row)}</div>${zone==='raw'?cb:''}</div>
       <div class="dsec"><h4 style="display:flex;align-items:center">成品货品与 BOM${self?`<span style="margin-left:auto;font-weight:400">${selfI?`<button class="lk" onclick="rvOpen()">改为成品采购</button>`:NOPERM('货品操作')+'改为成品采购</span>'}</span>`:''}</h4>${rvPanel(s)}<table><thead><tr><th>成品货品编码</th><th>成品名称</th><th>净含量</th><th>计量单位</th><th>是否可采</th><th>成品状态</th><th>BOM 编号</th><th>原料用量 → 成品</th><th>BOM 状态</th>${self?'<th style="width:90px">操作</th>':''}</tr></thead><tbody>`+
