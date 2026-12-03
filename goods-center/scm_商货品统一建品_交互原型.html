@@ -633,6 +633,8 @@ const PACK_UNIT=['袋','包','盒','块','箱'];
 function packOf(){if(!F||F.attr!=='非标品')return null;if(F.rawMode==='新建')return F.rawPk==='有'&&Number(F.pkNet)>0&&F.pkUnit?{unit:F.pkUnit,net:F.pkNet}:null;const r=rawBy(F.rawCode);return r&&r.pack||null}
 function packN(q,pk){const n=Number(q)/Number(pk.net);return Math.abs(n-Math.round(n))<1e-6?Math.round(n):null}
 function packErr(q){const pk=packOf();if(!pk||!(Number(q)>0))return'';return packN(q,pk)?'':`原料按 ${fmtQty(pk.net)}${F.nsUnit}/${pk.unit} 整包出，不能拆，数量须为 ${fmtQty(pk.net)} 的整数倍`}
+/* 原料净含量：有不可拆最小包装取名义净重（如 2kg/袋），没有就是 1 个计量单位 */
+const rawNet=(pk,u)=>u?(pk?`${fmtQty(pk.net)}${u}/${pk.unit}（名义）`:`1${u}`):'—';
 const packTxt=(pk,u)=>pk?`有，${fmtQty(pk.net)}${u}/${pk.unit}（名义净重，每${pk.unit}实重可不同）`:'无，可按任意重量分装';
 
 /* ============ 表单状态 ============ */
@@ -802,7 +804,7 @@ function nsSpecBlock(ed){
   if(F.rawMode==='新建'){
     h+=`<div class="box on"><div class="raw-hd"><span class="tag tg">新建原料</span><span class="fh">提交时随商品一起建，名称和字段都取自本页，不用另填</span></div>
     <div class="dl"><div><div class="k">原料名称（中文）</div><div class="v" id="rawZh"></div></div><div><div class="k">原料名称（英文）</div><div class="v" id="rawEn"></div></div>
-    <div><div class="k">计量单位</div><div class="v">${F.nsUnit||'—'}</div></div><div><div class="k">净含量</div><div class="v">1${F.nsUnit||''}</div></div><div><div class="k">货品属性</div><div class="v">原料 · 非标品</div></div></div>
+    <div><div class="k">计量单位</div><div class="v">${F.nsUnit||'—'}</div></div><div><div class="k">净含量</div><div class="v">${rawNet(packOf(),F.nsUnit)}</div></div><div><div class="k">货品属性</div><div class="v">原料 · 非标品</div></div></div>
     <div class="fr" style="margin-top:12px"><label class="fl"><span class="rq">*</span>不可拆最小包装<span class="hint">供应商封好、仓库拆不开的选「有」，填包装上的名义净重；每包实重可以不一样，按实重结算</span></label>
     <div class="radios">${['无','有'].map(v=>`<label><input type="radio" name="rpk" ${ed?'disabled':''} ${F.rawPk===v?'checked':''} onchange="set('rawPk','${v}')">${v}</label>`).join('')}
     ${F.rawPk==='有'?`<span>每</span><select style="width:80px" class="${showErr&&!F.pkUnit?'err':''}" onchange="set('pkUnit',this.value)">${opts(PACK_UNIT,F.pkUnit)}</select><span>名义净重</span><input type="number" min="0.01" step="0.01" style="width:90px" class="${showErr&&!(Number(F.pkNet)>0)?'err':''}" value="${esc(F.pkNet)}" placeholder="如 1" onchange="set('pkNet',this.value)"><span>${F.nsUnit||'库存单位'}</span>`:''}</div>
@@ -984,7 +986,7 @@ function openDetail(i,tab){if(tab)dTab=tab;if(i!==dCur)pend=null;dCur=i;const s=
     h+=pdProduct(s);
   }else if(ns){const r=rawBy(s.rawCode)||{};const users=spusOfRaw(r.code);const rb=users.length>1?rawBase(r):b;
     h+=`<div class="dsec"><h4>原料货品</h4>
-      <div class="dl">${row('原料编码',`<span class="mono">${r.code}</span>`)}${row('原料名称',esc(r.name)+'<br><span class="fh">'+esc(r.en)+'</span>')}${row('计量单位',r.unit)}${row('净含量','1'+r.unit)}${row('不可拆最小包装',packTxt(r.pack,r.unit))}${row('使用它的商品',users.length+' 个'+(users.length>1?'：'+users.map(x=>esc(x.name)).join('、'):''))}
+      <div class="dl">${row('原料编码',`<span class="mono">${r.code}</span>`)}${row('原料名称',esc(r.name)+'<br><span class="fh">'+esc(r.en)+'</span>')}${row('计量单位',r.unit)}${row('净含量',rawNet(r.pack,r.unit))}${row('不可拆最小包装',packTxt(r.pack,r.unit))}${row('使用它的商品',users.length+' 个'+(users.length>1?'：'+users.map(x=>esc(x.name)).join('、'):''))}
       ${row('状态',swH(r.status==='启用',"ask('rawStatus')",selfI,NOP,r.status))}${row('是否可采',swH(r.purch==='是',"ask('rawPurch')",selfI,NOP,r.purch==='是'?'可采':'不可采'))}${row('创建方式','原料采购')}
       ${row('效期管理',rb.validP)}${row('保质期',rb.period?rb.period+rb.periodUnit:'—')}${extRows(ext(r),row)}</div>${zone==='raw'?cb:''}</div>
       <div class="dsec"><h4 style="display:flex;align-items:center">成品货品与 BOM${self?`<span style="margin-left:auto;font-weight:400">${selfI?`<button class="lk" onclick="rvOpen()">改为成品采购</button>`:NOPERM('货品操作')+'改为成品采购</span>'}</span>`:''}</h4>${rvPanel(s)}<table><thead><tr><th>成品货品编码</th><th>成品名称</th><th>净含量</th><th>计量单位</th><th>是否可采</th><th>成品状态</th><th>BOM 编号</th><th>原料用量 → 成品</th><th>BOM 状态</th>${self?'<th style="width:90px">操作</th>':''}</tr></thead><tbody>`+
