@@ -445,7 +445,7 @@ function ckOpenA(d,forceEdit,mode,autoScan){
         const beep=ok=>{try{navigator.vibrate&&navigator.vibrate(ok?40:[80,60,80]);}catch(e){}};   // 正式实现：成功短提示音 + 震动，报警长提示音 + 双震
         /* 语音提示：计数=「有效」，重复扫=「已扫过」，不是本单 / 非系统标签=「非今日订单标签」；新一次扫码打断上一句。正式实现用 App 内置音频文件，不依赖系统 TTS / 网络 */
         /* 播报语言跟随 App 显示语言（中文 / English），原型用演示区「语音」切换 */
-        const VC={};['ok','dup','bad'].forEach(k=>['zh','en'].forEach(l=>{const a=new Audio(`audio/scan_${k}_${l}.mp3`);a.preload='auto';VC[k+l]=a;}));   // 内置音频 audio/scan_{ok|dup|bad}_{zh|en}.mp3
+        const VC={};['ok','dup','bad'].forEach(k=>['zh','en'].forEach(l=>{const a=new Audio(`audio/scan_${k}_${l}.mp3?v=20261207f`);a.preload='auto';VC[k+l]=a;}));   // 内置音频 audio/scan_{ok|dup|bad}_{zh|en}.mp3
         let vcCur=null;const voice=k=>{try{if(vcCur){vcCur.pause();vcCur.currentTime=0;}const a=VC[k+(window.FM_VOICE_LANG==='en'?'en':'zh')];a.currentTime=0;vcCur=a;a.play().catch(()=>{});}catch(e){}};   // 新一次打断上一句
         const say=(ok,txt,vc)=>{res.className='res '+(ok?'ok':'err');res.innerHTML=txt;beep(ok);if(vc)voice(vc);};
         const hit=(code)=>{   // 演示协议：备货单|SKU|仓库|送货单|序号（正式以后端 manifest / resolve 为准）
