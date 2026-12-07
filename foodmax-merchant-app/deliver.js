@@ -443,7 +443,7 @@ function ckOpenA(d,forceEdit,mode,autoScan){
         const paint=()=>{const t=tot();tl.innerHTML=`<b>${t.ck}</b> / ${t.sh} 件`+ls.filter(l=>qty[l.key]<l.should).slice(0,3).map(l=>`<span>${l.name} 差 ${l.should-qty[l.key]}</span>`).join('');
           dn.textContent=full()?'全部扫齐，提交核货':'完成，返回核货单';dn.classList.toggle('go',full());};
         const beep=ok=>{try{navigator.vibrate&&navigator.vibrate(ok?40:[80,60,80]);}catch(e){}};   // 正式实现：成功短提示音 + 震动，报警长提示音 + 双震
-        /* 语音提示：计数=「有效」，重复扫=「已扫过」，不是本单 / 非系统标签=「无效」；新一次扫码打断上一句。正式实现用 App 内置音频文件，不依赖系统 TTS / 网络 */
+        /* 语音提示：计数=「有效」，重复扫=「已扫过」，不是本单 / 非系统标签=报警音+「非今日订单标签」；新一次扫码打断上一句。正式实现用 App 内置音频文件，不依赖系统 TTS / 网络 */
         /* 播报语言跟随 App 显示语言（中文 / English），原型用演示区「语音」切换 */
         const VC={};['ok','dup','bad'].forEach(k=>['zh','en'].forEach(l=>{const a=new Audio(`audio/scan_${k}_${l}.mp3`);a.preload='auto';VC[k+l]=a;}));   // 内置音频 audio/scan_{ok|dup|bad}_{zh|en}.mp3
         let vcCur=null;const voice=k=>{try{if(vcCur){vcCur.pause();vcCur.currentTime=0;}const a=VC[k+(window.FM_VOICE_LANG==='en'?'en':'zh')];a.currentTime=0;vcCur=a;a.play().catch(()=>{});}catch(e){}};   // 新一次打断上一句
