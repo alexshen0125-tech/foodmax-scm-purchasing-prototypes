@@ -443,16 +443,18 @@ function ckOpenA(d,forceEdit,mode,autoScan){
         const paint=()=>{const t=tot();tl.innerHTML=`<b>${t.ck}</b> / ${t.sh} 件`+ls.filter(l=>qty[l.key]<l.should).slice(0,3).map(l=>`<span>${l.name} 差 ${l.should-qty[l.key]}</span>`).join('');
           dn.textContent=full()?'全部扫齐，提交核货':'完成，返回核货单';dn.classList.toggle('go',full());};
         const beep=ok=>{try{navigator.vibrate&&navigator.vibrate(ok?40:[80,60,80]);}catch(e){}};   // 正式实现：成功短提示音 + 震动，报警长提示音 + 双震
-        const say=(ok,txt)=>{res.className='res '+(ok?'ok':'err');res.innerHTML=txt;beep(ok);};
+        /* 语音提示：计数=「有效」，重复扫=「已扫过」；新一次扫码打断上一句。正式实现用 App 内置音频文件，不依赖系统 TTS / 网络 */
+        const voice=t=>{try{const s=window.speechSynthesis;if(!s)return;s.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=1.3;s.speak(u);}catch(e){}};
+        const say=(ok,txt,vc)=>{res.className='res '+(ok?'ok':'err');res.innerHTML=txt;beep(ok);if(vc)voice(vc);};
         const hit=(code)=>{   // 演示协议：备货单|SKU|仓库|送货单|序号（正式以后端 manifest / resolve 为准）
           const p=String(code).split('|');
           const lg=(res,u)=>ckPushA(d,{kind:'scan',key:u?u.key:null,code,seq:u?u.seq:null,res});   /* 每扫一次都记明细，扫错的也记 */
           const u=p[3]===d.id?units.find(x=>x.code===code):null;
           if(!u){lg('not_in');return say(false,'这张不是本送货单的标签，不计数');}
-          if(allCodes().has(code)){lg('dup',u);return say(false,`这张已扫过（序号 ${u.seq}），不重复计数`);}
+          if(allCodes().has(code)){lg('dup',u);return say(false,`这张已扫过（序号 ${u.seq}），不重复计数`,'已扫过');}
           const l=ls.find(x=>x.key===u.key);
           if(qty[l.key]>=l.cap){lg('full',u);return say(false,`${l.name} 已扫够 ${l.cap} 件，多带的不用扫`);}
-          codes[l.key].push(code);calc();lg('ok',u);say(true,`✓ ${l.name} 序号 ${u.seq} · ${qty[l.key]}/${l.should}`);};
+          codes[l.key].push(code);calc();lg('ok',u);say(true,`✓ ${l.name} 序号 ${u.seq} · ${qty[l.key]}/${l.should}`,'有效');};
         const nextUnit=()=>{const s=allCodes();return units.find(u=>!s.has(u.code)&&qty[u.key]<ls.find(x=>x.key===u.key).cap);};
         paint();
         m.querySelectorAll('.dm-b span').forEach(b=>b.onclick=()=>{const k=b.dataset.s;
