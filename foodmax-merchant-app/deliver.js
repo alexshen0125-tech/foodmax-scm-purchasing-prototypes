@@ -443,16 +443,16 @@ function ckOpenA(d,forceEdit,mode,autoScan){
         const paint=()=>{const t=tot();tl.innerHTML=`<b>${t.ck}</b> / ${t.sh} 件`+ls.filter(l=>qty[l.key]<l.should).slice(0,3).map(l=>`<span>${l.name} 差 ${l.should-qty[l.key]}</span>`).join('');
           dn.textContent=full()?'全部扫齐，提交核货':'完成，返回核货单';dn.classList.toggle('go',full());};
         const beep=ok=>{try{navigator.vibrate&&navigator.vibrate(ok?40:[80,60,80]);}catch(e){}};   // 正式实现：成功短提示音 + 震动，报警长提示音 + 双震
-        /* 语音提示：计数=「有效」，重复扫=「已扫过」；新一次扫码打断上一句。正式实现用 App 内置音频文件，不依赖系统 TTS / 网络 */
+        /* 语音提示：计数=「有效」，重复扫=「已扫过」，不是本单 / 非系统标签=「无效」；新一次扫码打断上一句。正式实现用 App 内置音频文件，不依赖系统 TTS / 网络 */
         /* 播报语言跟随 App 显示语言（中文 / English），原型用演示区「语音」切换 */
-        const VC={};['ok','dup'].forEach(k=>['zh','en'].forEach(l=>{const a=new Audio(`audio/scan_${k}_${l}.mp3`);a.preload='auto';VC[k+l]=a;}));   // 内置音频 audio/scan_{ok|dup}_{zh|en}.mp3
+        const VC={};['ok','dup','bad'].forEach(k=>['zh','en'].forEach(l=>{const a=new Audio(`audio/scan_${k}_${l}.mp3`);a.preload='auto';VC[k+l]=a;}));   // 内置音频 audio/scan_{ok|dup|bad}_{zh|en}.mp3
         let vcCur=null;const voice=k=>{try{if(vcCur){vcCur.pause();vcCur.currentTime=0;}const a=VC[k+(window.FM_VOICE_LANG==='en'?'en':'zh')];a.currentTime=0;vcCur=a;a.play().catch(()=>{});}catch(e){}};   // 新一次打断上一句
         const say=(ok,txt,vc)=>{res.className='res '+(ok?'ok':'err');res.innerHTML=txt;beep(ok);if(vc)voice(vc);};
         const hit=(code)=>{   // 演示协议：备货单|SKU|仓库|送货单|序号（正式以后端 manifest / resolve 为准）
           const p=String(code).split('|');
           const lg=(res,u)=>ckPushA(d,{kind:'scan',key:u?u.key:null,code,seq:u?u.seq:null,res});   /* 每扫一次都记明细，扫错的也记 */
           const u=p[3]===d.id?units.find(x=>x.code===code):null;
-          if(!u){lg('not_in');return say(false,'这张不是本送货单的标签，不计数');}
+          if(!u){lg('not_in');return say(false,'这张不是本送货单的标签，不计数','bad');}
           if(allCodes().has(code)){lg('dup',u);return say(false,`这张已扫过（序号 ${u.seq}），不重复计数`,'dup');}
           const l=ls.find(x=>x.key===u.key);
           if(qty[l.key]>=l.cap){lg('full',u);return say(false,`${l.name} 已扫够 ${l.cap} 件，多带的不用扫`);}
