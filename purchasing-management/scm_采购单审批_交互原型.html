@@ -186,6 +186,9 @@ table.vx td{height:44px;padding:0 10px;white-space:nowrap;border:1px solid #E8EA
 .ahint{font-size:13px;line-height:1.7;color:var(--t2);padding:8px 12px;margin-bottom:14px;}
 .ahint b{color:var(--t1);}
 .ahint .ls{font-size:12px;color:var(--t3);margin-top:4px;}
+.mini{border-collapse:collapse;width:100%;font-size:12px;margin-top:6px;}
+.mini th,.mini td{border:1px solid #E8EAEC;padding:5px 8px;text-align:left;white-space:nowrap;}
+.mini th{background:#EEF1F6;font-weight:600;}
 
 /* ===== 飞书审批（模拟） ===== */
 #v-feishu{position:fixed;inset:0;background:#F2F3F5;z-index:30;display:none;overflow:auto;}
@@ -391,15 +394,25 @@ table.vx td{height:44px;padding:0 10px;white-space:nowrap;border:1px solid #E8EA
     <div class="dlg-hd"><span>预约发货</span><span class="x" onclick="closeM('mBatch')">✕</span></div>
     <div class="dlg-bd">
       <div class="ahint nw" id="btHint"></div>
-      <div class="fl"><label class="req">预约送达日期</label><input class="inp" type="date" value="2026-12-12"></div>
-      <div class="fl"><label class="req">预约送达时间</label><input class="inp" type="time" value="09:00"></div>
-      <div class="fl"><label class="req">配送人电话</label><input class="inp" value="+65 8123 4567"></div>
-      <div class="fl"><label>备注</label><textarea class="inp" placeholder="备注"></textarea></div>
+      <div class="fl" id="bfDate"><label class="req">预约送达日期</label><input class="inp" id="btDate" type="date"><div class="err">请选择预约送达日期</div></div>
+      <div class="fl" id="bfTime"><label class="req">预约送达时间</label><input class="inp" id="btTime" type="time"><div class="err">请选择预约送达时间</div></div>
+      <div class="fl" id="bfPhone"><label class="req">配送人电话</label><input class="inp" id="btPhone" maxlength="50" placeholder="配送人电话"><div class="err">请输入配送人电话</div></div>
+      <div class="fl" id="bfCont"><label class="req">货柜号/车牌号</label><input class="inp" id="btCont" maxlength="50" placeholder="请输入货柜号或车牌号"><div class="err">请输入货柜号/车牌号</div></div>
+      <div class="fl"><label>备注</label><textarea class="inp" id="btRemark" maxlength="500" placeholder="备注"></textarea></div>
     </div>
     <div class="dlg-ft">
       <button class="btn" onclick="closeM('mBatch')">取消</button>
-      <button class="btn pri" onclick="submitBatch()">确认预约</button>
+      <button class="btn pri" id="btOk" onclick="submitBatch()">确认预约</button>
     </div>
+  </div>
+</div>
+
+<!-- 批量预约结果（有失败时） -->
+<div class="mask" id="mBatchRes">
+  <div class="dlg nw">
+    <div class="dlg-hd"><span>批量预约结果</span><span class="x" onclick="closeM('mBatchRes')">✕</span></div>
+    <div class="dlg-bd"><div id="brBody"></div></div>
+    <div class="dlg-ft"><button class="btn pri" onclick="closeM('mBatchRes')">知道了</button></div>
   </div>
 </div>
 
@@ -452,17 +465,17 @@ const POS = [
   {no:'PA2026120800031',status:6,biz:1,cur:'SGD',rate:1,vendor:'H & Y VEGETABLE PTE LTD',vcode:'V1001',country:'马来西亚',pay:'现金支付',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-10 00:00',creator:ME,ctime:'2026-12-08 09:12:40',kd:false,prepay:'否',
     items:[{type:'商品',code:'item03325124',name:'中国韭菜',over:'30%',inv:'普票',tax:5,cat:'新鲜蔬菜/叶菜类',p:9,q:520,unit:'盒',box:'1盒/盒'},{type:'商品',code:'item03325188',name:'上海青',over:'30%',inv:'普票',tax:5,cat:'新鲜蔬菜/叶菜类',p:2.8,q:600,unit:'kg',box:'10kg/箱'}]},
   {no:'PA2026120800027',status:6,biz:1,cur:'SGD',rate:1,vendor:'SUNRISE MEAT TRADING PTE LTD',vcode:'V1020',country:'新加坡',pay:'银行转账',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-15 00:00',creator:ME,ctime:'2026-12-08 10:05:13',kd:true,prepay:'是',
-    items:[{type:'商品',code:'item02210311',name:'冷冻牛腩 5kg/箱',over:'10%',inv:'专票',tax:9,cat:'冻品/牛肉',p:95.5,q:300,unit:'箱',box:'1箱/箱'}]},
+    items:[{type:'商品',code:'item02210311',name:'冷冻牛腩 5kg/箱',over:'10%',inv:'专票',tax:9,cat:'冻品/牛肉',last:91.6,p:95.5,q:300,unit:'箱',box:'1箱/箱'}]},
   {no:'PA2026120700118',status:6,biz:2,cur:'USD',rate:1.2826,vendor:'PT SUMBER PANGAN',vcode:'V1088',country:'印度尼西亚',pay:'银行转账',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-20 00:00',creator:ME,ctime:'2026-12-07 16:40:02',kd:false,prepay:'否',trade:'CIF',ship:'海运',
     items:[{type:'商品',code:'item03390902',name:'冷冻虾仁 1kg',over:'10%',inv:'专票',tax:9,cat:'冻品/虾类',p:19.25,q:500,unit:'包',box:'10包/箱'}]},
   {no:'PA2026120700102',status:7,biz:1,cur:'SGD',rate:1,vendor:'GOLDEN HARVEST RICE PTE LTD',vcode:'V1033',country:'泰国',pay:'银行转账',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-18 00:00',creator:ME,ctime:'2026-12-07 11:20:31',kd:false,prepay:'是',
     booking:{date:'2026-12-18',time:'08:00',phone:'+65 9012 3344',cont:'',remark:''},
     appr:{id:'2026120811020042',submitter:ME,submitAt:'2026-12-08 11:02:18',base:126400,nodes:[{who:A1,res:'pass',at:'2026-12-08 13:47:05',note:'同意'},{who:A2,res:'ing'}]},
-    items:[{type:'商品',code:'item04400001',name:'泰国香米 25kg/袋',over:'5%',inv:'专票',tax:9,cat:'粮油/大米',p:63.2,q:2000,unit:'袋',box:'1袋/袋'}]},
+    items:[{type:'商品',code:'item04400001',name:'泰国香米 25kg/袋',over:'5%',inv:'专票',tax:9,cat:'粮油/大米',last:61.5,p:63.2,q:2000,unit:'袋',box:'1袋/袋'}]},
   {no:'PA2026120600087',status:8,biz:1,cur:'SGD',rate:1,vendor:'SUNRISE MEAT TRADING PTE LTD',vcode:'V1020',country:'新加坡',pay:'银行转账',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-14 00:00',creator:ME,ctime:'2026-12-06 15:03:44',kd:false,prepay:'否',
     booking:{date:'2026-12-14',time:'10:00',phone:'+65 8123 4567',cont:'',remark:''},
     appr:{id:'2026120709300019',submitter:ME,submitAt:'2026-12-07 09:30:11',base:45800,nodes:[{who:A1,res:'reject',at:'2026-12-07 14:12:36',note:'单价比上月高 8%，先和供应商再谈一轮'}]},
-    items:[{type:'商品',code:'item02210311',name:'冷冻牛腩 5kg/箱',over:'10%',inv:'专票',tax:9,cat:'冻品/牛肉',p:91.6,q:500,unit:'箱',box:'1箱/箱'}]},
+    items:[{type:'商品',code:'item02210311',name:'冷冻牛腩 5kg/箱',over:'10%',inv:'专票',tax:9,cat:'冻品/牛肉',last:84.8,p:91.6,q:500,unit:'箱',box:'1箱/箱'}]},
   {no:'PA2026120500044',status:1,biz:1,cur:'SGD',rate:1,vendor:'GOLDEN HARVEST RICE PTE LTD',vcode:'V1033',country:'泰国',pay:'银行转账',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-09 00:00',creator:ME,ctime:'2026-12-05 10:11:09',kd:false,prepay:'否',
     booking:{date:'2026-12-09',time:'09:00',phone:'+65 9012 3344',cont:'',remark:''},
     appr:{id:'2026120510400008',submitter:ME,submitAt:'2026-12-05 10:40:27',base:18960,nodes:[{who:A1,res:'pass',at:'2026-12-05 11:15:50',note:'同意'}]},
@@ -543,7 +556,7 @@ function toggleAll(el){const f=$('fStatus').value;POS.filter(p=>f===''||String(p
 function hintHtml(po){
   const lv=lvOf(base(po)),b=base(po);
   const conv=po.cur!=='SGD'?`（${n(amt(po))} ${po.cur} × 汇率 ${po.rate}）`:'';
-  if(lv===0) return `采购金额(含税) <b>${n2(b)} SGD</b>${conv}，低于 10,000 SGD，确认后进入待入库。`;
+  if(lv===0) return '';
   return `采购金额(含税) <b>${n2(b)} SGD</b>${conv}，确认后提交飞书审批：<b>${chain(lv)}</b>，审批通过后进入待入库。`;
 }
 function openBooking(no){
@@ -552,10 +565,10 @@ function openBooking(no){
   if(!canBooking(po)){toast('只能预约待发货、被驳回状态的采购单',1);return;}
   bookingTarget=no;
   const b=po.booking||{};
-  $('bkDate').value=b.date||'';$('bkTime').value=b.time||'';$('bkPhone').value=b.phone||'';$('bkCont').value=b.cont||'';$('bkRemark').value=b.remark||'';
+  const expired=b.date&&b.date<'2026-12-08';$('bkDate').value=expired?'':(b.date||'');$('bkTime').value=expired?'':(b.time||'');$('bkPhone').value=b.phone||'';$('bkCont').value=b.cont||'';$('bkRemark').value=b.remark||'';
   $('flCont').style.display=po.biz===2?'':'none';
   ['flDate','flTime','flPhone','flCont'].forEach(i=>$(i).classList.remove('bad'));
-  $('bkHint').innerHTML=hintHtml(po);
+  const hh=hintHtml(po);$('bkHint').innerHTML=hh;$('bkHint').style.display=hh?'':'none';
   const need=lvOf(base(po))>0;
   $('bkOk').textContent=need?'确认预约并提交审批':'确认预约';
   $('bkOk').classList.toggle('nw',need);
@@ -573,7 +586,8 @@ function applyBooking(po){
   const lv=lvOf(base(po));
   if(lv===0){po.status=1;po.bookedAt=now();return '预约成功';}
   const prev=po.appr&&po.status===8?po.appr.id:null;
-  po.appr={id:'20261208'+String(Math.floor(Math.random()*90000000)+10000000),submitter:ME,submitAt:now(),base:base(po),nodes:[{who:A1,res:'ing'}],prev:prev};
+  let prevNote=null;if(prev){const r=po.appr.nodes.find(x=>x.res==='reject');if(r)prevNote=`${r.who} ${r.at}：${r.note}`;}
+  po.appr={id:'20261208'+String(Math.floor(Math.random()*90000000)+10000000),submitter:ME,submitAt:now(),base:base(po),nodes:[{who:A1,res:'ing'}],prev:prev,prevNote:prevNote};
   po.status=7;
   return `已提交飞书审批（${chain(lv)}）`;
 }
@@ -586,16 +600,29 @@ function batchBooking(){
   const bt=new Set(items.map(p=>p.biz));
   if(bt.has(1)&&bt.has(2)){toast('选中的采购单同时包含跨境采购和本地采购，请分批预约',1);return;}
   const need=items.filter(p=>lvOf(base(p))>0);
-  $('btHint').innerHTML=`共 ${items.length} 张，<b>${items.length-need.length}</b> 张确认后进入待入库，<b>${need.length}</b> 张金额 ≥ 10,000 SGD 逐张提交飞书审批。`+
-    (need.length?`<div class="ls">${need.map(p=>`${p.no}　${n2(base(p))} SGD　${chain(lvOf(base(p)))}`).join('<br>')}</div>`:'');
+  $('btHint').style.display=need.length?'':'none';
+  $('btHint').innerHTML=need.length?`共 ${items.length} 张，其中 ${need.length} 张需要提交飞书审批：<table class="mini"><thead><tr><th>采购单编号</th><th>采购金额(含税) SGD</th><th>审批人</th></tr></thead><tbody>${need.map(p=>`<tr><td>${p.no}</td><td>${n2(base(p))}</td><td>${chain(lvOf(base(p)))}</td></tr>`).join('')}</tbody></table>`:'';
+  $('btOk').textContent=need.length?'确认预约并提交审批':'确认预约';$('btOk').classList.toggle('nw',need.length>0);
+  ['btDate','btTime','btPhone','btCont','btRemark'].forEach(i=>$(i).value='');
+  ['bfDate','bfTime','bfPhone','bfCont'].forEach(i=>$(i).classList.remove('bad'));
+  $('bfCont').style.display=items[0].biz===2?'':'none';
   openM('mBatch');
 }
 function submitBatch(){
-  const items=[...selected].map(poBy);
-  items.forEach(p=>{p.booking=p.booking||{date:'2026-12-12',time:'09:00',phone:'+65 8123 4567',cont:p.biz===2?'MSKU0000000':'',remark:''};applyBooking(p);});
-  const k=items.filter(p=>p.status===7).length;
+  const items=[...selected].map(poBy);let ok=true;
+  [['bfDate','btDate'],['bfTime','btTime'],['bfPhone','btPhone']].forEach(([f,i])=>{const bad=!$(i).value.trim();$(f).classList.toggle('bad',bad);if(bad)ok=false;});
+  if(items[0].biz===2){const bad=!$('btCont').value.trim();$('bfCont').classList.toggle('bad',bad);if(bad)ok=false;}
+  if(!ok)return;
+  const bk={date:$('btDate').value,time:$('btTime').value,phone:$('btPhone').value.trim(),cont:$('btCont').value.trim(),remark:$('btRemark').value.trim()};
+  const fail=[];let A=0,B=0;
+  items.forEach(p=>{
+    if(window.__failNo===p.no){fail.push([p.no,'发起飞书审批失败，请稍后重试']);return;}
+    p.booking=Object.assign({},bk);applyBooking(p);p.status===7?B++:A++;
+  });
   closeM('mBatch');selected.clear();
-  toast(k?`预约成功 ${items.length-k} 张，已提交飞书审批 ${k} 张`:'预约成功');refresh();
+  if(fail.length){$('brBody').innerHTML=`<div style="font-size:14px;margin-bottom:8px;">预约成功 ${A} 张，已提交飞书审批 ${B} 张，失败 ${fail.length} 张</div><table class="mini"><thead><tr><th>采购单编号</th><th>失败原因</th></tr></thead><tbody>${fail.map(f=>`<tr><td>${f[0]}</td><td>${f[1]}</td></tr>`).join('')}</tbody></table>`;openM('mBatchRes');}
+  else toast(B?`预约成功 ${A} 张，已提交飞书审批 ${B} 张`:'预约成功');
+  refresh();
 }
 
 /* ===== 废弃 ===== */
@@ -619,7 +646,7 @@ function renderDetail(){
   const po=poBy(cur);
   const b=[`<button class="btn" onclick="nav('list')">返回</button>`];
   if(canEdit(po)&&showBtn(po,[0,1])) b.push(`<button class="btn" onclick="openDestroy('${po.no}')">废弃</button>`);
-  if(canEdit(po)&&showBtn(po,[7,8])) b.push(`<button class="btn nw" onclick="openDestroy('${po.no}')">废弃</button>`);
+  if(po.creator===ME&&showBtn(po,[7,8])) b.push(`<button class="btn nw" onclick="openDestroy('${po.no}')">废弃</button>`);
   if(showBtn(po,[1,2,4])) b.push(`<button class="btn" onclick="toast('打印')">打印</button>`);
   b.push(`<button class="btn" onclick="toast('复制成功，已生成新的草稿采购单')">复制</button>`);
   if(showBtn(po,[0])&&canEdit(po)) b.push(`<button class="btn pri" onclick="goEdit('${po.no}')">编辑</button>`);
@@ -629,9 +656,9 @@ function renderDetail(){
   let al='';
   if(po.appr){
     const a=po.appr,lv=lvOf(a.base);
-    if(po.status===7){const w=a.nodes.find(x=>x.res==='ing');al=`<div class="alert warning nw">审批中：采购金额(含税) <b>${n2(a.base)} SGD</b>，审批流程 ${chain(lv)}，当前待 <b>${w?w.who:''}</b> 审批。审批通过前不能预约发货、不能编辑。</div>`;}
-    if(po.status===8){const r=a.nodes.find(x=>x.res==='reject');al=`<div class="alert error nw">审批被驳回：<b>${r.who}</b>　${r.at}　驳回原因：${r.note}。修改后点「预约发货」重新提交审批。</div>`;}
-    if(approved(po)&&[1,4].includes(po.status)) al=`<div class="alert info nw">已审批通过（${chain(lv)}，${n2(a.base)} SGD），采购单价、采购数量、采购金额不能修改。</div>`;
+    if(po.status===7){const w=a.nodes.find(x=>x.res==='ing');al=`<div class="alert warning nw">审批中，现在等 <b>${w?w.who:''}</b> 审批。审批通过前不能预约发货、不能编辑。</div>`;}
+    if(po.status===8){const r=a.nodes.find(x=>x.res==='reject');al=`<div class="alert error nw">审批被驳回：<b>${r.who}</b> ${r.at}，原因：${r.note}。点「编辑」改好后「保存并预约发货」重新提交。</div>`;}
+    if(approved(po)&&[1,4].includes(po.status)) al=`<div class="alert info nw">已审批通过，采购单价、采购数量、采购金额不能修改。</div>`;
   }
   $('dtAlert').innerHTML=al;
 
@@ -682,14 +709,14 @@ function renderTab(po){
     const a=po.appr,lv=lvOf(a.base),R={pass:'通过',ing:'审批中',reject:'驳回',revoked:'已撤回'};
     const rows=[];
     for(let i=0;i<lv;i++){const x=a.nodes[i]||{who:i?A2:A1,res:'wait'};rows.push(`<tr><td>${i===0?'一级审批':'二级审批'}</td><td>${x.who}</td><td style="color:${x.res==='reject'?'#F56C6C':(x.res==='pass'?'#009919':'#E6A23C')}">${R[x.res]||'待审批'}</td><td>${x.note||'--'}</td><td>${x.at||'--'}</td></tr>`);}
-    B.innerHTML=`<div class="sumline"><span>飞书审批单号：<b>${a.id}</b></span><span>采购金额(含税)：<b>${n2(a.base)} SGD</b></span><span>提交人：<b>${a.submitter}</b></span><span>提交时间：<b>${a.submitAt}</b></span>${a.prev?`<span>上一张审批单：<b>${a.prev}</b>（已驳回）</span>`:''}</div>
+    B.innerHTML=`<div class="sumline"><span>飞书审批单号：<b>${a.id}</b></span><span>采购金额(含税)：<b>${n2(a.base)} SGD</b></span><span>预约送达时间：<b>${po.booking?po.booking.date+' '+po.booking.time:'--'}</b></span><span>提交人：<b>${a.submitter}</b></span><span>提交时间：<b>${a.submitAt}</b></span>${a.prev?`<span>上一张审批单：<b>${a.prev}</b>（已驳回）</span>`:''}</div>
     <table class="vx"><thead><tr><th>审批节点</th><th>审批人</th><th>审批结果</th><th>审批意见</th><th>审批时间</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
   }else{
     const r=[[`创建采购单`,po.creator,po.ctime]];
     if(po.appr){
       r.push([`预约发货，提交飞书审批（${po.appr.id}）`,po.appr.submitter,po.appr.submitAt,1]);
-      po.appr.nodes.forEach(x=>{if(x.res==='pass')r.push([`飞书审批通过（${x.who}）`,x.who,x.at,1]);if(x.res==='reject')r.push([`飞书审批驳回（${x.who}）：${x.note}`,x.who,x.at,1]);if(x.res==='revoked')r.push(['废弃采购单，撤回飞书审批',po.creator,x.at,1]);});
-      if(approved(po)&&po.status!==3)r.push(['审批通过，状态变更为待入库，已通知仓库','系统',po.appr.nodes[po.appr.nodes.length-1].at,1]);
+      po.appr.nodes.forEach(x=>{if(x.res==='pass')r.push([`飞书审批通过（${x.who}）`,x.who,x.at,1]);if(x.res==='reject')r.push([`飞书审批驳回（${x.who}）：${x.note}`,x.who,x.at,1]);if(x.res==='revoked')r.push(['废弃采购单，撤销飞书审批',po.creator,x.at,1]);});
+      if(approved(po)&&po.status!==3)r.push(['审批通过，状态变更为待入库','系统',po.appr.nodes[po.appr.nodes.length-1].at,1]);
     }else if(po.bookedAt){r.push(['预约发货',po.creator,po.bookedAt]);}
     B.innerHTML=`<table class="vx"><thead><tr><th>操作事项和结果</th><th>操作人</th><th>操作时间</th></tr></thead><tbody>${r.reverse().map(x=>`<tr><td class="${x[3]?'nw':''}">${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td></tr>`).join('')}</tbody></table>`;
   }
@@ -702,7 +729,7 @@ function priceLocked(po){return approved(po)&&[1,4].includes(po.status);}
 function renderEdit(){
   const po=poBy(cur),full=fullEditable(po),pl=priceLocked(po);
   let al='';
-  if(po.status===8){const r=po.appr.nodes.find(x=>x.res==='reject');al=`<div class="alert error nw">审批被驳回：${r.who}　驳回原因：${r.note}。保存后点「预约发货」重新提交审批。</div>`;}
+  if(po.status===8){const r=po.appr.nodes.find(x=>x.res==='reject');al=`<div class="alert error nw">审批被驳回：<b>${r.who}</b> ${r.at}，原因：${r.note}。点「编辑」改好后「保存并预约发货」重新提交。</div>`;}
   if(pl) al=`<div class="alert info nw">已审批通过，采购单价、采购数量、采购金额不能修改。</div>`;
   $('edAlert').innerHTML=al;
   const I=(k,v,req)=>`<div class="fi"><label class="${req?'req':''}">${k}</label>${v}</div>`;
@@ -734,7 +761,7 @@ function renderEdit(){
   if(po.status===0) ops.push(`<button class="btn pri" onclick="saveEdit()">存为草稿</button>`);
   if([0,5].includes(po.status)) ops.push(`<button class="btn pri" onclick="saveEdit()">存为待下单</button>`);
   if([0,1,4,5,6].includes(po.status)) ops.push(`<button class="btn pri" onclick="saveEdit()">保存并提交</button>`);
-  if(po.status===8) ops.push(`<button class="btn pri nw" onclick="saveEdit()">保存</button>`);
+  if(po.status===8) ops.push(`<button class="btn nw" onclick="saveEdit()">保存</button>`,`<button class="btn pri nw" onclick="saveEdit(1)">保存并预约发货</button>`);
   $('edOps').innerHTML=ops.join('');
 }
 function edIn(el){
@@ -748,14 +775,18 @@ function edTotal(po){return po.items.reduce((s,it)=>s+(it._p!==undefined?it._p:i
 function edSum(){
   const po=poBy(cur),t=edTotal(po),tEx=po.items.reduce((s,it)=>s+(it._p!==undefined?it._p:it.p)*(it._q!==undefined?it._q:it.q)/(1+it.tax/100),0),b=t*po.rate,lv=lvOf(b);
   let tip='';
-  if(po.status===8) tip=`<span class="nw" style="padding:2px 6px;color:#606266;">${lv>0?`重新预约发货时按 ${n2(b)} SGD 提交审批（${chain(lv)}）`:'金额低于 10,000 SGD，重新预约发货后直接进入待入库'}</span>`;
+  if(po.status===8) tip=`<span class="nw" style="padding:2px 6px;color:#606266;">${lv>0?`重新提交时按 ${n2(b)} SGD 审批（${chain(lv)}）`:'金额低于 10,000 SGD，重新提交后直接进入待入库'}</span>`;
   $('edSum').innerHTML=`<span>含税商品金额：<b>${n(t)} ${po.cur}</b></span><span>未税商品金额：<b>${n(tEx,4)} ${po.cur}</b></span><span>包装物金额：<b>0 ${po.cur}</b></span><span>押金金额：<b>0 ${po.cur}</b></span>${tip}`;
 }
-function saveEdit(){
+function saveEdit(andBook){
   const po=poBy(cur);
+  if([1,4].includes(po.status)&&!approved(po)){
+    const nb=Math.round(edTotal(po)*po.rate*100)/100;
+    if(nb>=LV1){toast('修改后金额达到 10,000 SGD，需要审批，不能直接修改',1);return;}
+  }
   po.items.forEach(it=>{if(it._p!==undefined){it.p=it._p;delete it._p;}if(it._q!==undefined){it.q=it._q;delete it._q;}});
-  toast(po.status===8?'保存成功，请点「预约发货」重新提交审批':'保存成功');
   openTags=openTags.filter(x=>x!=='edit');goDetail(po.no);
+  if(andBook){openBooking(po.no);} else toast('保存成功');
 }
 
 /* ===== 飞书审批 ===== */
@@ -786,15 +817,18 @@ function renderFeishu(){
   $('fsCard').innerHTML=`<div class="fs-card">
     <div class="fs-hd"><span>采购单审批</span><span class="fs-st ${st[0]}">${st[1]}</span></div>
     <div class="fs-sec">
+      <div class="fs-row"><span class="k">审批级别</span><span class="v">${lv===2?'二级':'一级'}</span></div>
       <div class="fs-row"><span class="k">申请人</span><span class="v">${a.submitter}</span></div>
+      <div class="fs-row"><span class="k">发起方</span><span class="v">采购员 SCM 预约</span></div>
       <div class="fs-row"><span class="k">采购单编号</span><span class="v" style="color:#3370FF;cursor:pointer;" onclick="goDetail('${po.no}')">${po.no}</span></div>
       <div class="fs-row"><span class="k">供应商</span><span class="v">${po.vendor}</span></div>
       <div class="fs-row"><span class="k">业务类型</span><span class="v">${po.biz===2?'跨境采购':'本地采购'}</span></div>
       <div class="fs-row"><span class="k">入库仓库</span><span class="v">${po.wh}</span></div>
       <div class="fs-row"><span class="k">采购金额(含税)</span><span class="v"><b>${n2(a.base)} SGD</b>${po.cur!=='SGD'?`<br><span style="color:#646A73;font-size:13px;">${n(amt(po))} ${po.cur} × 汇率 ${po.rate}</span>`:''}</span></div>
       <div class="fs-row"><span class="k">预约送达时间</span><span class="v">${po.booking?po.booking.date+' '+po.booking.time:'--'}</span></div>
-      <table class="fs-tbl"><thead><tr><th>货品名称</th><th>采购单价(含税)</th><th>采购数量</th><th>采购金额(含税)</th></tr></thead>
-      <tbody>${po.items.map(it=>`<tr><td>${it.name}</td><td>${n(it.p,4)}/${it.unit} ${po.cur}</td><td>${n(it.q)}${it.unit}</td><td>${n(it.p*it.q)} ${po.cur}</td></tr>`).join('')}</tbody></table>
+      ${a.prevNote?`<div class="fs-row"><span class="k">上次驳回</span><span class="v" style="color:#D83931;">${a.prevNote}</span></div>`:''}
+      <table class="fs-tbl"><thead><tr><th>货品名称</th><th>采购单价(含税)</th><th>上次采购单价(含税)</th><th>变化</th><th>采购数量</th><th>采购金额(含税)</th></tr></thead>
+      <tbody>${po.items.map(it=>{const lp=it.last;const ch=lp?((it.p-lp)/lp*100):null;return `<tr><td>${it.name}</td><td>${n(it.p,4)}</td><td>${lp?n(lp,4):'--'}</td><td style="color:${ch>0?'#D83931':(ch<0?'#2EA121':'#646A73')}">${ch===null?'--':(ch>0?'+':'')+ch.toFixed(1)+'%'}</td><td>${n(it.q)}${it.unit}</td><td>${n(it.p*it.q)} ${po.cur}</td></tr>`;}).join('')}</tbody></table>
     </div>
     <div class="fs-flow"><div class="ttl">审批流程</div>${flow.join('')}</div>
     ${ft}</div>`;
