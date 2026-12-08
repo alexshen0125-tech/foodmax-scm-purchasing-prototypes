@@ -15,7 +15,7 @@
   橙色虚线框 = 本期新增/改动。
   本期口径（2026-12-08 沈亮 × 肖树林；吴凡定额度）：
   - 2026-12-08 改：新增独立「提交审批」按钮；本位币(SGD)采购金额(含税) ≥ 10,000 吴凡审批，≥ 100,000 吴凡通过后再老板审批（逐级）
-  - 预约发货只做校验：需审批但未通过 → 提示先提交审批；审批通过回到待发货，可预约发货；审批后改单价/数量审批失效
+  - 预约发货只做校验：需审批但未通过 → 提示先提交审批；审批通过回到待发货，可预约发货；审批后改单价/数量保存时自动重新提交审批
   - 经审批通过进入待入库的采购单，采购单价、采购数量、采购金额都不能改
 -->
 <style>
@@ -696,7 +696,7 @@ function renderDetail(){
   let al='';
   const a=po.appr;
   if(po.status===6&&needAppr(po)) al=`<div class="alert warning nw">采购金额(含税) ${n2(base(po))} SGD，需要审批通过后才能预约发货。${a&&a.invalid?'上次审批通过后改过单价或数量，审批已失效。':''}</div>`;
-  if(po.status===6&&approved(po)&&lvOf(base(po))>0) al=`<div class="alert info nw">已审批通过，可以预约发货。修改单价或数量后需要重新提交审批。</div>`;
+  if(po.status===6&&approved(po)&&lvOf(base(po))>0) al=`<div class="alert info nw">已审批通过，可以预约发货。修改单价或数量后保存，将自动重新提交审批。</div>`;
   if(po.status===7){const w=a.nodes.find(x=>x.res==='ing');al=`<div class="alert warning nw">审批中，现在等 <b>${w?w.who:''}</b> 审批。审批通过前不能预约发货、不能编辑。</div>`;}
   if(po.status===8){const r=a.nodes.find(x=>x.res==='reject');al=`<div class="alert error nw">审批被驳回：<b>${r.who}</b> ${r.at}，原因：${r.note}。修改后重新提交审批。</div>`;}
   if(approved(po)&&[1,4].includes(po.status)) al=`<div class="alert info nw">已审批通过，采购单价、采购数量、采购金额不能修改。</div>`;
@@ -749,12 +749,12 @@ function renderTab(po){
     const a=po.appr,lv=lvOf(a.base),R={pass:'通过',ing:'审批中',reject:'驳回',revoked:'已撤销'};
     const rows=[];
     for(let i=0;i<lv;i++){const x=a.nodes[i]||{who:i?A2:A1,res:'wait'};rows.push(`<tr><td>${i===0?'一级审批':'二级审批'}</td><td>${x.who}</td><td style="color:${x.res==='reject'?'#F56C6C':(x.res==='pass'?'#009919':'#E6A23C')}">${R[x.res]||'待审批'}</td><td>${x.note||'--'}</td><td>${x.at||'--'}</td></tr>`);}
-    B.innerHTML=`<div class="sumline"><span>飞书审批单号：<b>${a.id}</b></span><span>采购金额(含税)：<b>${n2(a.base)} SGD</b></span><span>提交人：<b>${a.submitter}</b></span><span>提交时间：<b>${a.submitAt}</b></span>${a.prev?`<span>上一张审批单：<b>${a.prev}</b>（已驳回）</span>`:''}${a.invalid?'<span style="color:#E6A23C;">已失效（审批后改过单价或数量）</span>':''}</div>
+    B.innerHTML=`<div class="sumline"><span>飞书审批单号：<b>${a.id}</b></span><span>采购金额(含税)：<b>${n2(a.base)} SGD</b></span><span>提交人：<b>${a.submitter}</b></span><span>提交时间：<b>${a.submitAt}</b></span>${a.prev?`<span>上一张审批单：<b>${a.prev}</b>（${a.prevApproved?'已通过，改单后重新审批':'已驳回'}）</span>`:''}${a.invalid?'<span style="color:#E6A23C;">已失效（审批后改过单价或数量）</span>':''}</div>
     <table class="vx"><thead><tr><th>审批节点</th><th>审批人</th><th>审批结果</th><th>审批意见</th><th>审批时间</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
   }else{
     const r=[[`创建采购单`,po.creator,po.ctime]];
     if(po.appr){
-      r.push([`提交飞书审批（${po.appr.id}）`,po.appr.submitter,po.appr.submitAt,1]);
+      r.push([po.appr.prevApproved?`修改单价或数量，重新提交飞书审批（${po.appr.id}）`:`提交飞书审批（${po.appr.id}）`,po.appr.submitter,po.appr.submitAt,1]);
       po.appr.nodes.forEach(x=>{if(x.res==='pass')r.push([`飞书审批通过（${x.who}）`,x.who,x.at,1]);if(x.res==='reject')r.push([`飞书审批驳回（${x.who}）：${x.note}`,x.who,x.at,1]);if(x.res==='revoked')r.push(['废弃采购单，撤销飞书审批',po.creator,x.at,1]);});
       if(approved(po)||po.appr.invalid)r.push(['审批通过，可以预约发货','系统',po.appr.nodes[po.appr.nodes.length-1].at,1]);
       if(po.appr.invalid)r.push(['修改单价或数量，审批失效',po.creator,po.appr.invalidAt,1]);
@@ -773,7 +773,7 @@ function renderEdit(){
   const po=poBy(cur),full=fullEditable(po),pl=priceLocked(po);
   let al='';
   if(po.status===8){const r=po.appr.nodes.find(x=>x.res==='reject');al=`<div class="alert error nw">审批被驳回：<b>${r.who}</b> ${r.at}，原因：${r.note}。修改后重新提交审批。</div>`;}
-  if(po.status===6&&approved(po)&&lvOf(base(po))>0) al=`<div class="alert info nw">已审批通过。修改单价或数量后，审批失效，需要重新提交审批。</div>`;
+  if(po.status===6&&approved(po)&&lvOf(base(po))>0) al=`<div class="alert info nw">已审批通过。修改单价或数量后保存，将自动重新提交审批。</div>`;
   if(pl) al=`<div class="alert info nw">已审批通过，采购单价、采购数量、采购金额不能修改。</div>`;
   $('edAlert').innerHTML=al;
   const I=(k,v,req)=>`<div class="fi"><label class="${req?'req':''}">${k}</label>${v}</div>`;
@@ -820,6 +820,7 @@ function edSum(){
   const po=poBy(cur),t=edTotal(po),tEx=po.items.reduce((s,it)=>s+(it._p!==undefined?it._p:it.p)*(it._q!==undefined?it._q:it.q)/(1+it.tax/100),0),b=t*po.rate,lv=lvOf(b);
   let tip='';
   if(po.status===8) tip=`<span class="nw" style="padding:2px 6px;color:#606266;">${lv>0?`提交审批时按 ${n2(b)} SGD 审批（${chain(lv)}）`:'金额低于 10,000 SGD，不需要审批，保存后可直接预约发货'}</span>`;
+  if(po.status===6&&approved(po)&&po.items.some(it=>(it._p!==undefined&&it._p!==it.p)||(it._q!==undefined&&it._q!==it.q))) tip=`<span class="nw" style="padding:2px 6px;color:#606266;">${lv>0?`保存后自动重新提交审批：按 ${n2(b)} SGD（${chain(lv)}）`:'金额低于 10,000 SGD，保存后不需要审批'}</span>`;
   $('edSum').innerHTML=`<span>含税商品金额：<b>${n(t)} ${po.cur}</b></span><span>未税商品金额：<b>${n(tEx,4)} ${po.cur}</b></span><span>包装物金额：<b>0 ${po.cur}</b></span><span>押金金额：<b>0 ${po.cur}</b></span>${tip}`;
 }
 function saveEdit(andSubmit){
@@ -831,9 +832,16 @@ function saveEdit(andSubmit){
   const changed=po.items.some(it=>(it._p!==undefined&&it._p!==it.p)||(it._q!==undefined&&it._q!==it.q));
   po.items.forEach(it=>{if(it._p!==undefined){it.p=it._p;delete it._p;}if(it._q!==undefined){it.q=it._q;delete it._q;}});
   let msg='保存成功';
-  if(po.status===6&&changed&&po.appr&&approved(po)){po.appr.invalid=true;po.appr.invalidAt=now();if(lvOf(base(po))>0)msg='保存成功，审批已失效，请重新提交审批';}
+  let resubmit=false;
+  if(po.status===6&&changed&&po.appr&&approved(po)){po.appr.invalid=true;po.appr.invalidAt=now();if(lvOf(base(po))>0)resubmit=true;}
   /* 被驳回改到 1 万以下：不再需要审批，回到待发货 */
   if(po.status===8&&lvOf(base(po))===0){po.status=6;msg='保存成功，金额低于 10,000 SGD，可直接预约发货';andSubmit=false;}
+  if(resubmit){
+    /* 审批通过后改了单价或数量：保存即自动重新提交审批 */
+    const old=po.appr;
+    po.appr={id:'20261208'+String(Math.floor(Math.random()*90000000)+10000000),submitter:ME,submitAt:now(),base:base(po),nodes:[{who:A1,res:'ing'}],prev:old.id,prevApproved:true,before:6};
+    po.status=7;msg=`保存成功，已重新提交飞书审批（${chain(lvOf(base(po)))}）`;
+  }
   openTags=openTags.filter(x=>x!=='edit');goDetail(po.no);
   if(andSubmit){openSubmit([po.no]);} else toast(msg);
 }
@@ -874,6 +882,7 @@ function renderFeishu(){
       <div class="fs-row"><span class="k">入库仓库</span><span class="v">${po.wh}</span></div>
       <div class="fs-row"><span class="k">期望到货时间</span><span class="v">${po.expect}</span></div>
       <div class="fs-row"><span class="k">采购金额(含税)</span><span class="v"><b>${n2(a.base)} SGD</b>${po.cur!=='SGD'?`<br><span style="color:#646A73;font-size:13px;">${n(amt(po))} ${po.cur} × 汇率 ${po.rate}</span>`:''}</span></div>
+      ${a.prevApproved?`<div class="fs-row"><span class="k">重新审批原因</span><span class="v" style="color:#ED6D0C;">审批通过后修改了单价或数量（上一张审批单 ${a.prev}）</span></div>`:''}
       ${a.prevNote?`<div class="fs-row"><span class="k">上次驳回</span><span class="v" style="color:#D83931;">${a.prevNote}</span></div>`:''}
       <table class="fs-tbl"><thead><tr><th>货品名称</th><th>采购单价(含税)</th><th>上次采购单价(含税)</th><th>变化</th><th>采购数量</th><th>采购金额(含税)</th></tr></thead>
       <tbody>${po.items.map(it=>{const lp=it.last;const ch=lp?((it.p-lp)/lp*100):null;return `<tr><td>${it.name}</td><td>${n(it.p,4)}</td><td>${lp?n(lp,4):'--'}</td><td style="color:${ch>0?'#D83931':(ch<0?'#2EA121':'#646A73')}">${ch===null?'--':(ch>0?'+':'')+ch.toFixed(1)+'%'}</td><td>${n(it.q)}${it.unit}</td><td>${n(it.p*it.q)} ${po.cur}</td></tr>`;}).join('')}</tbody></table>
