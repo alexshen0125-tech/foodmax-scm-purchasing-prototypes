@@ -5,325 +5,373 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SCM 采购单审批 — 交互原型</title>
 <!--
-  页面结构取自线上代码 h5-ddxm-intl-scm（origin/main 775b2a78，2026-12-01）：
-  - 采购单列表 src/views/purchase/v2/order-list.vue（筛选/列/操作按钮/批量预约校验）
-  - 采购单详情 src/views/purchase/v2/order-detail.vue（基本信息/采购商品/Tab）
-  - 预约发货弹窗 src/views/purchase/dialogs/booking-delivery.vue
-  - 状态枚举 intl-ddxm-scm-service PurchaseOrderStatusEnum：0草稿 1待入库 2已完成 3已废弃 4入库中 5待下单 6待发货
-  绿色底色 = 本期新增/改动，其余为现有页面。
-  本期口径（2026-12-08 沈亮 × 肖树林 私聊，吴凡定额度）：
-  - 点「预约发货」发起飞书审批；本位币(SGD)采购金额(含税) ≥ 10,000 需审批，≥ 100,000 吴凡审批通过后再由老板审批（逐级）
-  - 新增状态「审批中」「被驳回」；审批中不能预约发货；被驳回可编辑后重新预约发货
-  - 经审批通过进入待入库的采购单，不能改采购数量和采购单价
+  页面外观按线上 SCM（admin-te.foodexmart.com /purchase/order-list-v2、order-detail-v2，2026-12-08 截图 + computed style）还原；
+  字段与按钮条件按 h5-ddxm-intl-scm origin/main 775b2a78：
+  - 列表 src/views/purchase/v2/order-list.vue（27 列含重复的「支付方式」；操作按钮条件 canEdit/status/canBooking）
+  - 详情 src/views/purchase/v2/order-detail.vue（按钮 showButton；基本信息字段顺序；采购商品 vxe 表 18 列）
+  - 编辑 src/views/purchase/v2/order-edit.vue（isFullEditableStatus = 0/5/6 才能改数量；单价/金额仅 qty>0 可改）
+  - 预约发货弹窗 src/views/purchase/dialogs/booking-delivery.vue（480px，按钮 取消/确认预约）
+  - 状态 PurchaseOrderStatusEnum 0草稿 1待入库 2已完成 3已废弃 4入库中 5待下单 6待发货；7审批中 8被驳回 为本期新增
+  橙色虚线框 = 本期新增/改动。
+  本期口径（2026-12-08 沈亮 × 肖树林；吴凡定额度）：
+  - 点「预约发货」发起飞书审批；本位币(SGD)采购金额(含税) ≥ 10,000 吴凡审批，≥ 100,000 吴凡通过后再老板审批（逐级）
+  - 审批中不能预约发货；被驳回可编辑后重新预约发货
+  - 经审批通过进入待入库的采购单，采购单价、采购数量、采购金额都不能改
 -->
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 :root{
-  --primary:#409EFF;--success:#67C23A;--warning:#E6A23C;--danger:#F56C6C;--info:#909399;
-  --text:#303133;--text-2:#606266;--text-3:#909399;--text-4:#C0C4CC;
-  --border:#DCDFE6;--border-light:#EBEEF5;--bg:#F5F7FA;
-  --new:#F0F9EB;--new-bd:#C2E7B0;--new-tx:#529b2e;
-  --link:#13A06B;
+  --g:#009919;--g-bg:rgba(0,153,25,.1);
+  --t1:#333;--t2:#606266;--t3:#909399;--t4:#C0C4CC;--lab:#5A6D84;
+  --bd:#DCDFE6;--bd2:#E4E7ED;--line:#DFE6EC;--dis:#F5F7FA;
+  --warn:#E6A23C;--danger:#F56C6C;
+  --nw:#E6A23C;--nw-bg:#FFFBF2;
 }
-body{font-family:"Helvetica Neue",Helvetica,"PingFang SC","Microsoft YaHei",Arial,sans-serif;font-size:14px;color:var(--text);background:#F0F2F5;}
-.proto-bar{position:sticky;top:0;z-index:40;background:#2b2f3a;color:#cfd3dc;font-size:12px;padding:8px 16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;}
-.proto-bar .seg{display:inline-flex;border:1px solid #4a5060;border-radius:4px;overflow:hidden;}
-.proto-bar .seg span{padding:4px 10px;cursor:pointer;border-right:1px solid #4a5060;}
-.proto-bar .seg span:last-child{border-right:0;}
-.proto-bar .seg span.on{background:var(--primary);color:#fff;}
-.proto-bar .legend{display:inline-flex;align-items:center;gap:6px;}
-.proto-bar .legend i{width:12px;height:12px;background:var(--new);border:1px solid var(--new-bd);display:inline-block;}
-.page{padding:16px;}
+html,body{height:100%;}
+body{font-family:"Helvetica Neue",Helvetica,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",Arial,sans-serif;font-size:14px;color:var(--t1);background:#fff;overflow:hidden;}
+button,input,select,textarea{font-family:inherit;}
+
+/* ===== 顶部系统栏 ===== */
+.topbar{height:38px;background:var(--g);display:flex;align-items:center;color:#fff;}
+.logo{width:207px;padding-left:16px;font-size:22px;font-weight:800;font-style:italic;letter-spacing:.5px;}
+.sys{display:flex;height:100%;}
+.sys span{padding:0 18px;display:flex;align-items:center;font-size:14px;font-weight:600;cursor:default;}
+.sys span.on{background:rgba(255,255,255,.18);}
+.top-r{margin-left:auto;display:flex;gap:36px;padding-right:34px;font-size:14px;font-weight:600;}
+
+/* ===== 主体 ===== */
+.main{display:flex;height:calc(100% - 38px);}
+.side{width:207px;flex:none;border-right:1px solid #EBEEF5;overflow-y:auto;background:#fff;}
+.side .search{margin:10px 10px 6px;height:30px;border:1px solid var(--bd);border-radius:4px;display:flex;align-items:center;padding:0 10px;color:var(--t4);font-size:12px;gap:6px;}
+.mi{height:52px;display:flex;align-items:center;padding:0 18px;font-size:14px;color:var(--t1);gap:12px;cursor:default;}
+.mi svg{width:16px;height:16px;flex:none;}
+.mi .ar{margin-left:auto;color:var(--t3);font-size:10px;}
+.mi.open{color:var(--g);}
+.mi.sub{padding-left:38px;height:47px;}
+.mi.sub.on{background:var(--g-bg);color:var(--g);cursor:pointer;}
+.content{flex:1;min-width:0;display:flex;flex-direction:column;}
+.tagsview{height:28px;background:#F8F8F8;border-bottom:1px solid #EBEEF5;display:flex;align-items:flex-end;padding-left:8px;gap:2px;flex:none;}
+.tagsview span{height:24px;line-height:24px;padding:0 10px;font-size:12px;color:var(--t2);display:flex;align-items:center;gap:30px;cursor:pointer;}
+.tagsview span.on{background:#fff;color:var(--t1);}
+.tagsview span i{font-style:normal;color:var(--t3);font-size:11px;}
+.page{flex:1;overflow:auto;padding:6px 14px 20px;}
 .view{display:none;}
 .view.on{display:block;}
 
-.card{background:#fff;border:1px solid var(--border-light);border-radius:4px;margin-bottom:16px;box-shadow:0 2px 12px 0 rgba(0,0,0,.06);}
-.card-hd{padding:14px 20px;border-bottom:1px solid var(--border-light);display:flex;justify-content:space-between;align-items:center;font-weight:600;}
-.card-bd{padding:20px;}
-.card.new{border-color:var(--new-bd);}
-.card.new .card-hd{background:var(--new);}
+/* ===== 本期新增标记 ===== */
+.nw{outline:1px dashed var(--nw);outline-offset:-1px;background:var(--nw-bg)!important;}
 
-/* filter */
-.ff{display:flex;flex-wrap:wrap;}
-.fi{display:flex;align-items:center;margin:0 24px 14px 0;}
-.fi>label{flex:none;padding-right:8px;font-size:14px;color:var(--text-2);}
-.fi>label.req::before{content:"*";color:var(--danger);margin-right:4px;}
-.inp,.sel{height:32px;line-height:30px;border:1px solid var(--border);border-radius:4px;padding:0 12px;font-size:14px;color:var(--text);background:#fff;font-family:inherit;}
-select.inp{padding-right:8px;}
-.w160{width:160px;}.w240{width:240px;}.w320{width:320px;}
-.fi.new select,.fi.new .inp{border-color:var(--new-bd);background:var(--new);}
-.ff-ops{display:flex;align-items:center;margin-bottom:14px;}
-.expand-link{color:var(--primary);cursor:pointer;font-size:13px;margin-left:12px;}
-.ff .more{display:none;}
-.ff.expanded .more{display:flex;}
-
-.btn{display:inline-block;height:32px;line-height:30px;padding:0 15px;font-size:13px;border-radius:4px;border:1px solid var(--border);background:#fff;color:var(--text-2);cursor:pointer;margin-left:10px;font-family:inherit;white-space:nowrap;}
-.btn:first-child{margin-left:0;}
-.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff;}
+/* ===== 表单控件（Element） ===== */
+.inp{height:32px;border:1px solid var(--bd);border-radius:4px;padding:0 12px;font-size:13px;color:#1F2D3D;background:#fff;width:100%;outline:none;}
+.inp::placeholder{color:var(--t4);}
+.inp:focus{border-color:var(--g);}
+.inp[disabled],.inp.dis{background:var(--dis);border-color:var(--bd2);color:var(--t2);cursor:not-allowed;}
+.selw{position:relative;}
+.selw::after{content:"";position:absolute;right:12px;top:11px;width:6px;height:6px;border-right:1px solid var(--t4);border-bottom:1px solid var(--t4);transform:rotate(45deg);pointer-events:none;}
+.selw select.inp{appearance:none;-webkit-appearance:none;padding-right:28px;}
+.wh-tag{display:inline-flex;align-items:center;height:22px;padding:0 6px;background:#F0F9EB;color:var(--g);border:1px solid #C2E7B0;border-radius:3px;font-size:12px;gap:4px;margin-top:4px;margin-left:5px;}
+.btn{height:32px;padding:0 15px;font-size:12px;border:1px solid var(--bd);background:#fff;color:#1F2D3D;border-radius:0;cursor:pointer;white-space:nowrap;}
+.btn:hover{color:var(--g);border-color:#b3e0bb;}
+.btn.pri{background:var(--g);border-color:var(--g);color:#fff;}
+.btn.pri:hover{background:#1aa330;color:#fff;}
+.btn.pri.nw{outline-offset:2px;background:var(--g)!important;}
 .btn.danger{background:var(--danger);border-color:var(--danger);color:#fff;}
-.btn.success{background:var(--success);border-color:var(--success);color:#fff;}
-.btn.sm{height:28px;line-height:26px;padding:0 12px;font-size:12px;}
-.btn.text{border:0;background:none;color:var(--primary);padding:0 4px;height:auto;line-height:1.6;margin:0 4px 0 0;}
-.btn.text.new{background:var(--new);border-radius:3px;padding:0 6px;}
-.btn[disabled]{opacity:.45;cursor:not-allowed;}
+.btn[disabled]{opacity:.5;cursor:not-allowed;}
+.tbtn{background:none;border:0;color:var(--g);font-size:12px;cursor:pointer;padding:0 1px;margin-right:9px;}
+.tbtn:last-child{margin-right:0;}
 
-.tbl-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
-.tbl-hd .t{font-size:15px;font-weight:600;}
-.tbl-wrap{overflow-x:auto;border:1px solid var(--border-light);}
-table.vx{border-collapse:collapse;font-size:13px;min-width:100%;}
-table.vx th,table.vx td{border-bottom:1px solid var(--border-light);padding:9px 10px;text-align:left;white-space:nowrap;vertical-align:middle;}
-table.vx th{background:#F8F8F9;color:var(--text);font-weight:600;}
-table.vx th.new{background:#E7F5DE;color:var(--new-tx);}
-table.vx td.new{background:var(--new);}
-table.vx td.fix-r,table.vx th.fix-r{position:sticky;right:0;background:#fff;box-shadow:-2px 0 4px rgba(0,0,0,.04);}
-table.vx th.fix-r{background:#F8F8F9;}
-table.vx td.fix-l,table.vx th.fix-l{position:sticky;background:#fff;z-index:1;}
-table.vx th.fix-l{background:#F8F8F9;}
-.lnk{color:var(--link);cursor:pointer;}
-.sub{color:var(--text-3);font-size:12px;}
-.tag{display:inline-block;font-size:12px;padding:0 7px;line-height:20px;border-radius:3px;border:1px solid;}
-.tag.warn{color:#b88230;background:#fdf6ec;border-color:#f5dab1;}
-.tag.ok{color:#5daf34;background:#f0f9eb;border-color:#c2e7b0;}
-.tag.v2{color:#5daf34;background:#f0f9eb;border-color:#c2e7b0;}
-.st{display:inline-flex;align-items:center;gap:6px;}
-.st i{width:6px;height:6px;border-radius:50%;background:var(--info);display:inline-block;}
-.st.approving i{background:var(--warning);}
-.st.rejected i{background:var(--danger);}
-.st.inbound i{background:var(--primary);}
-.st.ship i{background:#8E7CC3;}
-.pager{display:flex;justify-content:flex-end;padding:12px 0 0;color:var(--text-3);font-size:13px;gap:12px;}
+/* ===== 筛选区（filter-form：标签在上） ===== */
+.ff{display:flex;flex-wrap:wrap;align-items:flex-end;gap:0 10px;padding-top:4px;}
+.fi{display:flex;flex-direction:column;margin-bottom:8px;}
+.fi>label{font-size:12px;color:var(--lab);line-height:24px;}
+.fi>label.req::before{content:"*";color:var(--danger);margin-right:3px;}
+.fi .inp{width:100%;}
+.ff .more{display:none;}
+.ff.exp .more{display:flex;}
+.ff-ops{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+.ff-ops .lk{color:var(--g);font-size:12px;cursor:pointer;margin-left:8px;}
+.daterange{display:flex;align-items:center;height:32px;border:1px solid var(--bd);border-radius:4px;padding:0 12px;font-size:13px;color:#1F2D3D;gap:22px;}
+.daterange .ph{color:var(--t4);}
+.daterange .ic{color:var(--t4);}
 
-/* dialog */
-.mask{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;z-index:60;overflow:auto;padding:8vh 16px;}
+/* ===== 列表 ===== */
+.tbl-hd{display:flex;justify-content:space-between;align-items:center;margin:14px 0 10px;}
+.tbl-hd .t{font-size:16px;color:var(--t1);}
+.tbl-hd .btns{display:flex;gap:10px;}
+.tw{border:1px solid #EBEEF5;overflow-x:auto;position:relative;}
+table.et{border-collapse:separate;border-spacing:0;font-size:14px;color:var(--t1);min-width:100%;}
+table.et th{height:40px;background:#EEF1F6;font-weight:700;text-align:left;padding:0 10px;white-space:nowrap;border-bottom:1px solid var(--line);}
+table.et td{height:48px;padding:0 10px;white-space:nowrap;border-bottom:1px solid var(--line);background:#fff;}
+table.et tr:hover td{background:#F5F7FA;}
+table.et .stk{position:sticky;z-index:2;}
+table.et th.stk{z-index:3;}
+table.et .stk-r{position:sticky;right:0;z-index:2;box-shadow:-3px 0 6px rgba(0,0,0,.06);}
+table.et th.stk-r{z-index:3;}
+table.et .last-l{box-shadow:3px 0 6px rgba(0,0,0,.06);}
+table.et .c0{left:0;width:48px;min-width:48px;max-width:48px;}
+table.et .c1{left:48px;width:70px;min-width:70px;max-width:70px;}
+table.et .c2{left:118px;width:230px;min-width:230px;max-width:230px;}
+.pono{color:var(--g);cursor:pointer;}
+.copy{display:inline-block;width:11px;height:12px;border:1px solid var(--g);border-radius:2px;margin-left:5px;vertical-align:-1px;position:relative;}
+.copy::after{content:"";position:absolute;left:2px;top:2px;width:4px;height:1px;background:var(--g);box-shadow:0 2px 0 var(--g),0 4px 0 var(--g);}
+.tag-kd{display:inline-block;height:20px;line-height:18px;padding:0 5px;border:1px solid #F5DAB1;color:var(--warn);background:#fff;font-size:12px;border-radius:3px;margin-left:6px;}
+.tag-v2{display:inline-block;height:20px;line-height:18px;padding:0 5px;border:1px solid #C2E7B0;color:#67C23A;background:#F0F9EB;font-size:12px;border-radius:3px;}
+.amt-sub{font-size:12px;color:var(--t3);line-height:18px;}
+.pager{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:18px 0;font-size:13px;color:var(--t2);}
+.pager .sz{height:28px;border:1px solid var(--bd);border-radius:3px;padding:0 10px;display:flex;align-items:center;gap:18px;}
+.pager .pg{min-width:26px;height:26px;border-radius:2px;background:#F4F4F5;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;}
+.pager .pg.on{background:var(--g);color:#fff;}
+.pager .go{width:28px;height:28px;border:1px solid var(--bd);border-radius:3px;display:flex;align-items:center;justify-content:center;}
+
+/* ===== 详情 ===== */
+.dt-hd{display:flex;justify-content:space-between;align-items:center;height:46px;border-bottom:1px solid #EBEEF5;margin:0 -14px;padding:0 0 0 14px;}
+.dt-hd .t{font-size:16px;color:#303133;}
+.dt-hd .btns{display:flex;gap:10px;}
+.alert{margin:12px 0 0;padding:8px 16px;border-radius:4px;font-size:13px;line-height:1.7;}
+.alert.warning{background:#FDF6EC!important;color:var(--warn);}
+.alert.error{background:#FEF0F0!important;color:var(--danger);}
+.alert.info{background:#F4F4F5!important;color:var(--t3);}
+.alert b{font-weight:600;}
+.dform{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 0;padding:28px 0 22px;}
+.dfi{display:flex;align-items:center;}
+.dfi>label{width:160px;flex:none;text-align:right;padding-right:12px;font-size:14px;color:var(--lab);}
+.dfi .ctl{flex:1;min-width:0;padding-right:20px;}
+.dfi .inp{background:var(--dis);border-color:var(--bd2);color:var(--t2);}
+.dfi .txt{font-size:14px;color:var(--t2);}
+.ic-l{position:relative;}
+.ic-l .inp{padding-left:30px;}
+.ic-l::before{content:"◷";position:absolute;left:10px;top:7px;color:var(--t4);font-size:13px;z-index:1;}
+.radio{display:inline-flex;align-items:center;gap:8px;margin-right:30px;font-size:14px;color:var(--t2);}
+.radio i{width:14px;height:14px;border-radius:50%;border:1px solid var(--bd);display:inline-block;position:relative;background:var(--dis);}
+.radio.on i{border-color:var(--g);background:var(--g);}
+.radio.on i::after{content:"";position:absolute;left:4px;top:4px;width:4px;height:4px;border-radius:50%;background:#fff;}
+.radio.on{color:var(--t1);}
+.etabs{display:flex;background:var(--dis);border:1px solid var(--bd2);border-width:1px 0;margin:0 -14px;}
+.etabs span{height:40px;line-height:40px;padding:0 20px;font-size:14px;color:var(--t3);cursor:pointer;border-right:1px solid transparent;border-left:1px solid transparent;margin-bottom:-1px;}
+.etabs span.on{background:#fff;color:var(--g);border-color:var(--bd2);}
+.tab-body{padding:14px 0;}
+.sumline{display:flex;gap:18px;font-size:14px;color:var(--t1);margin-bottom:14px;flex-wrap:wrap;align-items:center;}
+.sumline b{color:var(--g);font-weight:400;}
+table.vx{border-collapse:collapse;font-size:14px;color:var(--t1);min-width:100%;}
+table.vx th{height:40px;background:#EEF1F6;font-weight:700;text-align:left;padding:0 10px;white-space:nowrap;border:1px solid #E8EAEC;}
+table.vx td{height:44px;padding:0 10px;white-space:nowrap;border:1px solid #E8EAEC;}
+.empty{text-align:center;color:var(--t3);padding:30px 0;font-size:13px;border:1px solid #E8EAEC;border-top:0;}
+.cell-inp{width:110px;height:28px;border:1px solid var(--bd);border-radius:4px;padding:0 8px;font-size:13px;outline:none;}
+.cell-inp[disabled]{background:var(--dis);border-color:var(--bd2);color:var(--t4);cursor:not-allowed;}
+
+/* ===== 编辑页（el-card） ===== */
+.card{border:1px solid #EBEEF5;margin-top:10px;}
+.card-hd{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid #EBEEF5;font-size:14px;}
+.card-bd{padding:16px 20px;}
+.eform{display:grid;grid-template-columns:repeat(5,1fr);gap:0 14px;}
+.eform .fi{margin-bottom:10px;}
+.ops-bar{display:flex;justify-content:center;gap:10px;padding:18px 0 6px;}
+
+/* ===== 弹窗 ===== */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-start;justify-content:center;z-index:60;overflow:auto;}
 .mask.on{display:flex;}
-.dlg{background:#fff;border-radius:4px;width:420px;box-shadow:0 1px 3px rgba(0,0,0,.3);}
-.dlg.w560{width:560px;}
-.dlg-hd{padding:18px 20px 10px;font-size:16px;display:flex;justify-content:space-between;}
-.dlg-hd .x{cursor:pointer;color:var(--text-3);}
-.dlg-bd{padding:10px 20px 6px;}
-.dlg-ft{padding:10px 20px 20px;text-align:right;}
-.fl{margin-bottom:16px;}
-.fl>label{display:block;font-size:13px;color:var(--text-2);margin-bottom:6px;}
+.dlg{background:#fff;width:480px;margin-top:20vh;border-radius:2px;box-shadow:0 1px 3px rgba(0,0,0,.3);}
+.dlg-hd{padding:20px 20px 10px;font-size:18px;color:#303133;display:flex;justify-content:space-between;align-items:center;}
+.dlg-hd .x{font-size:16px;color:var(--t3);cursor:pointer;}
+.dlg-bd{padding:10px 20px 10px;}
+.dlg-ft{padding:10px 20px 20px;display:flex;justify-content:flex-end;gap:10px;}
+.fl{margin-bottom:18px;}
+.fl>label{display:block;font-size:14px;color:#606266;line-height:28px;}
 .fl>label.req::before{content:"*";color:var(--danger);margin-right:4px;}
-.fl .inp{width:100%;}
-.fl textarea.inp{height:64px;line-height:1.5;padding:6px 12px;resize:vertical;}
-.fl .err{color:var(--danger);font-size:12px;margin-top:4px;display:none;}
-.fl.has-err .inp{border-color:var(--danger);}
-.fl.has-err .err{display:block;}
-.appr-hint{background:var(--new);border:1px solid var(--new-bd);border-radius:4px;padding:10px 12px;font-size:13px;color:var(--text-2);line-height:1.7;margin-bottom:14px;}
-.appr-hint b{color:var(--text);}
-.result-list{font-size:13px;line-height:1.9;}
-.result-list .g{color:var(--text-3);}
+.fl .inp{height:28px;font-size:12px;}
+.fl textarea.inp{height:74px;padding:6px 12px;resize:vertical;line-height:1.5;}
+.fl .err{font-size:12px;color:var(--danger);margin-top:2px;display:none;}
+.fl.bad .inp{border-color:var(--danger);}
+.fl.bad .err{display:block;}
+.ahint{font-size:13px;line-height:1.7;color:var(--t2);padding:8px 12px;margin-bottom:14px;}
+.ahint b{color:var(--t1);}
+.ahint .ls{font-size:12px;color:var(--t3);margin-top:4px;}
 
-/* detail */
-.dt-ops{display:flex;justify-content:space-between;align-items:center;}
-.kv-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 24px;}
-.kv{display:flex;font-size:14px;line-height:22px;}
-.kv .k{color:var(--text-2);width:150px;flex:none;text-align:right;padding-right:8px;}
-.kv .v{color:var(--text);word-break:break-all;}
-.kv.new{background:var(--new);border-radius:3px;}
-.tabs{display:flex;border-bottom:1px solid var(--border-light);margin-bottom:16px;}
-.tabs span{padding:0 16px;line-height:40px;cursor:pointer;color:var(--text-2);border-bottom:2px solid transparent;margin-bottom:-1px;}
-.tabs span.on{color:var(--primary);border-bottom-color:var(--primary);}
-.sum{display:flex;gap:28px;font-size:13px;color:var(--text-2);margin-bottom:12px;flex-wrap:wrap;}
-.sum b{color:var(--text);}
-.empty{text-align:center;color:var(--text-4);padding:36px 0;font-size:13px;}
-
-/* approval timeline */
-.flow{display:flex;align-items:flex-start;gap:0;}
-.node{flex:1;position:relative;padding-right:16px;}
-.node .dot{width:24px;height:24px;border-radius:50%;background:#EBEEF5;color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;position:relative;z-index:1;}
-.node.done .dot{background:var(--success);}
-.node.ing .dot{background:var(--warning);}
-.node.rej .dot{background:var(--danger);}
-.node .line{position:absolute;left:24px;right:0;top:11px;height:2px;background:#EBEEF5;}
-.node.done .line{background:#c2e7b0;}
-.node:last-child .line{display:none;}
-.node .nm{margin-top:8px;font-weight:600;font-size:13px;}
-.node .ds{margin-top:3px;font-size:12px;color:var(--text-3);line-height:1.6;}
-.node .ds .r{color:var(--danger);}
-.appr-meta{display:flex;gap:32px;flex-wrap:wrap;margin-bottom:18px;font-size:13px;color:var(--text-2);}
-.appr-meta b{color:var(--text);font-weight:500;}
-
-/* edit */
-.cell-inp{width:110px;height:28px;border:1px solid var(--border);border-radius:4px;padding:0 8px;font-size:13px;font-family:inherit;}
-.cell-inp[disabled]{background:var(--bg);color:var(--text-4);cursor:not-allowed;}
-.lock-tip{font-size:12px;color:var(--text-3);margin-left:6px;}
-
-/* feishu card */
-.fs-wrap{max-width:520px;}
-.fs-card{background:#fff;border-radius:8px;border:1px solid #DEE0E3;overflow:hidden;box-shadow:0 2px 8px rgba(31,35,41,.08);}
-.fs-hd{background:#FFF4E5;padding:14px 16px;font-weight:600;font-size:15px;color:#1F2329;display:flex;align-items:center;gap:8px;}
-.fs-hd.ok{background:#E8F7EE;}
-.fs-hd.rej{background:#FDECEC;}
-.fs-bd{padding:14px 16px;font-size:14px;color:#1F2329;}
-.fs-row{display:flex;padding:5px 0;line-height:1.6;}
-.fs-row .k{color:#646A73;width:128px;flex:none;}
-.fs-row .v{flex:1;word-break:break-all;}
-.fs-tbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px;}
-.fs-tbl th,.fs-tbl td{border:1px solid #DEE0E3;padding:6px 8px;text-align:left;}
+/* ===== 飞书审批（模拟） ===== */
+#v-feishu{position:fixed;inset:0;background:#F2F3F5;z-index:30;display:none;overflow:auto;}
+#v-feishu.on{display:block;}
+.fs-top{height:52px;background:#fff;border-bottom:1px solid #DEE0E3;display:flex;align-items:center;padding:0 24px;gap:14px;font-size:14px;color:#1F2329;}
+.fs-top .nm{font-weight:600;font-size:16px;}
+.fs-top select{height:30px;border:1px solid #D0D3D6;border-radius:6px;padding:0 8px;font-size:13px;}
+.fs-who button{height:30px;border:1px solid #D0D3D6;background:#fff;border-radius:6px;padding:0 12px;font-size:13px;cursor:pointer;margin-right:6px;}
+.fs-who button.on{background:#E1EAFF;border-color:#3370FF;color:#3370FF;}
+.fs-body{max-width:640px;margin:20px auto;}
+.fs-card{background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(31,35,41,.08);}
+.fs-hd{padding:16px 20px;font-size:17px;font-weight:600;color:#1F2329;display:flex;justify-content:space-between;align-items:center;}
+.fs-st{font-size:13px;font-weight:500;padding:2px 8px;border-radius:4px;}
+.fs-st.ing{background:#FFF1E8;color:#ED6D0C;}
+.fs-st.ok{background:#E4F7EB;color:#2EA121;}
+.fs-st.rej{background:#FDE2E2;color:#D83931;}
+.fs-st.rev{background:#EFF0F1;color:#646A73;}
+.fs-sec{padding:4px 20px 14px;}
+.fs-row{display:flex;padding:6px 0;font-size:14px;line-height:1.6;}
+.fs-row .k{width:120px;color:#646A73;flex:none;}
+.fs-row .v{flex:1;color:#1F2329;word-break:break-all;}
+.fs-tbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px;}
+.fs-tbl th,.fs-tbl td{border:1px solid #DEE0E3;padding:7px 8px;text-align:left;}
 .fs-tbl th{background:#F5F6F7;color:#646A73;font-weight:500;}
-.fs-ft{padding:12px 16px;border-top:1px solid #EFF0F1;display:flex;gap:10px;}
-.fs-btn{flex:1;height:34px;border-radius:6px;border:1px solid #D0D3D6;background:#fff;font-size:14px;cursor:pointer;font-family:inherit;}
+.fs-flow{padding:14px 20px;border-top:1px solid #EFF0F1;}
+.fs-flow .ttl{font-size:14px;font-weight:600;margin-bottom:10px;}
+.fs-node{display:flex;gap:10px;padding:6px 0;font-size:13px;color:#1F2329;}
+.fs-node .d{width:10px;height:10px;border-radius:50%;margin-top:5px;background:#BBBFC4;flex:none;}
+.fs-node .d.ok{background:#2EA121;}.fs-node .d.ing{background:#ED6D0C;}.fs-node .d.rej{background:#D83931;}
+.fs-node .s{color:#646A73;font-size:12px;}
+.fs-ft{padding:12px 20px;border-top:1px solid #EFF0F1;display:flex;gap:12px;}
+.fs-btn{flex:1;height:36px;border-radius:6px;border:1px solid #D0D3D6;background:#fff;font-size:14px;cursor:pointer;}
 .fs-btn.ok{background:#3370FF;border-color:#3370FF;color:#fff;}
-.fs-done{font-size:13px;color:#646A73;padding:12px 16px;border-top:1px solid #EFF0F1;}
-.fs-side{font-size:13px;color:var(--text-2);margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.fs-done{padding:12px 20px;border-top:1px solid #EFF0F1;font-size:13px;color:#646A73;}
 
-#toast{position:fixed;top:56px;left:50%;transform:translateX(-50%);background:#303133;color:#fff;padding:10px 18px;border-radius:4px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:99;max-width:640px;line-height:1.6;}
+/* ===== 原型导航（非产品内容） ===== */
+.proto-nav{position:fixed;right:16px;bottom:16px;z-index:50;background:#2b2f3a;color:#cfd3dc;border-radius:6px;padding:8px 10px;font-size:12px;display:flex;gap:8px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25);}
+.proto-nav button{background:#3a3f4c;color:#fff;border:0;border-radius:4px;height:26px;padding:0 10px;font-size:12px;cursor:pointer;}
+.proto-nav button.on{background:var(--g);}
+.proto-nav .lg{display:inline-flex;align-items:center;gap:5px;margin-left:4px;}
+.proto-nav .lg i{width:12px;height:12px;outline:1px dashed var(--nw);background:var(--nw-bg);display:inline-block;}
+
+#toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:#F0F9EB;border:1px solid #E1F3D8;color:#67C23A;padding:10px 18px;border-radius:4px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:99;max-width:680px;line-height:1.6;box-shadow:0 2px 12px rgba(0,0,0,.1);}
+#toast.warn{background:#FDF6EC;border-color:#FAECD8;color:var(--warn);}
 #toast.show{opacity:1;}
 </style>
 </head>
 <body>
 
-<div class="proto-bar">
-  <span>SCM 采购单审批 · 交互原型</span>
-  <span class="seg" id="navSeg">
-    <span data-v="list" class="on">采购单列表</span>
-    <span data-v="detail">采购单详情</span>
-    <span data-v="edit">编辑采购单</span>
-    <span data-v="feishu">飞书审批</span>
-  </span>
-  <span class="legend"><i></i>本期新增/改动</span>
+<div class="topbar">
+  <div class="logo">Foodmax</div>
+  <div class="sys"><span>商城(MALL)</span><span class="on">采购(SCM)</span><span>仓储(WMS)</span><span>运输管理系统(TMS)</span><span>商家运营(Merchant)</span></div>
+  <div class="top-r"><span>货品翻译审核</span><span>小满新加坡 ▾</span><span>简体中文 ▾</span><span>货币: SGD</span><span>shenliang07 ▾</span></div>
 </div>
 
-<div class="page">
+<div class="main">
+  <div class="side">
+    <div class="search">⌕ 菜单搜索</div>
+    <div class="mi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="3" width="12" height="9"/><path d="M5 14h6"/></svg>工作台</div>
+    <div class="mi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 4h5l1 1.5h6V13H2z"/></svg>库存管理<span class="ar">﹀</span></div>
+    <div class="mi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="5" width="12" height="9"/><path d="M2 8h12M8 5v9M5 2.5 8 5l3-2.5"/></svg>货品管理<span class="ar">﹀</span></div>
+    <div class="mi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="3" width="12" height="10"/><path d="M5 7l2 2 4-4"/></svg>采购计划<span class="ar">﹀</span></div>
+    <div class="mi open"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.5 2.5h2l1.5 8h8l1.5-6H4.5"/><circle cx="6" cy="13" r="1"/><circle cx="12" cy="13" r="1"/></svg>采购管理<span class="ar">︿</span></div>
+    <div class="mi sub">采购计划</div>
+    <div class="mi sub">供应链参数配置<span class="ar">﹀</span></div>
+    <div class="mi sub">采购退供单列表 V2</div>
+    <div class="mi sub">采购分析（货品）</div>
+    <div class="mi sub on" onclick="nav('list')">采购单列表（货品）</div>
+    <div class="mi sub">供应商调整单</div>
+    <div class="mi sub">金额调整单</div>
+    <div class="mi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="2" width="12" height="12"/><path d="M5 6h6M5 9h6"/></svg>数据迁移<span class="ar">﹀</span></div>
+    <div class="mi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="4" width="12" height="9"/><path d="M2 7h12"/></svg>结算<span class="ar">﹀</span></div>
+    <div class="mi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.5-3 2.5-4.5 5-4.5s4.5 1.5 5 4.5"/></svg>供应商管理<span class="ar">﹀</span></div>
+    <div class="mi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="5" width="9" height="6"/><path d="M10.5 7h2.5l1.5 2v2h-4"/></svg>跨境物流费<span class="ar">﹀</span></div>
+  </div>
 
-<!-- ============ 采购单列表 ============ -->
+  <div class="content">
+    <div class="tagsview" id="tagsview"></div>
+    <div class="page" id="page">
+
+<!-- ================= 采购单列表（货品） ================= -->
 <div class="view on" id="v-list">
-  <div class="card"><div class="card-bd">
-    <div class="ff" id="ff">
-      <div class="fi"><label>入库仓库：</label><select class="inp w160"><option>SG01 新加坡大仓</option></select></div>
-      <div class="fi"><label class="req">创建时间：</label><input class="inp w320" value="2026-12-01 ~ 2026-12-08"></div>
-      <div class="fi"><label>采购单编号：</label><input class="inp w240" placeholder="请输入采购单编号"></div>
-      <div class="fi"><label>创建人</label><input class="inp w240" placeholder="请输入创建人"></div>
-      <div class="fi new"><label>采购单状态：</label>
-        <select class="inp w160" id="fStatus" onchange="renderList()">
-          <option value="">全部</option>
-        </select>
-      </div>
-      <div class="fi more"><label>货源国</label><select class="inp w160"><option>请选择</option></select></div>
-      <div class="fi more"><label>结算币种</label><select class="inp w160"><option>请选择</option></select></div>
-      <div class="fi more"><label>供应商：</label><select class="inp w240"><option>请选择供应商</option></select></div>
-      <div class="fi more"><label>货品名称</label><input class="inp w240" placeholder="请输入货品名称"></div>
-      <div class="fi more"><label>货品编码</label><input class="inp w240" placeholder="请输入货品编码"></div>
-      <div class="fi"><label>采购单类型：</label><select class="inp w160"><option>请选择采购单类型</option></select></div>
-      <div class="fi"><label>结算状态：</label><select class="inp w160"><option>请选择</option></select></div>
-      <div class="fi more"><label>业务类型</label><select class="inp w160"><option>请选择</option></select></div>
-      <div class="fi more"><label>来源</label><select class="inp w160"><option>请选择</option></select></div>
-      <div class="fi"><label>是否预付</label><select class="inp w160"><option>请选择</option></select></div>
-      <div class="fi"><label>预付单号：</label><input class="inp w160" placeholder="请输入"></div>
-      <div class="fi more"><label>完成时间</label><input class="inp w320" placeholder="开始日期 ~ 结束日期"></div>
-      <div class="fi more"><label>是否扣点</label><select class="inp w160"><option>请选择</option></select></div>
-    </div>
+  <div class="ff" id="ff">
+    <div class="fi" style="width:165px;"><label>入库仓库：</label><div class="selw"><div class="inp" style="padding:0;"><span class="wh-tag">新加坡大仓 ×</span></div></div></div>
+    <div class="fi" style="width:300px;"><label class="req">创建时间：</label><div class="daterange"><span class="ic">▦</span><span>2026-11-08</span><span class="ph">~</span><span>2026-12-08</span></div></div>
+    <div class="fi" style="width:225px;"><label>采购单编号：</label><input class="inp" placeholder="请输入采购单编号"></div>
+    <div class="fi" style="width:225px;"><label>创建人</label><input class="inp" placeholder="请输入创建人"></div>
+    <div class="fi more" style="width:150px;"><label>采购单状态：</label><div class="selw"><select class="inp nw" id="fStatus" onchange="renderList()"><option value="">全部</option></select></div></div>
+    <div class="fi more" style="width:170px;"><label>货源国</label><div class="selw"><select class="inp"><option>请选择</option></select></div></div>
+    <div class="fi more" style="width:180px;"><label>结算币种</label><div class="selw"><select class="inp"><option>结算币种</option></select></div></div>
+    <div class="fi more" style="width:225px;"><label>供应商：</label><div class="selw"><select class="inp"><option>请选择供应商</option></select></div></div>
+    <div class="fi more" style="width:205px;"><label>货品名称</label><input class="inp" placeholder="请输入货品名称"></div>
+    <div class="fi more" style="width:205px;"><label>货品编码</label><input class="inp" placeholder="请输入货品编码"></div>
+    <div class="fi" style="width:180px;"><label>采购单类型：</label><div class="selw"><select class="inp"><option>全部</option></select></div></div>
+    <div class="fi" style="width:180px;"><label>结算状态：</label><div class="selw"><select class="inp"><option>全部</option></select></div></div>
+    <div class="fi more" style="width:180px;"><label>业务类型</label><div class="selw"><select class="inp"><option>全部</option></select></div></div>
+    <div class="fi more" style="width:180px;"><label>来源</label><div class="selw"><select class="inp"><option>请选择</option></select></div></div>
+    <div class="fi" style="width:180px;"><label>是否预付</label><div class="selw"><select class="inp"><option>全部</option></select></div></div>
+    <div class="fi" style="width:165px;"><label>预付单号：</label><input class="inp" placeholder="请输入"></div>
+    <div class="fi more" style="width:300px;"><label>完成时间</label><div class="daterange"><span class="ic">▦</span><span class="ph">开始日期</span><span class="ph">~</span><span class="ph">结束日期</span></div></div>
+    <div class="fi more" style="width:150px;"><label>是否扣点</label><div class="selw"><select class="inp"><option>请选择</option></select></div></div>
     <div class="ff-ops">
-      <button class="btn primary" onclick="renderList()">查询</button>
-      <button class="btn" onclick="document.getElementById('fStatus').value='';renderList()">重置</button>
-      <span class="expand-link" onclick="toggleFilter(this)">展开 ▾</span>
+      <button class="btn pri" style="width:68px;" onclick="renderList()">查询</button>
+      <button class="btn" style="width:68px;" onclick="document.getElementById('fStatus').value='';renderList()">重置</button>
+      <span class="lk" id="ffToggle" onclick="toggleFilter()">更多筛选 ﹀</span>
     </div>
-  </div></div>
+  </div>
 
-  <div class="card"><div class="card-bd">
-    <div class="tbl-hd">
-      <span class="t">采购单列表</span>
-      <span>
-        <button class="btn primary" onclick="toast('跳转新建采购单')">新建采购单</button>
-        <button class="btn primary" onclick="toast('跳转 AI 建单')">AI 建单</button>
-        <button class="btn" onclick="batchBooking()">预约发货</button>
-        <button class="btn" onclick="toast('导出：未勾选任一项时，按筛选条件全部导出')">导出</button>
-      </span>
-    </div>
-    <div class="tbl-wrap">
-      <table class="vx" id="listTbl">
-        <thead><tr>
-          <th style="width:40px;"><input type="checkbox" id="chkAll" onchange="toggleAll(this)"></th>
-          <th>序号</th><th>采购单编号</th><th class="new">采购单状态</th><th>采购类型</th><th>供应商</th><th>货源国</th><th>业务类型</th>
-          <th>采购金额(含税)</th><th>采购金额(未税)</th><th>预付状态</th><th>已预付总金额</th><th>结算币种</th><th>定价方式</th>
-          <th>是否预付</th><th>结算单号：</th><th>支付方式</th><th>入库仓库</th><th>仓库编号</th><th>期望到货时间：</th>
-          <th>结算状态</th><th>创建人</th><th>创建时间</th><th>完成时间</th><th>来源</th><th>结算主体</th><th>渠道</th>
-          <th class="fix-r">操作</th>
-        </tr></thead>
-        <tbody id="listBody"></tbody>
-      </table>
-    </div>
-    <div class="pager"><span id="listTotal"></span><span>20条/页</span><span>‹ 1 ›</span></div>
-  </div></div>
+  <div class="tbl-hd">
+    <span class="t">采购单列表</span>
+    <span class="btns">
+      <button class="btn pri" onclick="toast('跳转新建采购单')">新建采购单</button>
+      <button class="btn pri" onclick="toast('跳转 AI 建单')">AI 建单</button>
+      <button class="btn nw" onclick="batchBooking()">预约发货</button>
+      <button class="btn" onclick="toast('未勾选任一项时，表示根据筛选条件查询结果，全部导出')">导出</button>
+    </span>
+  </div>
+  <div class="tw">
+    <table class="et">
+      <thead><tr>
+        <th class="stk c0"><input type="checkbox" id="chkAll" onchange="toggleAll(this)"></th>
+        <th class="stk c1">序号</th>
+        <th class="stk last-l c2">采购单编号</th>
+        <th style="min-width:112px;">采购单状态</th><th style="min-width:130px;">采购类型</th><th style="min-width:150px;">供应商</th>
+        <th style="min-width:130px;">货源国</th><th style="min-width:112px;">业务类型</th>
+        <th style="min-width:168px;">采购金额(含税)</th><th style="min-width:168px;">采购金额(未税)</th>
+        <th style="min-width:130px;">预付状态</th><th style="min-width:150px;">已预付总金额</th><th style="min-width:110px;">结算币种</th>
+        <th style="min-width:110px;">定价方式</th><th style="min-width:100px;">是否预付</th><th style="min-width:150px;">结算单号：</th>
+        <th style="min-width:130px;">支付方式</th><th style="min-width:130px;">入库仓库</th><th style="min-width:110px;">仓库编号</th>
+        <th style="min-width:130px;">支付方式</th><th style="min-width:160px;">期望到货时间：</th><th style="min-width:150px;">结算状态</th>
+        <th style="min-width:150px;">创建人</th><th style="min-width:170px;">创建时间</th><th style="min-width:170px;">完成时间</th>
+        <th style="min-width:130px;">来源</th><th style="min-width:130px;">结算主体</th><th style="min-width:90px;">渠道</th>
+        <th class="stk-r" style="min-width:220px;">操作</th>
+      </tr></thead>
+      <tbody id="listBody"></tbody>
+    </table>
+  </div>
+  <div class="pager"><span id="listTotal"></span><span class="sz">10条/页 <span>﹀</span></span><span class="pg">‹</span><span class="pg on">1</span><span class="pg">›</span><span>前往</span><span class="go">1</span><span>页</span></div>
 </div>
 
-<!-- ============ 采购单详情 ============ -->
+<!-- ================= 采购单详情（货品） ================= -->
 <div class="view" id="v-detail">
-  <div class="card">
-    <div class="card-hd dt-ops">
-      <span>基本信息</span>
-      <span id="dtBtns"></span>
-    </div>
-    <div class="card-bd"><div class="kv-grid" id="dtBase"></div></div>
-  </div>
-
-  <div class="card new" id="apprCard">
-    <div class="card-hd"><span>审批进度</span><span id="apprCardTag"></span></div>
-    <div class="card-bd" id="apprBody"></div>
-  </div>
-
-  <div class="card"><div class="card-bd">
-    <div class="tabs" id="dtTabs">
-      <span data-t="products" class="on">采购商品</span>
-      <span data-t="prepay">预付记录</span>
-      <span data-t="att">合同附件</span>
-      <span data-t="landed">落地成本</span>
-      <span data-t="records">操作记录</span>
-    </div>
-    <div id="dtTabBody"></div>
-  </div></div>
+  <div class="dt-hd"><span class="t">基本信息</span><span class="btns" id="dtBtns"></span></div>
+  <div id="dtAlert"></div>
+  <div class="dform" id="dtForm"></div>
+  <div class="etabs" id="dtTabs"></div>
+  <div class="tab-body" id="dtTabBody"></div>
 </div>
 
-<!-- ============ 编辑采购单 ============ -->
+<!-- ================= 编辑采购单 ================= -->
 <div class="view" id="v-edit">
+  <div id="edAlert"></div>
   <div class="card">
-    <div class="card-hd dt-ops">
-      <span>编辑采购单 · <span id="edNo"></span> <span id="edStatus" style="font-weight:400;"></span></span>
-      <span>
-        <button class="btn" onclick="nav('detail')">取消</button>
-        <button class="btn primary" onclick="saveEdit()">保存</button>
-      </span>
-    </div>
+    <div class="card-hd">基本信息</div>
+    <div class="card-bd"><div class="eform" id="edForm"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-hd"><span>采购明细</span><span id="edHdBtns" style="display:flex;gap:10px;"></span></div>
     <div class="card-bd">
-      <div class="kv-grid" id="edBase"></div>
+      <div class="sumline" id="edSum"></div>
+      <div class="tw" style="border:0;"><table class="vx"><thead id="edHead"></thead><tbody id="edBody"></tbody></table></div>
     </div>
   </div>
-  <div class="card"><div class="card-bd">
-    <div class="sum" id="edSum"></div>
-    <div class="tbl-wrap">
-      <table class="vx">
-        <thead><tr>
-          <th>序号</th><th>货品编码</th><th>货品名称</th><th>税率</th>
-          <th class="new">采购单价(含税)</th><th>采购单价(未税)</th><th class="new">采购数量</th>
-          <th>采购金额(含税)</th><th>采购金额(未税)</th><th>箱规</th><th>商品备注</th>
-        </tr></thead>
-        <tbody id="edBody"></tbody>
-      </table>
+  <div class="ops-bar" id="edOps"></div>
+</div>
+
     </div>
-  </div></div>
-</div>
-
-<!-- ============ 飞书审批 ============ -->
-<div class="view" id="v-feishu">
-  <div class="fs-side">
-    <span>当前查看审批人：</span>
-    <span class="seg-lite" id="fsWho"></span>
-    <span>采购单：</span>
-    <select class="inp" id="fsPo" onchange="cur=this.value;feishuWho=1;renderFeishu()"></select>
   </div>
-  <div class="fs-wrap" id="fsCard"></div>
 </div>
 
+<!-- ================= 飞书审批（模拟，非 SCM 页面） ================= -->
+<div id="v-feishu">
+  <div class="fs-top">
+    <span class="nm">飞书 · 审批</span>
+    <span style="color:#646A73;">当前审批人</span><span class="fs-who" id="fsWho"></span>
+    <span style="color:#646A73;">审批单</span><select id="fsPo" onchange="cur=this.value;fsWho=0;renderFeishu()"></select>
+  </div>
+  <div class="fs-body" id="fsCard"></div>
 </div>
 
-<!-- 预约发货弹窗（单条） -->
+<!-- 预约发货（单条，booking-delivery.vue 480px） -->
 <div class="mask" id="mBooking">
   <div class="dlg">
     <div class="dlg-hd"><span>预约发货</span><span class="x" onclick="closeM('mBooking')">✕</span></div>
     <div class="dlg-bd">
-      <div class="appr-hint" id="bkHint"></div>
+      <div class="ahint nw" id="bkHint"></div>
       <div class="fl" id="flDate"><label class="req">预约送达日期</label><input class="inp" id="bkDate" type="date"><div class="err">请选择预约送达日期</div></div>
       <div class="fl" id="flTime"><label class="req">预约送达时间</label><input class="inp" id="bkTime" type="time"><div class="err">请选择预约送达时间</div></div>
       <div class="fl" id="flPhone"><label class="req">配送人电话</label><input class="inp" id="bkPhone" maxlength="50" placeholder="配送人电话"><div class="err">请输入配送人电话</div></div>
@@ -332,45 +380,45 @@ table.vx th.fix-l{background:#F8F8F9;}
     </div>
     <div class="dlg-ft">
       <button class="btn" onclick="closeM('mBooking')">取消</button>
-      <button class="btn primary" id="bkOk" onclick="submitBooking()">确定</button>
+      <button class="btn pri" id="bkOk" onclick="submitBooking()">确认预约</button>
     </div>
   </div>
 </div>
 
-<!-- 批量预约结果 -->
+<!-- 批量预约发货 -->
 <div class="mask" id="mBatch">
-  <div class="dlg w560">
+  <div class="dlg">
     <div class="dlg-hd"><span>预约发货</span><span class="x" onclick="closeM('mBatch')">✕</span></div>
     <div class="dlg-bd">
-      <div class="appr-hint" id="btHint"></div>
+      <div class="ahint nw" id="btHint"></div>
       <div class="fl"><label class="req">预约送达日期</label><input class="inp" type="date" value="2026-12-12"></div>
       <div class="fl"><label class="req">预约送达时间</label><input class="inp" type="time" value="09:00"></div>
       <div class="fl"><label class="req">配送人电话</label><input class="inp" value="+65 8123 4567"></div>
-      <div class="fl"><label>备注</label><textarea class="inp"></textarea></div>
+      <div class="fl"><label>备注</label><textarea class="inp" placeholder="备注"></textarea></div>
     </div>
     <div class="dlg-ft">
       <button class="btn" onclick="closeM('mBatch')">取消</button>
-      <button class="btn primary" onclick="submitBatch()">确定</button>
+      <button class="btn pri" onclick="submitBatch()">确认预约</button>
     </div>
   </div>
 </div>
 
-<!-- 废弃确认 -->
+<!-- 废弃（purchase-order-destory） -->
 <div class="mask" id="mDestroy">
   <div class="dlg">
     <div class="dlg-hd"><span>废弃</span><span class="x" onclick="closeM('mDestroy')">✕</span></div>
     <div class="dlg-bd">
-      <div class="appr-hint" id="dsHint"></div>
+      <div class="ahint nw" id="dsHint"></div>
       <div class="fl"><label class="req">废弃原因</label><textarea class="inp" id="dsReason" placeholder="请输入废弃原因"></textarea></div>
     </div>
     <div class="dlg-ft">
       <button class="btn" onclick="closeM('mDestroy')">取消</button>
-      <button class="btn primary" onclick="doDestroy()">确定</button>
+      <button class="btn pri" onclick="doDestroy()">确定</button>
     </div>
   </div>
 </div>
 
-<!-- 驳回原因（飞书侧） -->
+<!-- 飞书拒绝 -->
 <div class="mask" id="mReject">
   <div class="dlg">
     <div class="dlg-hd"><span>拒绝</span><span class="x" onclick="closeM('mReject')">✕</span></div>
@@ -384,403 +432,405 @@ table.vx th.fix-l{background:#F8F8F9;}
   </div>
 </div>
 
+<div class="proto-nav">
+  <span>原型导航</span>
+  <button id="pnScm" class="on" onclick="nav('list')">SCM 采购单</button>
+  <button id="pnFs" onclick="goFeishu()">飞书审批</button>
+  <span class="lg"><i></i>本期新增/改动</span>
+</div>
 <div id="toast"></div>
 
 <script>
-/* ===== 状态枚举：沿用 PurchaseOrderStatusEnum，7/8 为本期新增 ===== */
+/* ===== 状态：沿用 PurchaseOrderStatusEnum，7/8 本期新增 ===== */
 const ST = {0:'草稿',1:'待入库',2:'已完成',3:'已废弃',4:'入库中',5:'待下单',6:'待发货',7:'审批中',8:'被驳回'};
-const ST_CLS = {1:'inbound',6:'ship',7:'approving',8:'rejected'};
-const STATUS_ORDER = [0,5,6,7,8,1,4,2,3];
+const STATUS_ORDER = [0,1,2,3,4,5,6,7,8];
 const LV1 = 10000, LV2 = 100000;
-const APPROVER1 = '吴凡（Frank）', APPROVER2 = '老板';
+const A1 = '吴凡（Frank）', A2 = '老板';
+const ME = '陈三';
 
 const POS = [
-  {no:'PA2026120800031',status:6,ptype:'正常采购单',vendor:'H & Y VEGETABLE PTE LTD',vcode:'V1001',country:'马来西亚',biz:1,amt:6820.00,amtEx:6258.72,cur:'SGD',rate:1,price:'含税',prepay:'否',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-10',creator:'白金萍',ctime:'2026-12-08 09:12',items:[
-    {code:'IT10023',name:'上海青 1kg',tax:'9%',p:2.80,q:1200,box:'10kg/箱'},
-    {code:'IT10057',name:'大白菜 1kg',tax:'9%',p:1.70,q:2036.47,box:'10kg/箱'}]},
-  {no:'PA2026120800027',status:6,ptype:'正常采购单',vendor:'SUNRISE MEAT TRADING PTE LTD',vcode:'V1020',country:'澳大利亚',biz:2,amt:28650.00,amtEx:26284.40,cur:'SGD',rate:1,price:'含税',prepay:'是',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-15',creator:'白金萍',ctime:'2026-12-08 10:05',items:[
-    {code:'IT20311',name:'冷冻牛腩 5kg/箱',tax:'9%',p:95.50,q:300,box:'5kg/箱'}]},
-  {no:'PA2026120700118',status:6,ptype:'正常采购单',vendor:'PT SUMBER PANGAN',vcode:'V1088',country:'印度尼西亚',biz:2,amt:152300000,amtEx:139724771,cur:'IDR',rate:0.0000812,price:'含税',prepay:'否',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-20',creator:'林佳慧',ctime:'2026-12-07 16:40',items:[
-    {code:'IT30902',name:'冷冻虾仁 1kg',tax:'9%',p:304600,q:500,box:'10kg/箱'}]},
-  {no:'PA2026120700102',status:7,ptype:'正常采购单',vendor:'GOLDEN HARVEST RICE PTE LTD',vcode:'V1033',country:'泰国',biz:2,amt:126400.00,amtEx:115963.30,cur:'SGD',rate:1,price:'含税',prepay:'是',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-18',creator:'林佳慧',ctime:'2026-12-07 11:20',
-    booking:{date:'2026-12-18',time:'08:00',phone:'+65 9012 3344',cont:'TGHU8812345',remark:''},
-    appr:{id:'FS-APR-20261208-0042',submitter:'林佳慧',submitAt:'2026-12-08 11:02',base:126400.00,nodes:[{who:APPROVER1,res:'pass',at:'2026-12-08 13:47',note:'同意'},{who:APPROVER2,res:'ing'}]},
-    items:[{code:'IT40001',name:'泰国香米 25kg/袋',tax:'9%',p:63.20,q:2000,box:'25kg/袋'}]},
-  {no:'PA2026120600087',status:8,ptype:'正常采购单',vendor:'SUNRISE MEAT TRADING PTE LTD',vcode:'V1020',country:'澳大利亚',biz:2,amt:45800.00,amtEx:42018.35,cur:'SGD',rate:1,price:'含税',prepay:'否',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-14',creator:'白金萍',ctime:'2026-12-06 15:03',
-    booking:{date:'2026-12-14',time:'10:00',phone:'+65 8123 4567',cont:'MSKU7712093',remark:''},
-    appr:{id:'FS-APR-20261207-0019',submitter:'白金萍',submitAt:'2026-12-07 09:30',base:45800.00,nodes:[{who:APPROVER1,res:'reject',at:'2026-12-07 14:12',note:'单价比上月高 8%，先和供应商再谈一轮'}]},
-    items:[{code:'IT20311',name:'冷冻牛腩 5kg/箱',tax:'9%',p:91.60,q:500,box:'5kg/箱'}]},
-  {no:'PA2026120500044',status:1,ptype:'正常采购单',vendor:'GOLDEN HARVEST RICE PTE LTD',vcode:'V1033',country:'泰国',biz:2,amt:18960.00,amtEx:17394.50,cur:'SGD',rate:1,price:'含税',prepay:'否',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-09',creator:'林佳慧',ctime:'2026-12-05 10:11',
-    booking:{date:'2026-12-09',time:'09:00',phone:'+65 9012 3344',cont:'TGHU5512001',remark:''},
-    appr:{id:'FS-APR-20261205-0008',submitter:'林佳慧',submitAt:'2026-12-05 10:40',base:18960.00,nodes:[{who:APPROVER1,res:'pass',at:'2026-12-05 11:15',note:'同意'}]},
-    items:[{code:'IT40001',name:'泰国香米 25kg/袋',tax:'9%',p:63.20,q:300,box:'25kg/袋'}]},
-  {no:'PA2026120500039',status:1,ptype:'正常采购单',vendor:'H & Y VEGETABLE PTE LTD',vcode:'V1001',country:'马来西亚',biz:1,amt:3240.00,amtEx:2972.48,cur:'SGD',rate:1,price:'含税',prepay:'否',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-08',creator:'白金萍',ctime:'2026-12-05 08:30',
+  {no:'PA2026120800031',status:6,biz:1,cur:'SGD',rate:1,vendor:'H & Y VEGETABLE PTE LTD',vcode:'V1001',country:'马来西亚',pay:'现金支付',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-10 00:00',creator:ME,ctime:'2026-12-08 09:12:40',kd:false,prepay:'否',
+    items:[{type:'商品',code:'item03325124',name:'中国韭菜',over:'30%',inv:'普票',tax:5,cat:'新鲜蔬菜/叶菜类',p:9,q:520,unit:'盒',box:'1盒/盒'},{type:'商品',code:'item03325188',name:'上海青',over:'30%',inv:'普票',tax:5,cat:'新鲜蔬菜/叶菜类',p:2.8,q:600,unit:'kg',box:'10kg/箱'}]},
+  {no:'PA2026120800027',status:6,biz:1,cur:'SGD',rate:1,vendor:'SUNRISE MEAT TRADING PTE LTD',vcode:'V1020',country:'新加坡',pay:'银行转账',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-15 00:00',creator:ME,ctime:'2026-12-08 10:05:13',kd:true,prepay:'是',
+    items:[{type:'商品',code:'item02210311',name:'冷冻牛腩 5kg/箱',over:'10%',inv:'专票',tax:9,cat:'冻品/牛肉',p:95.5,q:300,unit:'箱',box:'1箱/箱'}]},
+  {no:'PA2026120700118',status:6,biz:2,cur:'USD',rate:1.2826,vendor:'PT SUMBER PANGAN',vcode:'V1088',country:'印度尼西亚',pay:'银行转账',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-20 00:00',creator:ME,ctime:'2026-12-07 16:40:02',kd:false,prepay:'否',trade:'CIF',ship:'海运',
+    items:[{type:'商品',code:'item03390902',name:'冷冻虾仁 1kg',over:'10%',inv:'专票',tax:9,cat:'冻品/虾类',p:19.25,q:500,unit:'包',box:'10包/箱'}]},
+  {no:'PA2026120700102',status:7,biz:1,cur:'SGD',rate:1,vendor:'GOLDEN HARVEST RICE PTE LTD',vcode:'V1033',country:'泰国',pay:'银行转账',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-18 00:00',creator:ME,ctime:'2026-12-07 11:20:31',kd:false,prepay:'是',
+    booking:{date:'2026-12-18',time:'08:00',phone:'+65 9012 3344',cont:'',remark:''},
+    appr:{id:'2026120811020042',submitter:ME,submitAt:'2026-12-08 11:02:18',base:126400,nodes:[{who:A1,res:'pass',at:'2026-12-08 13:47:05',note:'同意'},{who:A2,res:'ing'}]},
+    items:[{type:'商品',code:'item04400001',name:'泰国香米 25kg/袋',over:'5%',inv:'专票',tax:9,cat:'粮油/大米',p:63.2,q:2000,unit:'袋',box:'1袋/袋'}]},
+  {no:'PA2026120600087',status:8,biz:1,cur:'SGD',rate:1,vendor:'SUNRISE MEAT TRADING PTE LTD',vcode:'V1020',country:'新加坡',pay:'银行转账',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-14 00:00',creator:ME,ctime:'2026-12-06 15:03:44',kd:false,prepay:'否',
+    booking:{date:'2026-12-14',time:'10:00',phone:'+65 8123 4567',cont:'',remark:''},
+    appr:{id:'2026120709300019',submitter:ME,submitAt:'2026-12-07 09:30:11',base:45800,nodes:[{who:A1,res:'reject',at:'2026-12-07 14:12:36',note:'单价比上月高 8%，先和供应商再谈一轮'}]},
+    items:[{type:'商品',code:'item02210311',name:'冷冻牛腩 5kg/箱',over:'10%',inv:'专票',tax:9,cat:'冻品/牛肉',p:91.6,q:500,unit:'箱',box:'1箱/箱'}]},
+  {no:'PA2026120500044',status:1,biz:1,cur:'SGD',rate:1,vendor:'GOLDEN HARVEST RICE PTE LTD',vcode:'V1033',country:'泰国',pay:'银行转账',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-09 00:00',creator:ME,ctime:'2026-12-05 10:11:09',kd:false,prepay:'否',
+    booking:{date:'2026-12-09',time:'09:00',phone:'+65 9012 3344',cont:'',remark:''},
+    appr:{id:'2026120510400008',submitter:ME,submitAt:'2026-12-05 10:40:27',base:18960,nodes:[{who:A1,res:'pass',at:'2026-12-05 11:15:50',note:'同意'}]},
+    items:[{type:'商品',code:'item04400001',name:'泰国香米 25kg/袋',over:'5%',inv:'专票',tax:9,cat:'粮油/大米',p:63.2,q:300,unit:'袋',box:'1袋/袋'}]},
+  {no:'PA2026120500039',status:1,biz:1,cur:'SGD',rate:1,vendor:'H & Y VEGETABLE PTE LTD',vcode:'V1001',country:'马来西亚',pay:'现金支付',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-08 00:00',creator:ME,ctime:'2026-12-05 08:30:55',kd:true,prepay:'否',
     booking:{date:'2026-12-08',time:'07:00',phone:'+65 8123 4567',cont:'',remark:''},
-    items:[{code:'IT10023',name:'上海青 1kg',tax:'9%',p:2.70,q:1200,box:'10kg/箱'}]},
-  {no:'PA2026120400021',status:2,ptype:'正常采购单',vendor:'H & Y VEGETABLE PTE LTD',vcode:'V1001',country:'马来西亚',biz:1,amt:5120.00,amtEx:4697.25,cur:'SGD',rate:1,price:'含税',prepay:'否',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-06',creator:'白金萍',ctime:'2026-12-04 09:00',ftime:'2026-12-06 15:22',
-    items:[{code:'IT10057',name:'大白菜 1kg',tax:'9%',p:1.60,q:3200,box:'10kg/箱'}]},
+    items:[{type:'商品',code:'item03325188',name:'上海青',over:'30%',inv:'普票',tax:5,cat:'新鲜蔬菜/叶菜类',p:2.7,q:1200,unit:'kg',box:'10kg/箱'}]},
+  {no:'PA2026120400021',status:2,biz:1,cur:'SGD',rate:1,vendor:'H & Y VEGETABLE PTE LTD',vcode:'V1001',country:'马来西亚',pay:'现金支付',wh:'新加坡大仓',whc:'SG01',expect:'2026-12-06 00:00',creator:ME,ctime:'2026-12-04 09:00:12',ftime:'2026-12-06 15:22:40',kd:false,prepay:'否',
+    items:[{type:'商品',code:'item03325124',name:'中国韭菜',over:'30%',inv:'普票',tax:5,cat:'新鲜蔬菜/叶菜类',p:9,q:568,unit:'盒',box:'1盒/盒',aq:568}]},
 ];
 
-let cur = POS[0].no;
-let selected = new Set();
-let bookingTarget = null, destroyTarget = null;
-let feishuWho = 1;
+let cur = POS[0].no, curView='list', selected=new Set(), bookingTarget=null, destroyTarget=null, fsWho=0, curTab='products';
+let openTags=['list'];
 
 /* ===== 工具 ===== */
-function $(id){return document.getElementById(id);}
-function fmt(n,d){d=d===undefined?2:d;return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});}
-function baseAmt(po){return Math.round(po.amt*po.rate*100)/100;}
-function needLevel(po){const b=baseAmt(po);return b>=LV2?2:(b>=LV1?1:0);}
+const $=id=>document.getElementById(id);
+function n(v,max){return Number(v).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:max===undefined?2:max});}
+function n2(v){return Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function amt(po){return po.items.reduce((s,it)=>s+it.p*it.q,0);}
+function amtEx(po){return po.items.reduce((s,it)=>s+it.p*it.q/(1+it.tax/100),0);}
+function base(po){return Math.round(amt(po)*po.rate*100)/100;}
+function lvOf(b){return b>=LV2?2:(b>=LV1?1:0);}
+function chain(lv){return lv===2?A1+' → '+A2:A1;}
 function poBy(no){return POS.find(p=>p.no===no);}
-function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600);}
+function toast(m,warn){const t=$('toast');t.textContent=m;t.className=warn?'warn show':'show';clearTimeout(t._h);t._h=setTimeout(()=>t.className=warn?'warn':'',2800);}
 function openM(id){$(id).classList.add('on');}
 function closeM(id){$(id).classList.remove('on');}
-function stHtml(s){return `<span class="st ${ST_CLS[s]||''}"><i></i>${ST[s]}</span>`;}
-function nowStr(){return '2026-12-08 '+String(14+Math.floor(Math.random()*3)).padStart(2,'0')+':'+String(Math.floor(Math.random()*60)).padStart(2,'0');}
-function approvedFlag(po){return !!(po.appr && po.appr.nodes.length && po.appr.nodes.every(n=>n.res==='pass') && po.appr.nodes.length===needLevelOf(po.appr.base));}
-function needLevelOf(b){return b>=LV2?2:(b>=LV1?1:0);}
-function amountCell(po,v){
-  const top = `${fmt(v,po.cur==='IDR'?0:2)} ${po.cur}`;
-  if(po.cur==='SGD') return top;
-  return `${top}<div class="sub">${fmt(v*po.rate)} SGD</div>`;
-}
-function canEdit(po){return [0,5,6,1,4,8].includes(po.status);}
+function now(){const d=new Date();return '2026-12-08 '+[d.getHours(),d.getMinutes(),d.getSeconds()].map(x=>String(x).padStart(2,'0')).join(':');}
+function approved(po){return !!(po.appr&&po.appr.nodes.length===lvOf(po.appr.base)&&po.appr.nodes.every(x=>x.res==='pass'));}
+function money(v,po){return `${n(v)} ${po.cur}`+(po.cur!=='SGD'?`<div class="amt-sub">${n(v*po.rate)} SGD</div>`:'');}
+
+/* 按钮条件：线上 + 本期 */
+function canEdit(po){return po.creator===ME && [0,5,6,1,4,8].includes(po.status);}
 function canDestroy(po){return ![2,3].includes(po.status);}
-function canBooking(po){return po.status===6 || po.status===8;}
 function canPrint(po){return [1,2,4].includes(po.status);}
+function canBooking(po){return po.status===6||po.status===8;}
+
+/* ===== 页签栏 ===== */
+const TAG_NAME={list:'采购单列表（货品）',detail:'采购单详情（货品）',edit:'编辑采购单（货品）'};
+function renderTags(){
+  $('tagsview').innerHTML='<span>库存加工 <i>✕</i></span>'+openTags.map(v=>`<span class="${v===curView?'on':''}" onclick="nav('${v}')">${TAG_NAME[v]} <i onclick="event.stopPropagation();closeTag('${v}')">✕</i></span>`).join('');
+}
+function closeTag(v){if(v==='list')return;openTags=openTags.filter(x=>x!==v);if(curView===v)nav('list');else renderTags();}
 
 /* ===== 列表 ===== */
-function initStatusFilter(){
-  const s=$('fStatus');
-  STATUS_ORDER.forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=ST[k];s.appendChild(o);});
-}
-function toggleFilter(el){const ff=$('ff');ff.classList.toggle('expanded');el.textContent=ff.classList.contains('expanded')?'收起 ▴':'展开 ▾';}
+function initFilter(){const s=$('fStatus');STATUS_ORDER.forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=ST[k];s.appendChild(o);});}
+function toggleFilter(){const f=$('ff');f.classList.toggle('exp');$('ffToggle').textContent=f.classList.contains('exp')?'收起 ︿':'更多筛选 ﹀';}
 function renderList(){
   const f=$('fStatus').value;
   const rows=POS.filter(p=>f===''||String(p.status)===f);
   $('listTotal').textContent=`共 ${rows.length} 条`;
   $('listBody').innerHTML=rows.map((p,i)=>{
-    const ops=[];
-    ops.push(`<button class="btn text" onclick="goDetail('${p.no}')">查看</button>`);
-    if(canEdit(p)) ops.push(`<button class="btn text" onclick="goEdit('${p.no}')">编辑</button>`);
-    if(canDestroy(p)) ops.push(`<button class="btn text" onclick="openDestroy('${p.no}')">废弃</button>`);
-    if(canPrint(p)) ops.push(`<button class="btn text" onclick="toast('打印')">打印</button>`);
-    if(canBooking(p)) ops.push(`<button class="btn text${p.status===8?' new':''}" onclick="openBooking('${p.no}')">${p.status===8?'重新预约发货':'预约发货'}</button>`);
-    if(p.status===7) ops.push(`<button class="btn text new" onclick="goFeishu('${p.no}')">查看审批</button>`);
-    ops.push(`<button class="btn text" onclick="toast('复制采购单')">复制</button>`);
-    const newCell=[7,8].includes(p.status)?' new':'';
+    const ops=[`<button class="tbtn" onclick="goDetail('${p.no}')">查看</button>`];
+    if(canEdit(p)) ops.push(`<button class="tbtn${p.status===8?' nw':''}" onclick="goEdit('${p.no}')">编辑</button>`);
+    if(canDestroy(p)) ops.push(`<button class="tbtn${[7,8].includes(p.status)?' nw':''}" onclick="openDestroy('${p.no}')">废弃</button>`);
+    if(canPrint(p)) ops.push(`<button class="tbtn" onclick="toast('打印')">打印</button>`);
+    if(canBooking(p)) ops.push(`<button class="tbtn${p.status===8?' nw':''}" onclick="openBooking('${p.no}')">预约发货</button>`);
+    ops.push(`<button class="tbtn" onclick="toast('复制成功，已生成新的草稿采购单')">复制</button>`);
+    const a=amt(p),ae=amtEx(p);
     return `<tr>
-      <td><input type="checkbox" ${selected.has(p.no)?'checked':''} onchange="toggleSel('${p.no}',this.checked)"></td>
-      <td>${i+1}</td>
-      <td><span class="lnk" onclick="goDetail('${p.no}')">${p.no}</span></td>
-      <td class="${newCell.trim()}">${stHtml(p.status)}</td>
-      <td>${p.ptype}</td><td>${p.vendor}</td><td>${p.country}</td><td>${p.biz===2?'跨境采购':'本地采购'}</td>
-      <td>${amountCell(p,p.amt)}</td><td>${amountCell(p,p.amtEx)}</td>
-      <td>${p.prepay==='是'?'部分已预付':'-'}</td><td>${p.prepay==='是'?amountCell(p,p.amt*0.3):'-'}</td>
-      <td>${p.cur}</td><td>${p.price}</td><td>${p.prepay}</td><td>-</td><td>银行转账</td>
-      <td>${p.wh}</td><td>${p.whc}</td><td>${p.expect}</td><td>未结算</td><td>${p.creator}</td><td>${p.ctime}</td><td>${p.ftime||'-'}</td>
-      <td>手动创建</td><td>Food Max Singapore</td><td><span class="tag v2">V2 货品</span></td>
-      <td class="fix-r">${ops.join('')}</td>
-    </tr>`;
+      <td class="stk c0"><input type="checkbox" ${selected.has(p.no)?'checked':''} onchange="sel('${p.no}',this.checked)"></td>
+      <td class="stk c1">${i+1}</td>
+      <td class="stk last-l c2"><span class="pono" onclick="goDetail('${p.no}')">${p.no}</span><span class="copy"></span>${p.kd?'<span class="tag-kd">扣点</span>':''}</td>
+      <td class="${[7,8].includes(p.status)?'nw':''}">${ST[p.status]}</td>
+      <td>正常采购单</td><td>${p.vendor}</td><td>${p.country}</td><td>${p.biz===2?'跨境采购':'本地采购'}</td>
+      <td>${money(a,p)}</td><td>${money(ae,p)}</td>
+      <td>无预付</td><td>0 ${p.cur}</td><td>${p.cur}</td><td>含税</td><td>${p.prepay}</td><td>--</td>
+      <td>${p.pay}</td><td>${p.wh}</td><td>${p.whc}</td><td>${p.pay}</td><td>${p.expect}</td><td>待结算</td>
+      <td>${p.creator}</td><td>${p.ctime}</td><td>${p.ftime||'--'}</td><td>手动创建</td><td>新加坡</td><td><span class="tag-v2">V2 货品</span></td>
+      <td class="stk-r">${ops.join('')}</td></tr>`;
   }).join('');
   $('chkAll').checked=rows.length>0&&rows.every(r=>selected.has(r.no));
 }
-function toggleSel(no,on){on?selected.add(no):selected.delete(no);}
-function toggleAll(el){
-  const f=$('fStatus').value;
-  POS.filter(p=>f===''||String(p.status)===f).forEach(p=>el.checked?selected.add(p.no):selected.delete(p.no));
-  renderList();
-}
+function sel(no,on){on?selected.add(no):selected.delete(no);}
+function toggleAll(el){const f=$('fStatus').value;POS.filter(p=>f===''||String(p.status)===f).forEach(p=>el.checked?selected.add(p.no):selected.delete(p.no));renderList();}
 
-/* ===== 预约发货（单条） ===== */
+/* ===== 预约发货 ===== */
+function hintHtml(po){
+  const lv=lvOf(base(po)),b=base(po);
+  const conv=po.cur!=='SGD'?`（${n(amt(po))} ${po.cur} × 汇率 ${po.rate}）`:'';
+  if(lv===0) return `采购金额(含税) <b>${n2(b)} SGD</b>${conv}，低于 10,000 SGD，确认后进入待入库。`;
+  return `采购金额(含税) <b>${n2(b)} SGD</b>${conv}，确认后提交飞书审批：<b>${chain(lv)}</b>，审批通过后进入待入库。`;
+}
 function openBooking(no){
   const po=poBy(no);
-  if(po.status===7){toast('采购单审批中，不能预约发货');return;}
-  if(!canBooking(po)){toast('只能预约「待发货」或「被驳回」状态的采购单');return;}
+  if(po.status===7){toast('采购单审批中，不能预约发货',1);return;}
+  if(!canBooking(po)){toast('只能预约待发货、被驳回状态的采购单',1);return;}
   bookingTarget=no;
   const b=po.booking||{};
   $('bkDate').value=b.date||'';$('bkTime').value=b.time||'';$('bkPhone').value=b.phone||'';$('bkCont').value=b.cont||'';$('bkRemark').value=b.remark||'';
   $('flCont').style.display=po.biz===2?'':'none';
-  ['flDate','flTime','flPhone','flCont'].forEach(i=>$(i).classList.remove('has-err'));
-  const lv=needLevel(po), base=baseAmt(po);
-  let hint='';
-  if(lv===0){
-    hint=`采购金额(含税) <b>${fmt(base)} SGD</b>，低于 ${fmt(LV1,0)} SGD，确定后直接进入「待入库」。`;
-    $('bkOk').textContent='确定';
-  }else{
-    const chain=lv===2?`${APPROVER1} → ${APPROVER2}`:APPROVER1;
-    hint=`采购金额(含税) <b>${fmt(base)} SGD</b>${po.cur!=='SGD'?`（${fmt(po.amt,0)} ${po.cur} × 汇率 ${po.rate}）`:''}，确定后提交飞书审批：<b>${chain}</b>。审批通过后进入「待入库」并通知仓库。`;
-    $('bkOk').textContent='提交审批';
-  }
-  $('bkHint').innerHTML=hint;
+  ['flDate','flTime','flPhone','flCont'].forEach(i=>$(i).classList.remove('bad'));
+  $('bkHint').innerHTML=hintHtml(po);
+  const need=lvOf(base(po))>0;
+  $('bkOk').textContent=need?'确认预约并提交审批':'确认预约';
+  $('bkOk').classList.toggle('nw',need);
   openM('mBooking');
 }
 function submitBooking(){
-  const po=poBy(bookingTarget);
-  let ok=true;
-  [['flDate','bkDate'],['flTime','bkTime'],['flPhone','bkPhone']].forEach(([f,i])=>{const bad=!$(i).value.trim();$(f).classList.toggle('has-err',bad);if(bad)ok=false;});
-  if(po.biz===2){const bad=!$('bkCont').value.trim();$('flCont').classList.toggle('has-err',bad);if(bad)ok=false;}
+  const po=poBy(bookingTarget);let ok=true;
+  [['flDate','bkDate'],['flTime','bkTime'],['flPhone','bkPhone']].forEach(([f,i])=>{const bad=!$(i).value.trim();$(f).classList.toggle('bad',bad);if(bad)ok=false;});
+  if(po.biz===2){const bad=!$('bkCont').value.trim();$('flCont').classList.toggle('bad',bad);if(bad)ok=false;}
   if(!ok)return;
   po.booking={date:$('bkDate').value,time:$('bkTime').value,phone:$('bkPhone').value.trim(),cont:$('bkCont').value.trim(),remark:$('bkRemark').value.trim()};
-  closeM('mBooking');
-  const r=applyBooking(po);
-  toast(r);
-  refreshAll();
+  closeM('mBooking');toast(applyBooking(po));refresh();
 }
 function applyBooking(po){
-  const lv=needLevel(po);
-  if(lv===0){po.status=1;return `${po.no} 预约成功，已进入待入库`;}
-  const prevId=po.appr?po.appr.id:null;
-  po.appr={id:'FS-APR-20261208-'+String(Math.floor(Math.random()*900)+100).padStart(4,'0'),submitter:po.creator,submitAt:nowStr(),base:baseAmt(po),nodes:[{who:APPROVER1,res:'ing'}],prev:prevId};
+  const lv=lvOf(base(po));
+  if(lv===0){po.status=1;po.bookedAt=now();return '预约成功';}
+  const prev=po.appr&&po.status===8?po.appr.id:null;
+  po.appr={id:'20261208'+String(Math.floor(Math.random()*90000000)+10000000),submitter:ME,submitAt:now(),base:base(po),nodes:[{who:A1,res:'ing'}],prev:prev};
   po.status=7;
-  return `${po.no} 已提交飞书审批（${lv===2?APPROVER1+' → '+APPROVER2:APPROVER1}）`;
+  return `已提交飞书审批（${chain(lv)}）`;
 }
-
-/* ===== 批量预约 ===== */
 function batchBooking(){
   const items=[...selected].map(poBy);
-  if(!items.length){toast('请选择需要预约的采购单');return;}
-  if(items.some(p=>p.status===7)){toast('选中的采购单中有「审批中」的单据，不能预约发货，请重新选择');return;}
-  if(items.some(p=>!canBooking(p))){toast('只能预约「待发货」或「被驳回」状态的采购单，请重新选择');return;}
-  if(new Set(items.map(p=>p.whc)).size>1){toast('选中的采购单入库仓库不一致，请分批预约');return;}
-  if(new Set(items.map(p=>p.vcode)).size>1){toast('选中的采购单供应商不一致，请分批预约');return;}
+  if(!items.length){toast('请选择需要预约的采购单',1);return;}
+  if(items.some(p=>!canBooking(p))){toast('存在非待发货、被驳回状态的采购单，请重新选择',1);return;}
+  if(new Set(items.map(p=>p.whc)).size>1){toast('选中的采购单不属于同一个仓库，请重新选择',1);return;}
+  if(new Set(items.map(p=>p.vcode)).size>1){toast('选中的采购单不属于同一个供应商，请重新选择',1);return;}
   const bt=new Set(items.map(p=>p.biz));
-  if(bt.has(1)&&bt.has(2)){toast('选中的采购单同时包含跨境采购和本地采购，请分批预约');return;}
-  const need=items.filter(p=>needLevel(p)>0), direct=items.filter(p=>needLevel(p)===0);
-  $('btHint').innerHTML=`共 ${items.length} 张：<b>${direct.length}</b> 张直接进入待入库，<b>${need.length}</b> 张金额 ≥ ${fmt(LV1,0)} SGD 将逐张提交飞书审批。`+
-    (need.length?`<div class="result-list">${need.map(p=>`${p.no} <span class="g">· ${fmt(baseAmt(p))} SGD · ${needLevel(p)===2?APPROVER1+' → '+APPROVER2:APPROVER1}</span>`).join('<br>')}</div>`:'');
+  if(bt.has(1)&&bt.has(2)){toast('选中的采购单同时包含跨境采购和本地采购，请分批预约',1);return;}
+  const need=items.filter(p=>lvOf(base(p))>0);
+  $('btHint').innerHTML=`共 ${items.length} 张，<b>${items.length-need.length}</b> 张确认后进入待入库，<b>${need.length}</b> 张金额 ≥ 10,000 SGD 逐张提交飞书审批。`+
+    (need.length?`<div class="ls">${need.map(p=>`${p.no}　${n2(base(p))} SGD　${chain(lvOf(base(p)))}`).join('<br>')}</div>`:'');
   openM('mBatch');
 }
 function submitBatch(){
   const items=[...selected].map(poBy);
   items.forEach(p=>{p.booking=p.booking||{date:'2026-12-12',time:'09:00',phone:'+65 8123 4567',cont:p.biz===2?'MSKU0000000':'',remark:''};applyBooking(p);});
-  const n=items.filter(p=>p.status===7).length;
+  const k=items.filter(p=>p.status===7).length;
   closeM('mBatch');selected.clear();
-  toast(`预约成功 ${items.length-n} 张；已提交审批 ${n} 张`);
-  refreshAll();
+  toast(k?`预约成功 ${items.length-k} 张，已提交飞书审批 ${k} 张`:'预约成功');refresh();
 }
 
 /* ===== 废弃 ===== */
 function openDestroy(no){
   destroyTarget=no;const po=poBy(no);
   $('dsHint').style.display=po.status===7?'':'none';
-  $('dsHint').innerHTML='该采购单正在审批中，废弃后将同步撤回飞书审批。';
-  $('dsReason').value='';
-  openM('mDestroy');
+  $('dsHint').textContent='该采购单正在审批中，废弃后同步撤回飞书审批。';
+  $('dsReason').value='';openM('mDestroy');
 }
 function doDestroy(){
-  if(!$('dsReason').value.trim()){toast('请输入废弃原因');return;}
+  if(!$('dsReason').value.trim()){toast('请输入废弃原因',1);return;}
   const po=poBy(destroyTarget);
-  if(po.status===7&&po.appr){po.appr.nodes.forEach(n=>{if(n.res==='ing'){n.res='revoked';n.at=nowStr();}});}
-  po.status=3;closeM('mDestroy');toast('已废弃'+(po.appr?'，飞书审批已撤回':''));refreshAll();
+  if(po.status===7)po.appr.nodes.forEach(x=>{if(x.res==='ing'){x.res='revoked';x.at=now();}});
+  po.status=3;closeM('mDestroy');toast('废弃成功');refresh();
 }
 
 /* ===== 详情 ===== */
-function goDetail(no){cur=no;nav('detail');}
+function goDetail(no){cur=no;curTab='products';if(!openTags.includes('detail'))openTags.push('detail');nav('detail');}
+function showBtn(po,arr){return arr.includes(po.status);}
 function renderDetail(){
   const po=poBy(cur);
-  const btns=[`<button class="btn" onclick="nav('list')">返回</button>`];
-  if(canDestroy(po)&&[0,1,6,7,8].includes(po.status)) btns.push(`<button class="btn" onclick="openDestroy('${po.no}')">废弃</button>`);
-  if(canPrint(po)) btns.push(`<button class="btn" onclick="toast('打印')">打印</button>`);
-  btns.push(`<button class="btn" onclick="toast('复制采购单')">复制</button>`);
-  if(po.status===0||po.status===8) btns.push(`<button class="btn primary" onclick="goEdit('${po.no}')">编辑</button>`);
-  $('dtBtns').innerHTML=btns.join('');
-  const kv=(k,v,isNew)=>`<div class="kv${isNew?' new':''}"><span class="k">${k}</span><span class="v">${v}</span></div>`;
-  $('dtBase').innerHTML=[
-    kv('采购单编号：',po.no),kv('结算单号：','-'),kv('采购员：',po.creator),
-    kv('采购单类型：',po.ptype),kv('订单号：','-'),kv('供应商：',po.vendor),
-    kv('货源国',po.country),kv('入库仓库：',po.wh),kv('结算币种',po.cur),
-    kv('业务类型',po.biz===2?'跨境采购':'本地采购'),kv('贸易方式',po.biz===2?'CIF':'-'),kv('运输方式',po.biz===2?'海运':'陆运'),
-    po.biz===2?kv('货柜号/车牌号',(po.booking&&po.booking.cont)||'-'):'',
-    kv('结算主体：','Food Max Singapore'),kv('支付方式','银行转账'),kv('仓库编号：',po.whc),
-    kv('来源：','手动创建'),kv('期望到货时间：',po.expect),kv('是否均摊物流费：','否'),
-    kv('采购单备注：','-'),kv('采购单状态：',stHtml(po.status),[7,8].includes(po.status)),kv('结算状态：','未结算'),
-    kv('创建时间：',po.ctime),kv('完成时间：',po.ftime||'-'),kv('定价方式',po.price),
-    kv('是否预付单',po.prepay),kv('预计发货日','-'),
-  ].join('');
-  renderAppr(po);
-  renderTab('products');
-}
-function renderAppr(po){
-  const card=$('apprCard');
-  if(!po.appr){
-    const lv=needLevel(po);
-    if([6,0,5].includes(po.status)&&lv>0){
-      card.style.display='';
-      $('apprCardTag').innerHTML='<span class="tag warn">预约发货时发起</span>';
-      $('apprBody').innerHTML=`<div class="appr-meta"><span>采购金额(含税)：<b>${fmt(baseAmt(po))} SGD</b></span><span>审批流程：<b>${lv===2?APPROVER1+' → '+APPROVER2:APPROVER1}</b></span></div><div class="sub">点「预约发货」后发起飞书审批，审批通过后进入待入库。</div>`;
-    }else card.style.display='none';
-    return;
+  const b=[`<button class="btn" onclick="nav('list')">返回</button>`];
+  if(canEdit(po)&&showBtn(po,[0,1])) b.push(`<button class="btn" onclick="openDestroy('${po.no}')">废弃</button>`);
+  if(canEdit(po)&&showBtn(po,[7,8])) b.push(`<button class="btn nw" onclick="openDestroy('${po.no}')">废弃</button>`);
+  if(showBtn(po,[1,2,4])) b.push(`<button class="btn" onclick="toast('打印')">打印</button>`);
+  b.push(`<button class="btn" onclick="toast('复制成功，已生成新的草稿采购单')">复制</button>`);
+  if(showBtn(po,[0])&&canEdit(po)) b.push(`<button class="btn pri" onclick="goEdit('${po.no}')">编辑</button>`);
+  if(showBtn(po,[8])&&canEdit(po)) b.push(`<button class="btn pri nw" onclick="goEdit('${po.no}')">编辑</button>`);
+  $('dtBtns').innerHTML=b.join('');
+
+  let al='';
+  if(po.appr){
+    const a=po.appr,lv=lvOf(a.base);
+    if(po.status===7){const w=a.nodes.find(x=>x.res==='ing');al=`<div class="alert warning nw">审批中：采购金额(含税) <b>${n2(a.base)} SGD</b>，审批流程 ${chain(lv)}，当前待 <b>${w?w.who:''}</b> 审批。审批通过前不能预约发货、不能编辑。</div>`;}
+    if(po.status===8){const r=a.nodes.find(x=>x.res==='reject');al=`<div class="alert error nw">审批被驳回：<b>${r.who}</b>　${r.at}　驳回原因：${r.note}。修改后点「预约发货」重新提交审批。</div>`;}
+    if(approved(po)&&[1,4].includes(po.status)) al=`<div class="alert info nw">已审批通过（${chain(lv)}，${n2(a.base)} SGD），采购单价、采购数量、采购金额不能修改。</div>`;
   }
-  card.style.display='';
-  const a=po.appr, lv=needLevelOf(a.base);
-  const tag={7:'<span class="tag warn">审批中</span>',8:'<span class="tag" style="color:#F56C6C;border-color:#fbc4c4;background:#fef0f0;">被驳回</span>'}[po.status]||(po.status===3?'<span class="tag" style="color:#909399;border-color:#d3d4d6;background:#f4f4f5;">已撤回</span>':'<span class="tag ok">已通过</span>');
-  $('apprCardTag').innerHTML=tag;
-  const steps=[{who:a.submitter,res:'pass',at:a.submitAt,note:'预约发货，提交审批',isSub:true}];
-  for(let i=0;i<lv;i++){steps.push(a.nodes[i]||{who:i===0?APPROVER1:APPROVER2,res:'todo'});}
-  const resTxt={pass:'已通过',ing:'审批中',reject:'已拒绝',todo:'待审批',revoked:'已撤回'};
-  const cls={pass:'done',ing:'ing',reject:'rej',todo:'',revoked:''};
-  $('apprBody').innerHTML=`
-    <div class="appr-meta">
-      <span>飞书审批单号：<b class="lnk" onclick="goFeishu('${po.no}')">${a.id}</b></span>
-      <span>采购金额(含税)：<b>${fmt(a.base)} SGD</b></span>
-      <span>审批流程：<b>${lv===2?APPROVER1+' → '+APPROVER2:APPROVER1}</b></span>
-      ${a.prev?`<span>上次审批单：<b>${a.prev}</b>（已驳回）</span>`:''}
-    </div>
-    <div class="flow">${steps.map((s,i)=>`
-      <div class="node ${cls[s.res]}">
-        <div class="dot">${s.res==='pass'?'✓':(s.res==='reject'?'✕':i)}</div><div class="line"></div>
-        <div class="nm">${s.isSub?'提交人 · ':''}${s.who}</div>
-        <div class="ds">${s.isSub?'':resTxt[s.res]}${s.at?`<br>${s.at}`:''}${s.note&&!s.isSub?`<br><span class="${s.res==='reject'?'r':''}">${s.res==='reject'?'拒绝原因：':'意见：'}${s.note}</span>`:''}${s.isSub?s.note:''}</div>
-      </div>`).join('')}
-    </div>`;
+  $('dtAlert').innerHTML=al;
+
+  const inp=v=>`<input class="inp" disabled value="${v}">`;
+  const sel=v=>`<div class="selw">${inp(v)}</div>`;
+  const dt=v=>`<div class="ic-l">${inp(v)}</div>`;
+  const F=(k,c,cls)=>`<div class="dfi ${cls||''}"><label>${k}</label><div class="ctl">${c}</div></div>`;
+  const f=[
+    F('采购单编号：',inp(po.no)),F('结算单号：',inp('--')),F('采购员：',inp(po.creator)),F('采购单类型：',inp('正常采购单')),
+    F('供应商：',inp(po.vendor)),F('货源国',inp(po.country)),F('入库仓库：',sel(po.wh)),F('结算币种',inp(po.cur)),
+    F('业务类型',inp(po.biz===2?'跨境采购':'本地采购')),
+  ];
+  if(po.biz===2){f.push(F('贸易方式',inp(po.trade)),F('运输方式',inp(po.ship)),F('货柜号/车牌号',inp((po.booking&&po.booking.cont)||'--')));}
+  f.push(F('结算主体：',inp('新加坡')),F('支付方式',inp(po.pay)),F('仓库编号：',inp(po.whc)),
+    F('来源：',inp('手动创建')),F('期望到货时间：',dt(po.expect+':00')),
+    F('是否均摊物流费：',`<span class="radio on"><i></i>是</span><span class="radio"><i></i>否</span>`),F('物流费用：',inp('-')),
+    F('采购单备注：',`<input class="inp" disabled placeholder="请输入备注">`),
+    F('采购单状态：',sel(ST[po.status]),[7,8].includes(po.status)?'nw':''),
+    F('结算状态：',sel('待结算')),F('结算完成时间：',`<div class="ic-l"><input class="inp" disabled placeholder="请选择结算完成时间"></div>`),
+    F('创建时间：',dt(po.ctime)),F('完成时间：',po.ftime?dt(po.ftime):`<div class="ic-l"><input class="inp" disabled placeholder="完成时间："></div>`),
+    F('合同扣点：',sel(po.kd?'1%':'0%')),F('定价方式',inp('含税')));
+  f.push(F('是否预付单',`<span class="txt">${po.prepay}</span>`));
+  $('dtForm').innerHTML=f.join('');
+
+  const tabs=[['products','采购商品'],['prepay','预付记录'],['att','合同附件']];
+  if(po.appr) tabs.push(['appr','审批记录']);
+  tabs.push(['records','操作记录']);
+  if(!tabs.find(t=>t[0]===curTab)) curTab='products';
+  $('dtTabs').innerHTML=tabs.map(([k,v])=>`<span class="${k===curTab?'on':''} ${k==='appr'?'nw':''}" onclick="curTab='${k}';renderDetail()">${v}</span>`).join('');
+  renderTab(po);
 }
-function renderTab(t){
-  document.querySelectorAll('#dtTabs span').forEach(s=>s.classList.toggle('on',s.dataset.t===t));
-  const po=poBy(cur);
-  if(t==='products'){
-    const n=po.items.length;
-    $('dtTabBody').innerHTML=`<div class="sum"><span>商品数：<b>${n}</b></span><span>包装物数：<b>0</b></span><span>商品总金额(含税)：<b>${fmt(po.amt,po.cur==='IDR'?0:2)} ${po.cur}</b></span><span>采购总金额(含税)：<b>${fmt(po.amt,po.cur==='IDR'?0:2)} ${po.cur}</b></span></div>
-    <div class="tbl-wrap"><table class="vx"><thead><tr><th>序号</th><th>货品编码</th><th>货品名称</th><th>税率</th><th>采购单价(含税)</th><th>采购数量</th><th>实际采购数量</th><th>采购金额(含税)</th><th>箱规</th><th>商品备注</th></tr></thead>
-    <tbody>${po.items.map((it,i)=>`<tr><td>${i+1}</td><td>${it.code}</td><td>${it.name}</td><td>${it.tax}</td><td>${fmt(it.p,po.cur==='IDR'?0:2)}</td><td>${fmt(it.q)}</td><td>${[2,4].includes(po.status)?fmt(it.q):'-'}</td><td>${fmt(it.p*it.q,po.cur==='IDR'?0:2)}</td><td>${it.box}</td><td>-</td></tr>`).join('')}</tbody></table></div>`;
-  }else if(t==='records'){
-    const recs=[[po.creator,'创建采购单',po.ctime]];
-    if(po.appr){
-      recs.push([po.appr.submitter,'预约发货，提交飞书审批 '+po.appr.id,po.appr.submitAt]);
-      po.appr.nodes.forEach(n=>{if(n.res==='pass')recs.push([n.who,'飞书审批通过',n.at]);if(n.res==='reject')recs.push([n.who,'飞书审批拒绝：'+n.note,n.at]);if(n.res==='revoked')recs.push([po.creator,'废弃采购单，撤回飞书审批',n.at]);});
-      if(po.status===1)recs.push(['系统','审批通过，状态变更为待入库，已通知仓库',po.appr.nodes[po.appr.nodes.length-1].at]);
-    }else if(po.status===1&&po.booking){recs.push([po.creator,'预约发货，状态变更为待入库',po.ctime]);}
-    $('dtTabBody').innerHTML=`<div class="tbl-wrap"><table class="vx"><thead><tr><th>操作事项和结果</th><th>操作人</th><th>操作时间</th></tr></thead><tbody>${recs.reverse().map(r=>`<tr><td${/审批/.test(r[1])?' class="new"':''}>${r[1]}</td><td>${r[0]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div>`;
+function renderTab(po){
+  const B=$('dtTabBody');
+  if(curTab==='products'){
+    const a=amt(po);
+    B.innerHTML=`<div class="sumline"><span>商品数：<b>${po.items.length}</b></span><span>包装物数：<b>0</b></span><span>商品总金额(含税)：<b>${n(a)} ${po.cur}</b></span><span>包装物总金额(含税)：<b>0 ${po.cur}</b></span><span>采购总金额(含税)：<b>${n(a)} ${po.cur}</b></span></div>
+    <div class="tw" style="border:0;"><table class="vx"><thead><tr><th>序号</th><th>采购类型</th><th>货品编码</th><th>货品名称</th><th>超收比例</th><th>销售类型</th><th>发票类型</th><th>税率</th><th>商品分类</th><th>采购单价(含税)</th><th>采购单价(未税)</th><th>税额</th><th>采购数量</th><th>实际采购数量</th><th>采购金额(含税)</th><th>采购金额(未税)</th><th>箱规</th><th>商品备注</th></tr></thead>
+    <tbody>${po.items.map((it,i)=>{const ex=it.p/(1+it.tax/100),tot=it.p*it.q,totEx=tot/(1+it.tax/100);const bc=po.cur!=='SGD';
+      return `<tr><td>${i+1}</td><td>${it.type}</td><td>${it.code}</td><td>${it.name}</td><td>${it.over}</td><td></td><td>${it.inv}</td><td>${it.tax}%</td><td>${it.cat}</td>
+      <td>${n(it.p,4)}/${it.unit} ${po.cur} （${n(bc?it.p*po.rate:it.p,4)}/${it.unit} SGD）</td><td>${n(ex,4)}/${it.unit} ${po.cur} （${n(bc?ex*po.rate:ex,4)}/${it.unit} SGD）</td>
+      <td>${n(tot-totEx,4)} ${po.cur}</td><td>${n(it.q)}${it.unit} （${n(it.q)}${it.unit}）</td><td>${n(it.aq||0)}${it.unit} （${n(it.aq||0)}${it.unit}）</td>
+      <td>${n(tot)} ${po.cur}</td><td>${n(totEx,4)} ${po.cur}</td><td>${it.box}</td><td></td></tr>`;}).join('')}</tbody></table></div>`;
+  }else if(curTab==='prepay'){
+    B.innerHTML=`<table class="vx"><thead><tr><th>预付单号</th><th>预付金额</th><th>预付币种</th><th>当前状态</th><th>申请人</th><th>申请时间</th><th>付款时间</th><th>异常原因</th></tr></thead></table><div class="empty">暂无数据</div>`;
+  }else if(curTab==='att'){
+    B.innerHTML=`<table class="vx"><thead><tr><th>序号</th><th>文件名</th><th>大小</th><th>上传人</th><th>上传时间</th><th>操作</th></tr></thead></table><div class="empty">暂无数据</div>`;
+  }else if(curTab==='appr'){
+    const a=po.appr,lv=lvOf(a.base),R={pass:'通过',ing:'审批中',reject:'驳回',revoked:'已撤回'};
+    const rows=[];
+    for(let i=0;i<lv;i++){const x=a.nodes[i]||{who:i?A2:A1,res:'wait'};rows.push(`<tr><td>${i===0?'一级审批':'二级审批'}</td><td>${x.who}</td><td style="color:${x.res==='reject'?'#F56C6C':(x.res==='pass'?'#009919':'#E6A23C')}">${R[x.res]||'待审批'}</td><td>${x.note||'--'}</td><td>${x.at||'--'}</td></tr>`);}
+    B.innerHTML=`<div class="sumline"><span>飞书审批单号：<b>${a.id}</b></span><span>采购金额(含税)：<b>${n2(a.base)} SGD</b></span><span>提交人：<b>${a.submitter}</b></span><span>提交时间：<b>${a.submitAt}</b></span>${a.prev?`<span>上一张审批单：<b>${a.prev}</b>（已驳回）</span>`:''}</div>
+    <table class="vx"><thead><tr><th>审批节点</th><th>审批人</th><th>审批结果</th><th>审批意见</th><th>审批时间</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
   }else{
-    $('dtTabBody').innerHTML=`<div class="empty">暂无数据</div>`;
+    const r=[[`创建采购单`,po.creator,po.ctime]];
+    if(po.appr){
+      r.push([`预约发货，提交飞书审批（${po.appr.id}）`,po.appr.submitter,po.appr.submitAt,1]);
+      po.appr.nodes.forEach(x=>{if(x.res==='pass')r.push([`飞书审批通过（${x.who}）`,x.who,x.at,1]);if(x.res==='reject')r.push([`飞书审批驳回（${x.who}）：${x.note}`,x.who,x.at,1]);if(x.res==='revoked')r.push(['废弃采购单，撤回飞书审批',po.creator,x.at,1]);});
+      if(approved(po)&&po.status!==3)r.push(['审批通过，状态变更为待入库，已通知仓库','系统',po.appr.nodes[po.appr.nodes.length-1].at,1]);
+    }else if(po.bookedAt){r.push(['预约发货',po.creator,po.bookedAt]);}
+    B.innerHTML=`<table class="vx"><thead><tr><th>操作事项和结果</th><th>操作人</th><th>操作时间</th></tr></thead><tbody>${r.reverse().map(x=>`<tr><td class="${x[3]?'nw':''}">${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td></tr>`).join('')}</tbody></table>`;
   }
 }
 
 /* ===== 编辑 ===== */
-function goEdit(no){
-  const po=poBy(no);
-  if(!canEdit(po)){toast('当前状态不可编辑');return;}
-  cur=no;nav('edit');
-}
-function qtyLocked(po){return po.status===1&&approvedFlag(po) || [4].includes(po.status)&&!!po.appr;}
+function goEdit(no){const po=poBy(no);if(!canEdit(po)){toast('当前状态不可编辑',1);return;}cur=no;if(!openTags.includes('edit'))openTags.push('edit');nav('edit');}
+function fullEditable(po){return [0,5,6,8].includes(po.status);}
+function priceLocked(po){return approved(po)&&[1,4].includes(po.status);}
 function renderEdit(){
-  const po=poBy(cur);
-  const lock=qtyLocked(po);
-  $('edNo').textContent=po.no;
-  $('edStatus').innerHTML=stHtml(po.status);
-  const kv=(k,v)=>`<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`;
-  $('edBase').innerHTML=[kv('供应商：',po.vendor+' <span class="sub">（不可修改）</span>'),kv('结算主体：','Food Max Singapore <span class="sub">（不可修改）</span>'),kv('入库仓库：',po.wh),kv('结算币种',po.cur),kv('业务类型',po.biz===2?'跨境采购':'本地采购'),kv('期望到货时间：',po.expect)].join('');
-  const d=po.cur==='IDR'?0:2;
-  $('edBody').innerHTML=po.items.map((it,i)=>`<tr>
-    <td>${i+1}</td><td>${it.code}</td><td>${it.name}</td><td>${it.tax}</td>
-    <td class="new"><input class="cell-inp" data-i="${i}" data-k="p" value="${it.p}" ${lock?'disabled title="审批已通过，不能修改采购单价"':''} oninput="edChange(this)"></td>
-    <td>${fmt(it.p/1.09,d)}</td>
-    <td class="new"><input class="cell-inp" data-i="${i}" data-k="q" value="${it.q}" ${lock?'disabled title="审批已通过，不能修改采购数量"':''} oninput="edChange(this)"></td>
-    <td id="edAmt${i}">${fmt(it.p*it.q,d)}</td><td>${fmt(it.p*it.q/1.09,d)}</td><td>${it.box}</td><td><input class="cell-inp" placeholder="商品备注"></td>
-  </tr>`).join('');
+  const po=poBy(cur),full=fullEditable(po),pl=priceLocked(po);
+  let al='';
+  if(po.status===8){const r=po.appr.nodes.find(x=>x.res==='reject');al=`<div class="alert error nw">审批被驳回：${r.who}　驳回原因：${r.note}。保存后点「预约发货」重新提交审批。</div>`;}
+  if(pl) al=`<div class="alert info nw">已审批通过，采购单价、采购数量、采购金额不能修改。</div>`;
+  $('edAlert').innerHTML=al;
+  const I=(k,v,req)=>`<div class="fi"><label class="${req?'req':''}">${k}</label>${v}</div>`;
+  const inp=(v,dis)=>`<input class="inp" ${dis?'disabled':''} value="${v}">`;
+  const sel=(v,dis)=>`<div class="selw"><input class="inp" ${dis?'disabled':''} value="${v}"></div>`;
+  const draft=po.status===0;
+  const f=[I('采购单编号：',inp(po.no,1)),I('采购员：',inp(po.creator,1),1),I('采购单类型：',sel('正常采购单',!draft),1),I('供应商：',sel(po.vendor,!draft),1),I('货源国',inp(po.country,1)),
+    I('入库仓库：',sel(po.wh,!draft),1),I('结算币种',sel(po.cur,!fullEditable(po)),1),I('业务类型',inp(po.biz===2?'跨境采购':'本地采购',1))];
+  if(po.biz===2)f.push(I('贸易方式',sel(po.trade)),I('运输方式',sel(po.ship)));
+  f.push(I('结算主体：',sel('新加坡',!draft),1),I('支付方式',sel(po.pay),1),I('期望到货时间：',`<div class="ic-l">${inp(po.expect+':00')}</div>`,1),
+    I('是否均摊物流费：',`<div style="height:32px;display:flex;align-items:center;"><span class="radio on"><i></i>是</span><span class="radio"><i></i>否</span></div>`),
+    I('采购单备注：',`<input class="inp" placeholder="请输入备注">`),I('定价方式',sel('含税',!draft)),I('是否预付单',sel(po.prepay)),
+    `<div class="fi"><label>采购单状态：</label><div class="selw"><input class="inp ${[7,8].includes(po.status)?'nw':''}" disabled value="${ST[po.status]}"></div></div>`);
+  $('edForm').innerHTML=f.join('');
+  $('edHdBtns').innerHTML=full?['新增包装物','新增商品','批量新增商品','模板','导出采购商品','导入采购商品'].map((t,i)=>`<button class="btn ${i<3?'pri':''}" onclick="toast('${t}')">${t}</button>`).join(''):'';
+  $('edHead').innerHTML=`<tr><th>货品编码</th><th>货品名称</th><th>BCRS 押金</th><th>关联</th><th>成本均价(含税)</th><th>成本均价(未税)</th><th class="${pl?'nw':''}">采购单价(含税)</th><th>采购单价(未税)</th><th class="${po.status===8?'nw':''}">采购数量</th><th class="${pl?'nw':''}">采购金额(含税)</th><th>采购金额(未税)</th><th>税率</th><th>采购金额税额</th><th>选择箱规</th><th>商品备注</th>${full?'<th>操作</th>':''}</tr>`;
+  $('edBody').innerHTML=po.items.map((it,i)=>{
+    const ex=it.p/(1+it.tax/100),tot=it.p*it.q;
+    const priceDis=pl||it.q<=0, qtyDis=!full;
+    return `<tr><td>${it.code}</td><td>${it.name}</td><td>--</td><td>--</td><td>${n(it.p*0.97,4)}</td><td>${n(it.p*0.97/(1+it.tax/100),4)}</td>
+      <td class="${pl?'nw':''}"><input class="cell-inp" data-i="${i}" data-k="p" value="${it.p}" ${priceDis?'disabled':''} oninput="edIn(this)"> /${it.unit}</td>
+      <td>${n(ex,4)}</td>
+      <td class="${po.status===8?'nw':''}"><input class="cell-inp" data-i="${i}" data-k="q" value="${it.q}" ${qtyDis?'disabled':''} oninput="edIn(this)"> ${it.unit}</td>
+      <td class="${pl?'nw':''}"><input class="cell-inp" id="edA${i}" value="${n2(tot)}" ${priceDis?'disabled':''} readonly></td>
+      <td>${n(tot/(1+it.tax/100),4)}</td><td>${it.tax}%</td><td>${n(tot-tot/(1+it.tax/100),4)}</td><td>${it.box}</td><td><input class="cell-inp" placeholder="请输入"></td>
+      ${full?'<td><button class="tbtn">删除</button></td>':''}</tr>`;}).join('');
   edSum();
+  const ops=[`<button class="btn" onclick="nav('detail')">取消</button>`];
+  if(po.status===0) ops.push(`<button class="btn pri" onclick="saveEdit()">存为草稿</button>`);
+  if([0,5].includes(po.status)) ops.push(`<button class="btn pri" onclick="saveEdit()">存为待下单</button>`);
+  if([0,1,4,5,6].includes(po.status)) ops.push(`<button class="btn pri" onclick="saveEdit()">保存并提交</button>`);
+  if(po.status===8) ops.push(`<button class="btn pri nw" onclick="saveEdit()">保存</button>`);
+  $('edOps').innerHTML=ops.join('');
 }
-function edChange(el){
-  const po=poBy(cur),it=po.items[+el.dataset.i];
-  const v=parseFloat(el.value);if(isNaN(v)||v<=0)return;
+function edIn(el){
+  const po=poBy(cur),it=po.items[+el.dataset.i],v=parseFloat(el.value);
+  if(isNaN(v)||v<0)return;
   it['_'+el.dataset.k]=v;
   const p=it._p!==undefined?it._p:it.p,q=it._q!==undefined?it._q:it.q;
-  $('edAmt'+el.dataset.i).textContent=fmt(p*q,po.cur==='IDR'?0:2);
-  edSum();
+  $('edA'+el.dataset.i).value=n2(p*q);edSum();
 }
 function edTotal(po){return po.items.reduce((s,it)=>s+(it._p!==undefined?it._p:it.p)*(it._q!==undefined?it._q:it.q),0);}
 function edSum(){
-  const po=poBy(cur),t=edTotal(po),base=t*po.rate,lv=needLevelOf(base);
+  const po=poBy(cur),t=edTotal(po),tEx=po.items.reduce((s,it)=>s+(it._p!==undefined?it._p:it.p)*(it._q!==undefined?it._q:it.q)/(1+it.tax/100),0),b=t*po.rate,lv=lvOf(b);
   let tip='';
-  if(qtyLocked(po)) tip=`<span class="tag ok">审批已通过</span><span class="lock-tip">采购数量、采购单价不能修改</span>`;
-  else if(po.status===8) tip=`<span class="tag warn">保存后需重新预约发货</span><span class="lock-tip">${lv>0?`将按新金额 ${fmt(base)} SGD 重新提交审批（${lv===2?APPROVER1+' → '+APPROVER2:APPROVER1}）`:'金额低于 10,000 SGD，重新预约后直接进入待入库'}</span>`;
-  $('edSum').innerHTML=`<span>商品数：<b>${po.items.length}</b></span><span>采购总金额(含税)：<b>${fmt(t,po.cur==='IDR'?0:2)} ${po.cur}</b>${po.cur!=='SGD'?` <span class="sub">${fmt(base)} SGD</span>`:''}</span>${tip}`;
+  if(po.status===8) tip=`<span class="nw" style="padding:2px 6px;color:#606266;">${lv>0?`重新预约发货时按 ${n2(b)} SGD 提交审批（${chain(lv)}）`:'金额低于 10,000 SGD，重新预约发货后直接进入待入库'}</span>`;
+  $('edSum').innerHTML=`<span>含税商品金额：<b>${n(t)} ${po.cur}</b></span><span>未税商品金额：<b>${n(tEx,4)} ${po.cur}</b></span><span>包装物金额：<b>0 ${po.cur}</b></span><span>押金金额：<b>0 ${po.cur}</b></span>${tip}`;
 }
 function saveEdit(){
   const po=poBy(cur);
   po.items.forEach(it=>{if(it._p!==undefined){it.p=it._p;delete it._p;}if(it._q!==undefined){it.q=it._q;delete it._q;}});
-  po.amt=Math.round(edTotal(po)*100)/100;po.amtEx=Math.round(po.amt/1.09*100)/100;
-  toast(po.status===8?'已保存，请在列表点「重新预约发货」提交审批':'已保存');
-  goDetail(po.no);
+  toast(po.status===8?'保存成功，请点「预约发货」重新提交审批':'保存成功');
+  openTags=openTags.filter(x=>x!=='edit');goDetail(po.no);
 }
 
 /* ===== 飞书审批 ===== */
-function goFeishu(no){cur=no;const po=poBy(no);if(po.appr){const ing=po.appr.nodes.findIndex(n=>n.res==='ing');feishuWho=ing>=0?ing+1:1;}nav('feishu');}
+function goFeishu(no){
+  if(no)cur=no;
+  const list=POS.filter(p=>p.appr);
+  if(!poBy(cur).appr){const ing=list.find(p=>p.status===7);cur=(ing||list[0]).no;}
+  const a=poBy(cur).appr,k=a.nodes.findIndex(x=>x.res==='ing');fsWho=k>=0?k:0;
+  $('v-feishu').classList.add('on');$('pnFs').classList.add('on');$('pnScm').classList.remove('on');
+  renderFeishu();
+}
 function renderFeishu(){
   const list=POS.filter(p=>p.appr);
-  const sel=$('fsPo');
-  sel.innerHTML=list.map(p=>`<option value="${p.no}" ${p.no===cur?'selected':''}>${p.no}（${ST[p.status]}）</option>`).join('');
-  if(!list.find(p=>p.no===cur)) cur=list[0].no;
-  const po=poBy(cur),a=po.appr,lv=needLevelOf(a.base);
-  $('fsWho').innerHTML=[1,2].slice(0,lv).map(k=>`<button class="btn sm ${feishuWho===k?'primary':''}" onclick="feishuWho=${k};renderFeishu()">${k===1?APPROVER1:APPROVER2}</button>`).join('');
-  const node=a.nodes[feishuWho-1];
-  const myTurn=node&&node.res==='ing'&&po.status===7;
-  const done=a.nodes.every(n=>n.res==='pass')&&a.nodes.length===lv;
-  const rej=a.nodes.some(n=>n.res==='reject');
-  const hdCls=rej?'rej':(done?'ok':'');
-  const hdTxt=rej?'采购单审批 · 已拒绝':(done?'采购单审批 · 已通过':(po.status===3?'采购单审批 · 已撤回':'采购单审批 · 待你审批'));
-  const d=po.cur==='IDR'?0:2;
-  let ft='';
-  if(myTurn) ft=`<div class="fs-ft"><button class="fs-btn" onclick="openM('mReject');$('rejReason').value='';$('flRej').classList.remove('has-err')">拒绝</button><button class="fs-btn ok" onclick="doPass()">同意</button></div>`;
-  else if(!node) ft=`<div class="fs-done">尚未流转到 ${feishuWho===1?APPROVER1:APPROVER2}</div>`;
-  else ft=`<div class="fs-done">${feishuWho===1?APPROVER1:APPROVER2}：${{pass:'已同意',reject:'已拒绝',revoked:'已撤回',ing:'审批中'}[node.res]}${node.at?' · '+node.at:''}</div>`;
+  $('fsPo').innerHTML=list.map(p=>`<option value="${p.no}" ${p.no===cur?'selected':''}>${p.no}（${ST[p.status]}）</option>`).join('');
+  const po=poBy(cur),a=po.appr,lv=lvOf(a.base);
+  $('fsWho').innerHTML=[A1,A2].slice(0,lv).map((w,i)=>`<button class="${fsWho===i?'on':''}" onclick="fsWho=${i};renderFeishu()">${w}</button>`).join('');
+  const node=a.nodes[fsWho];
+  const rej=a.nodes.some(x=>x.res==='reject'),rev=a.nodes.some(x=>x.res==='revoked'),ok=approved(po);
+  const st=rej?['rej','已拒绝']:rev?['rev','已撤回']:ok?['ok','已通过']:['ing','审批中'];
+  const mine=node&&node.res==='ing'&&po.status===7;
+  let ft;
+  if(mine) ft=`<div class="fs-ft"><button class="fs-btn" onclick="$('rejReason').value='';$('flRej').classList.remove('bad');openM('mReject')">拒绝</button><button class="fs-btn ok" onclick="doPass()">同意</button></div>`;
+  else if(!node) ft=`<div class="fs-done">尚未流转到 ${fsWho?A2:A1}</div>`;
+  else ft=`<div class="fs-done">${node.who}：${{pass:'已同意',reject:'已拒绝',revoked:'已撤回',ing:'审批中'}[node.res]}${node.at?'　'+node.at:''}</div>`;
+  const flow=[`<div class="fs-node"><span class="d ok"></span><div>${a.submitter} 提交<div class="s">${a.submitAt}</div></div></div>`];
+  for(let i=0;i<lv;i++){const x=a.nodes[i];const c=!x?'':x.res==='pass'?'ok':x.res==='reject'?'rej':x.res==='ing'?'ing':'';
+    flow.push(`<div class="fs-node"><span class="d ${c}"></span><div>${x?x.who:(i?A2:A1)}　${x?({pass:'已同意',reject:'已拒绝',ing:'审批中',revoked:'已撤回'}[x.res]):'待审批'}<div class="s">${x&&x.at?x.at:''}${x&&x.note&&x.res!=='ing'?'　'+x.note:''}</div></div></div>`);}
   $('fsCard').innerHTML=`<div class="fs-card">
-    <div class="fs-hd ${hdCls}">${hdTxt}</div>
-    <div class="fs-bd">
+    <div class="fs-hd"><span>采购单审批</span><span class="fs-st ${st[0]}">${st[1]}</span></div>
+    <div class="fs-sec">
       <div class="fs-row"><span class="k">申请人</span><span class="v">${a.submitter}</span></div>
-      <div class="fs-row"><span class="k">采购单编号</span><span class="v"><span class="lnk" onclick="goDetail('${po.no}')">${po.no}</span></span></div>
+      <div class="fs-row"><span class="k">采购单编号</span><span class="v" style="color:#3370FF;cursor:pointer;" onclick="goDetail('${po.no}')">${po.no}</span></div>
       <div class="fs-row"><span class="k">供应商</span><span class="v">${po.vendor}</span></div>
       <div class="fs-row"><span class="k">业务类型</span><span class="v">${po.biz===2?'跨境采购':'本地采购'}</span></div>
       <div class="fs-row"><span class="k">入库仓库</span><span class="v">${po.wh}</span></div>
-      <div class="fs-row"><span class="k">采购金额(含税)</span><span class="v"><b>${fmt(a.base)} SGD</b>${po.cur!=='SGD'?`<br><span style="color:#646A73;font-size:13px;">${fmt(po.amt,d)} ${po.cur} × 汇率 ${po.rate}</span>`:''}</span></div>
-      <div class="fs-row"><span class="k">预约送达时间</span><span class="v">${po.booking?po.booking.date+' '+po.booking.time:'-'}</span></div>
-      <div class="fs-row"><span class="k">审批流程</span><span class="v">${lv===2?APPROVER1+' → '+APPROVER2:APPROVER1}</span></div>
+      <div class="fs-row"><span class="k">采购金额(含税)</span><span class="v"><b>${n2(a.base)} SGD</b>${po.cur!=='SGD'?`<br><span style="color:#646A73;font-size:13px;">${n(amt(po))} ${po.cur} × 汇率 ${po.rate}</span>`:''}</span></div>
+      <div class="fs-row"><span class="k">预约送达时间</span><span class="v">${po.booking?po.booking.date+' '+po.booking.time:'--'}</span></div>
       <table class="fs-tbl"><thead><tr><th>货品名称</th><th>采购单价(含税)</th><th>采购数量</th><th>采购金额(含税)</th></tr></thead>
-      <tbody>${po.items.map(it=>`<tr><td>${it.name}</td><td>${fmt(it.p,d)}</td><td>${fmt(it.q)}</td><td>${fmt(it.p*it.q,d)}</td></tr>`).join('')}</tbody></table>
-    </div>${ft}</div>`;
+      <tbody>${po.items.map(it=>`<tr><td>${it.name}</td><td>${n(it.p,4)}/${it.unit} ${po.cur}</td><td>${n(it.q)}${it.unit}</td><td>${n(it.p*it.q)} ${po.cur}</td></tr>`).join('')}</tbody></table>
+    </div>
+    <div class="fs-flow"><div class="ttl">审批流程</div>${flow.join('')}</div>
+    ${ft}</div>`;
 }
+function closeFeishu(){$('v-feishu').classList.remove('on');$('pnFs').classList.remove('on');$('pnScm').classList.add('on');}
 function doPass(){
-  const po=poBy(cur),a=po.appr,lv=needLevelOf(a.base),i=feishuWho-1;
-  a.nodes[i]={who:a.nodes[i].who,res:'pass',at:nowStr(),note:'同意'};
-  if(i+1<lv){a.nodes.push({who:APPROVER2,res:'ing'});toast(`${APPROVER1} 已同意，流转至 ${APPROVER2}`);feishuWho=2;}
-  else{po.status=1;toast(`审批通过，${po.no} 进入待入库，已通知仓库`);}
-  refreshAll();
+  const po=poBy(cur),a=po.appr,lv=lvOf(a.base),i=fsWho;
+  a.nodes[i]={who:a.nodes[i].who,res:'pass',at:now(),note:'同意'};
+  if(i+1<lv){a.nodes.push({who:A2,res:'ing'});fsWho=1;toast(`${A1} 已同意，流转至 ${A2}`);}
+  else{po.status=1;toast(`审批通过，${po.no} 进入待入库`);}
+  renderFeishu();refresh();
 }
 function doReject(){
   const r=$('rejReason').value.trim();
-  if(!r){$('flRej').classList.add('has-err');return;}
-  const po=poBy(cur),i=feishuWho-1;
-  po.appr.nodes[i]={who:po.appr.nodes[i].who,res:'reject',at:nowStr(),note:r};
-  po.status=8;closeM('mReject');
-  toast(`已拒绝，${po.no} 变为「被驳回」，采购可修改后重新预约发货`);
-  refreshAll();
+  if(!r){$('flRej').classList.add('bad');return;}
+  const po=poBy(cur);
+  po.appr.nodes[fsWho]={who:po.appr.nodes[fsWho].who,res:'reject',at:now(),note:r};
+  po.status=8;closeM('mReject');toast(`已拒绝，${po.no} 变为被驳回`);renderFeishu();refresh();
 }
 
 /* ===== 导航 ===== */
-let curView='list';
 function nav(v){
+  closeFeishu();
   curView=v;
-  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
-  document.querySelectorAll('#navSeg span').forEach(s=>s.classList.toggle('on',s.dataset.v===v));
-  refreshAll();
-  window.scrollTo(0,0);
+  document.querySelectorAll('#page .view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
+  refresh();$('page').scrollTop=0;
 }
-function refreshAll(){
+function refresh(){
+  renderTags();
   if(curView==='list')renderList();
   if(curView==='detail')renderDetail();
   if(curView==='edit')renderEdit();
-  if(curView==='feishu')renderFeishu();
 }
-document.querySelectorAll('#navSeg span').forEach(s=>s.onclick=()=>{
-  const v=s.dataset.v;
-  if(v==='edit'){const po=poBy(cur);if(!canEdit(po)){cur='PA2026120600087';}}
-  if(v==='feishu'){const po=poBy(cur);if(!po.appr){cur='PA2026120700102';feishuWho=2;}}
-  nav(v);
-});
-document.querySelectorAll('#dtTabs span').forEach(s=>s.onclick=()=>renderTab(s.dataset.t));
 
-initStatusFilter();
-renderList();
+initFilter();
+refresh();
 </script>
 </body>
 </html>
