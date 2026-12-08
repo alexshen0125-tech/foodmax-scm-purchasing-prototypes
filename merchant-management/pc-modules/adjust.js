@@ -25,6 +25,15 @@ const MERCHANTS = {'M2026-0815':'绿鲜源蔬果','M2026-0902':'海丰水产','M
 const shopName = c => (SHOPS[c]||{}).name || '';
 const merchantName = c => MERCHANTS[c] || '';
 const shopOfMerchant = m => Object.keys(SHOPS).find(k=>SHOPS[k].merchant==m) || '';
+// 对应结算单下拉：该店铺下未支付完成（非已支付 / 已作废）的结算单，账期倒序；号码格式对齐 aegis
+const SETTLES = {
+  'SH2026062000001':[{no:'ST2026W49-SH001',p:'2026-11-30 ~ 2026-12-06'},{no:'ST2026W48-SH001',p:'2026-11-23 ~ 2026-11-29'}],
+  'SH2026070200004':[{no:'ST2026W49-SH004',p:'2026-11-30 ~ 2026-12-06'}],
+  'SH2026070200005':[{no:'ST2026W49-SH005',p:'2026-11-30 ~ 2026-12-06'},{no:'ST2026W48-SH005',p:'2026-11-23 ~ 2026-11-29'},{no:'ST2026W47-SH005',p:'2026-11-16 ~ 2026-11-22'}],
+  'SH2026061000002':[],
+  'SH2026071500006':[],
+};
+const settleLabel = no => { for(const k in SETTLES){ const x=SETTLES[k].find(o=>o.no==no); if(x) return `${x.no}（${x.p}）`; } return no||''; };
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ================= 调整类型 ================= */
@@ -320,9 +329,9 @@ window.adj_export=function(){
 window.adj_newAsk=function(keep, mode, src){
   if(!keep){
     const o = src ? adjOf(src) : null;
-    DB.adjDraft = {mode:mode||'new', srcNo:src||'', sc:'', tc:'', amt:'', biz:'', rk:''};
+    DB.adjDraft = {mode:mode||'new', srcNo:src||'', sc:'', tc:'', amt:'', biz:'', rk:'', hs:'N', st:''};
     if(o && mode=='correct'){ DB.adjDraft.sc=o.shopCode; DB.adjDraft.biz=o.adjustNo; }
-    if(o && mode=='recreate'){ DB.adjDraft.fromRejected = o.status=='rejected'; DB.adjDraft.typeOff = !tOf(o.adjustTypeCode).on; DB.adjDraft.attachCount=o.attachCount||0; Object.assign(DB.adjDraft,{sc:o.shopCode,tc:tOf(o.adjustTypeCode).on?o.adjustTypeCode:'',amt:o.amount.toFixed(2),biz:o.bizNo,rk:o.remark}); }
+    if(o && mode=='recreate'){ DB.adjDraft.fromRejected = o.status=='rejected'; DB.adjDraft.typeOff = !tOf(o.adjustTypeCode).on; DB.adjDraft.attachCount=o.attachCount||0; Object.assign(DB.adjDraft,{sc:o.shopCode,tc:tOf(o.adjustTypeCode).on?o.adjustTypeCode:'',amt:o.amount.toFixed(2),biz:o.bizNo,rk:o.remark,hs:o.settleNo?'Y':'N',st:o.settleNo||''}); }
   }
   const d=DB.adjDraft, o=d.srcNo?adjOf(d.srcNo):null;
   const types=(DB.adjTypes||[]).filter(t=>t.on);
@@ -349,6 +358,9 @@ window.adj_newAsk=function(keep, mode, src){
       <div class="fr"><label class="fl"><b>*</b>金额（S$）</label><input id="an-amt" inputmode="decimal" value="${d.amt}" placeholder="0.00" onkeydown="adj_amtKey(event)" oninput="adj_amtInput()" onblur="adj_amtBlur()"><div id="an-amt-pre" class="fl-h" style="color:var(--ts)">请先选择调整类型</div><div id="an-amt-err" class="fl-h" style="color:var(--r)"></div></div>
       <div class="fr" id="an-bizwrap"><label class="fl" id="an-bizl">关联业务单号</label><input id="an-biz" value="${esc(d.biz)}" ${d.mode=='correct'?'readonly style="background:#F3F4F6;color:var(--ts)"':''} placeholder="订单号 / 送货单号 / 售后单号"><div id="an-biz-err" class="fl-h" style="color:var(--r)"></div></div>
     </div>
+    <div class="fr"><label class="fl"><b>*</b>是否已有结算单</label>
+      <div class="row" style="gap:20px;padding:6px 0">${[['Y','是'],['N','否']].map(([v,l])=>`<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:13px"><input type="radio" name="an-hs" value="${v}" ${d.hs==v?'checked':''} onchange="adj_hsChange()">${l}</label>`).join('')}</div></div>
+    <div class="fr" id="an-st-wrap"><label class="fl"><b>*</b>对应结算单</label><select id="an-st" onchange="const e=document.getElementById('an-st-err'); if(e&&this.value) e.textContent=''"></select><div id="an-st-err" class="fl-h" style="color:var(--r)"></div></div>
     <div class="fr"><label class="fl"><b>*</b>调整说明 <span id="an-rk-cnt" style="float:right;font-weight:400;color:var(--tt)">0/500</span></label><textarea id="an-remark" rows="3" oninput="adj_rkCount()">${esc(d.rk)}</textarea><div id="an-rk-err" class="fl-h" style="color:var(--r)"></div></div>
     <div class="fr"><label class="fl">附件</label><div class="up" onclick="toast('原型不做真实上传','info')"><div class="uic">📎</div><div class="ut">点击上传</div><div class="us">jpg / png / pdf，单个 ≤ 10MB，最多 5 个</div></div></div>
     <div id="an-note" style="font-size:11.5px;color:var(--ts);line-height:1.7;padding:10px 0 2px;border-top:1px dashed var(--bd2)"></div>
@@ -364,6 +376,22 @@ window.adj_shopChange=function(){
   const c=(document.getElementById('an-shop')||{}).value, s=SHOPS[c]||{};
   const el=document.getElementById('an-mc'); if(el) el.innerHTML=c?(s.merchant?`${merchantName(s.merchant)} <span class="mono" style="color:var(--ts)">${s.merchant}</span>`:'—'):'—';
   const st=document.getElementById('an-shop-stop'); if(st) st.textContent=s.stopped?'该店铺已停用':'';
+  // 换店铺清空已选结算单，避免 A 店结算单挂到 B 店调整单上
+  const d=DB.adjDraft||{}; if(d.stShop!==c){ if(d.stShop!==undefined) d.st=''; d.stShop=c; }
+  adj_hsChange();
+};
+// 是否已有结算单：是 → 必选对应结算单；否 → 不显示、不提交结算单
+window.adj_hsChange=function(){
+  const d=DB.adjDraft||{}, hsEl=document.querySelector('input[name="an-hs"]:checked');
+  if(hsEl) d.hs=hsEl.value;
+  const wrap=document.getElementById('an-st-wrap'), sel=document.getElementById('an-st'); if(!wrap||!sel) return;
+  wrap.style.display = d.hs=='Y' ? '' : 'none';
+  const c=(document.getElementById('an-shop')||{}).value, cur=sel.value||d.st, list=c?(SETTLES[c]||[]):[];
+  sel.disabled=!c;
+  sel.innerHTML = !c ? '<option value="">请先选择店铺</option>'
+    : !list.length ? '<option value="">该店铺暂无未支付完成的结算单</option>'
+    : '<option value="">请选择需调整的结算单</option>'+list.map(o=>`<option value="${o.no}" ${cur==o.no?'selected':''}>${o.no}（${o.p}）</option>`).join('');
+  const e=document.getElementById('an-st-err'); if(e&&d.hs!='Y') e.textContent='';
 };
 window.adj_typeChange=function(){
   const code=(document.getElementById('an-type')||{}).value, t=code?tOf(code):null;
@@ -401,7 +429,8 @@ window.adj_rkCount=function(){
 // 一次性校验全部字段，错误显示在字段下方
 function validateDraft(){
   const g=id=>String((document.getElementById(id)||{}).value||'').trim();
-  const d={sc:g('an-shop'), tc:g('an-type'), amt:g('an-amt'), biz:g('an-biz'), rk:g('an-remark')};
+  const hsEl=document.querySelector('input[name="an-hs"]:checked'), hs=hsEl?hsEl.value:'N';
+  const d={sc:g('an-shop'), tc:g('an-type'), amt:g('an-amt'), biz:g('an-biz'), rk:g('an-remark'), hs, st:hs=='Y'?g('an-st'):''};
   const err={};
   if(!d.sc) err.shop='请选择店铺'; else if(!(SHOPS[d.sc]||{}).merchant) err.shop='该店铺未绑定商家，无法建单';
   if(!d.tc) err.type='请选择调整类型';
@@ -409,8 +438,9 @@ function validateDraft(){
   const ty=d.tc?tOf(d.tc):null;
   if(!d.biz) err.biz='请填写关联业务单号';
   else if(d.biz&&!/^[A-Za-z0-9_-]{1,64}$/.test(d.biz)) err.biz='关联业务单号仅支持字母、数字、- 和 _，最多 64 位';
+  if(d.hs=='Y'&&!d.st) err.st='请选择对应结算单';
   if(!d.rk) err.rk='请填写调整说明'; else if([...d.rk].length>500) err.rk='调整说明不能超过 500 字';
-  [['shop','an-shop-err'],['type','an-type-err'],['amt','an-amt-err'],['biz','an-biz-err'],['rk','an-rk-err']].forEach(([k,id])=>{const el=document.getElementById(id); if(el) el.textContent=err[k]||'';});
+  [['st','an-st-err'],['shop','an-shop-err'],['type','an-type-err'],['amt','an-amt-err'],['biz','an-biz-err'],['rk','an-rk-err']].forEach(([k,id])=>{const el=document.getElementById(id); if(el) el.textContent=err[k]||'';});
   return {d, ok:!Object.keys(err).length, err};
 }
 window.adjValidateDraft = validateDraft;
@@ -421,7 +451,7 @@ function dupInfo(sc,tc,amt){
 }
 window.adj_newSubmit=function(){
   const {d,ok}=validateDraft(); if(!ok) return;
-  Object.assign(DB.adjDraft,{sc:d.sc,tc:d.tc,amt:d.amt,biz:d.biz,rk:d.rk});
+  Object.assign(DB.adjDraft,{sc:d.sc,tc:d.tc,amt:d.amt,biz:d.biz,rk:d.rk,hs:d.hs,st:d.st,stShop:d.sc});
   const dup=dupInfo(d.sc,d.tc,d.amt);
   if(!dup.count){ adj_newDo(); return; }
   adj_newConfirm(dup);
@@ -445,6 +475,7 @@ window.adj_newConfirm=function(dup){
       <tr><td style="color:var(--ts)">方向</td><td>${dirTag(t.dir)}</td></tr>
       <tr><td style="color:var(--ts)">抵扣方式</td><td>${t.ded=='INVOICE'?'票扣':'账扣'}</td></tr>
       <tr><td style="color:var(--ts)">关联业务单</td><td class="mono">${esc(d.biz)||'—'}</td></tr>
+      <tr><td style="color:var(--ts)">对应结算单</td><td class="mono">${d.hs=='Y'?esc(settleLabel(d.st)):'无'}</td></tr>
     </tbody></table></div>
   </div>
   <div class="mc-ft">
@@ -462,7 +493,7 @@ window.adj_newDo=function(){
   DB.adjOrders.unshift({adjustNo:no, shopCode:d.sc, merchantCode:(SHOPS[d.sc]||{}).merchant||'',
     adjustTypeCode:d.tc, adjustTypeName:t.cn, amount:amt, currency:'SGD',
     deductionType:isInv?'INVOICE':'ACCOUNT',
-    bizNo:d.biz, remark:d.rk, createdAt:now, effectiveTime:'', createdBy:'当前账号', sourceType:'MANUAL', status:'approving', voidReason:'',
+    bizNo:d.biz, settleNo:d.hs=='Y'?d.st:'', remark:d.rk, createdAt:now, effectiveTime:'', createdBy:'当前账号', sourceType:'MANUAL', status:'approving', voidReason:'',
     dupHint:dup.retrying.length?`单据 ${dup.retrying[0]} 与本单相同，正在同步重试中，系统会自动重试，重复建单会造成双份款项。`
            :dup.count?`近 7 天已有 ${dup.count} 张相同店铺、类型、金额的调整单，请确认不是重复创建。`:'',
     entryType:{new:'NEW',correct:'CORRECT',recreate:d.fromRejected?'RECREATE':'VOID_RECREATE'}[d.mode], sourceAdjustNo:d.srcNo||'',
@@ -500,6 +531,7 @@ window.adj_detail=function(no){
       +kv('方向',adjDir(r)=='ADDITION'?'正向 · 补商家':'负向 · 扣商家')
       +kv('抵扣方式',adjDedTag(t))
       +kv('关联业务单号',`<span class="mono">${esc(r.bizNo)||'—'}</span>`)
+      +(isManual(r)?kv('对应结算单',r.settleNo?`<span class="mono">${esc(settleLabel(r.settleNo))}</span>`:'无'):'')
       +kv('创建时间',r.createdAt)+kv('生效时间',r.effectiveTime||'—')
       +kv('来源',isManual(r)?'人工建单':`缺货罚款 · <span class="mono">${r.adjustNo}</span>`)+kv('币种',r.currency))}
 
