@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>标品 / 非标品全链路泳道图</title>
+<style>
+:root{--bg:#f6f8f7;--card:#fff;--tx:#1f2a24;--sub:#66756c;--line:#e3e8e5;--g:#1f8a4c}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{padding:24px 16px}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:var(--sub);margin-bottom:14px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:18px;font-size:13px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:22px;height:14px;border-radius:3px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:20px;overflow-x:auto}
+.card h2{font-size:16px;margin:0 0 2px;color:var(--g)}
+.card .note{color:var(--sub);font-size:13px;margin:0 0 12px}
+svg text{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>标品 / 非标品：采购 → 入库 → 加工 → 售卖 → 出库 → 售后</h1>
+<div class="sub">标品 = 1 个成品货品，按件流转；非标品目标 = 全程以重量（kg）流转，客户按份下单、按实重结算 · 2026-12-08（梳理文档：scm_标品非标品全链路梳理.md）</div>
+<div class="legend">
+  <span><i style="background:#e8f5ee;border:1px solid #1f8a4c"></i>已上线 / 已定</span>
+  <span><i style="background:#f0f5ff;border:1px solid #2f54eb"></i>判断</span>
+  <span><i style="background:#fff7e6;border:1px dashed #d48806"></i>待评审方案 / 未启用 / 未合入</span>
+  <span><i style="background:#fff1f0;border:2px solid #cf1322"></i>缺口，需拍板</span>
+  <span><i style="border-top:2px dashed #8c9a92;height:0;width:22px;border-radius:0"></i>回流 / 异常分支</span>
+</div>
+
+<div class="card"><h2>标品</h2><p class="note">一个成品货品，多个 SKU 按整数绑定比例扣它的库存；没有原料、没有 BOM、没有多退少补</p><div id="std"></div></div>
+<div class="card"><h2>非标品 · 现状</h2><p class="note">只采购原料（kg）；成品按「份」记，每个规格 1 个成品；下单占原料池，发货扣成品份数</p><div id="ns"></div></div>
+<div class="card"><h2>非标品 · 目标（以重量流转）</h2><p class="note">原料、成品都按 kg；SKU 绑定比例 = 约重；下单占 份数×约重×单耗，出库扣 Σ实重，按实重多退少补。黄框 = 待拍板（见梳理文档第 6 节）</p><div id="nt"></div></div>
+</div>
+
+<script>
+/* 泳道图：lanes 为行，node.c 为列，node.r 为同一格内的第几行 */
+const LW=124,CW=178,NW=150,NH=66,RG=14,PAD=20;
+const STY={ok:['#e8f5ee','#1f8a4c',''],dec:['#f0f5ff','#2f54eb',''],pend:['#fff7e6','#d48806','5 3'],gap:['#fff1f0','#cf1322','']};
+function draw(el,lanes,nodes,edges){
+  const rows={};nodes.forEach(n=>{n.r=n.r||0;rows[n.lane]=Math.max(rows[n.lane]||0,n.r+1)});
+  let y=0;const LY={};lanes.forEach(l=>{const h=(rows[l]||1)*(NH+RG)+PAD*2-RG;LY[l]={y,h};y+=h});
+  const maxC=Math.max(...nodes.map(n=>n.c));const W=LW+(maxC+1)*CW+20,H=y;
+  const N={};nodes.forEach(n=>{n.x=LW+n.c*CW+(CW-NW)/2;n.y=LY[n.lane].y+PAD+n.r*(NH+RG);N[n.id]=n});
+  let s=`<svg width="${W}" height="${H+30}" viewBox="0 0 ${W} ${H+30}" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="a${el}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#3d4a43"/></marker>
+  <marker id="b${el}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#8c9a92"/></marker></defs>`;
+  lanes.forEach((l,i)=>{const {y,h}=LY[l];s+=`<rect x="0" y="${y}" width="${W}" height="${h}" fill="${i%2?'#fbfcfb':'#f4f7f5'}" stroke="#dfe6e2"/>
+    <rect x="0" y="${y}" width="${LW-8}" height="${h}" fill="#e6efe9" stroke="#dfe6e2"/>
+    <text x="${(LW-8)/2}" y="${y+h/2}" text-anchor="middle" dominant-baseline="middle" font-size="13" font-weight="600" fill="#24553a">${l}</text>`});
+  let lab='';
+  edges.forEach(([a,b,t,back])=>{const p=N[a],q=N[b];let d,lx,ly;
+    if(back){const x1=p.x+NW/2,y1=p.y+NH,x2=q.x+NW/2,y2=q.y+NH,dy=Math.max(y1,y2)+34;
+      d=`M${x1},${y1} C${x1},${dy} ${x2},${dy} ${x2},${y2+2}`;lx=(x1+x2)/2;ly=dy-6}
+    else if(p.c===q.c){const x=p.x+NW/2;d=`M${x},${p.y+NH} V${q.y-2}`;lx=x+4;ly=(p.y+NH+q.y)/2}
+    else{const x1=p.x+NW,y1=p.y+NH/2,x2=q.x-2,y2=q.y+NH/2,mx=x1+(CW-NW)/2;d=`M${x1},${y1} H${mx} V${y2} H${x2}`;lx=mx+4;ly=y1===y2?y1-6:(y1+y2)/2}
+    const dash=back||/方案|缺货|退货/.test(t||'')&&back!==false;
+    s+=`<path d="${d}" fill="none" stroke="${back?'#8c9a92':'#3d4a43'}" stroke-width="1.4" ${back?'stroke-dasharray="5 4"':''} marker-end="url(#${back?'b':'a'}${el})"/>`;
+    if(t)lab+=`<text x="${lx}" y="${ly}" font-size="11" fill="${back?'#6b7a72':'#24553a'}" ${p.c===q.c||back?'text-anchor="'+(back?'middle':'start')+'"':''} paint-order="stroke" stroke="#fff" stroke-width="3">${t}</text>`});
+  nodes.forEach(n=>{const [bg,bd,da]=STY[n.k||'ok'];const ls=n.t.split('|');
+    s+=`<rect x="${n.x}" y="${n.y}" width="${NW}" height="${NH}" rx="${n.k==='dec'?18:6}" fill="${bg}" stroke="${bd}" stroke-width="${n.k==='gap'?2:1.2}" ${da?`stroke-dasharray="${da}"`:''}/>`;
+    const y0=n.y+NH/2-(ls.length-1)*8;
+    ls.forEach((t,i)=>s+=`<text x="${n.x+NW/2}" y="${y0+i*16}" text-anchor="middle" dominant-baseline="middle" font-size="${i?11.5:12.5}" font-weight="${i?400:600}" fill="${i?'#4a5a51':'#1f2a24'}">${t}</text>`)});
+  s+=lab+'</svg>';document.getElementById(el).innerHTML=s}
+
+draw('std',['采购','仓库 WMS','库存 / 商品中心','客户 / 订单','售后'],[
+  {id:'P1',lane:'采购',c:0,t:'下采购单|采购成品货品|按库存单位'},
+  {id:'W1',lane:'仓库 WMS',c:1,t:'收货入库|超收、质检扣点|作用在该货品'},
+  {id:'S1',lane:'库存 / 商品中心',c:2,t:'货品库存|可售 = 实物 − 订单占用'},
+  {id:'S2',lane:'库存 / 商品中心',c:3,t:'SKU 可售份数|= 可售 ÷ 绑定比例'},
+  {id:'O1',lane:'客户 / 订单',c:4,t:'下单|占用货品库存'},
+  {id:'O2',lane:'客户 / 订单',c:4,r:1,t:'缺货 / 取消|释放占用'},
+  {id:'W2',lane:'仓库 WMS',c:5,t:'拣货出库|按份扣货品库存|份数 × 绑定比例'},
+  {id:'O3',lane:'客户 / 订单',c:6,t:'签收完成'},
+  {id:'A1',lane:'售后',c:7,t:'退款|只能按件数|无多退少补'},
+  {id:'W3',lane:'仓库 WMS',c:8,t:'退货取回|合格 → 良品库位|不合格 → 异常库位'}
+],[['P1','W1'],['W1','S1','入账'],['S1','S2'],['S2','O1'],['O1','O2','缺货'],['O1','W2'],['W2','O3'],['O3','A1'],['A1','W3','退货'],
+  ['O2','S1','释放占用',true],['W3','S1','合格品回可售',true]]);
+
+draw('ns',['采购','仓库 WMS / MES','库存 / 商品中心','客户 / 订单','售后 / 支付'],[
+  {id:'P1',lane:'采购',c:0,t:'下采购单|只采购原料|g / kg'},
+  {id:'W1',lane:'仓库 WMS / MES',c:1,t:'收原料入库（kg）|超收、扣点只在原料|有最小包装：按袋到货'},
+  {id:'W2',lane:'仓库 WMS / MES',c:2,t:'备货式加工|加工单 / MES 工单|按 BOM 扣原料加成品'},
+  {id:'S1',lane:'库存 / 商品中心',c:3,t:'原料池一本账|可售 = 未加工原料|+ 成品折合 − 订单占用'},
+  {id:'S2',lane:'库存 / 商品中心',c:4,t:'SKU 可售份数|= 可售 ÷ BOM 单耗'},
+  {id:'O1',lane:'客户 / 订单',c:5,t:'下单|占用原料池|= 份数 × BOM 单耗'},
+  {id:'O3',lane:'客户 / 订单',c:5,r:1,t:'缺货 / 取消|释放原料池占用'},
+  {id:'D1',lane:'仓库 WMS / MES',c:6,k:'dec',t:'成品够发吗？'},
+  {id:'W5',lane:'仓库 WMS / MES',c:7,r:1,t:'人工发起加工|现状'},
+  {id:'W4',lane:'仓库 WMS / MES',c:7,r:2,k:'pend',t:'按订单自动加工|方案，依赖 WMS|BOM 链路（未启用）'},
+  {id:'W3',lane:'仓库 WMS / MES',c:8,t:'拣货出库|扣成品实物|开多退少补：称重'},
+  {id:'O2',lane:'客户 / 订单',c:9,t:'释放原料池占用|按实重算差额'},
+  {id:'A1',lane:'售后 / 支付',c:10,t:'多退少补|补款 / 退款|原渠道或余额'},
+  {id:'A2',lane:'售后 / 支付',c:11,t:'金额变更|正向发票自动重开'},
+  {id:'A3',lane:'售后 / 支付',c:10,r:1,t:'退货 / 部分退货'},
+  {id:'W6',lane:'仓库 WMS / MES',c:11,k:'gap',t:'退货取回|回成品还是回原料？|文档未定'},
+  {id:'O4',lane:'客户 / 订单',c:11,k:'pend',t:'部分退货释放占用|修复未合入'}
+],[['P1','W1'],['W1','W2'],['W1','S1','原料入账'],['W2','S1','成品折合'],['S1','S2'],['S2','O1'],['O1','O3','缺货'],['O1','D1'],
+  ['D1','W3','够'],['D1','W5','不够'],['D1','W4','方案'],['W5','W3'],['W4','W3'],['W3','O2'],['O2','A1'],['A1','A2'],['A1','A3','退货'],['A3','W6'],['A3','O4'],
+  ['O3','S1','释放占用',true],['O4','S1','释放占用',true]]);
+
+draw('nt',['采购','仓库 WMS / MES','库存 / 商品中心','客户 / 订单','售后 / 支付'],[
+  {id:'P1',lane:'采购',c:0,t:'下采购单|只采购原料|按 kg'},
+  {id:'W1',lane:'仓库 WMS / MES',c:1,t:'收原料入库|称实重 kg|超收、扣点在原料'},
+  {id:'W2',lane:'仓库 WMS / MES',c:2,t:'加工单|投入原料实称 kg|产出成品实称 kg'},
+  {id:'S1',lane:'库存 / 商品中心',c:3,t:'原料池一本账（kg）|原料 + 成品kg×单耗|− 订单占用'},
+  {id:'S2',lane:'库存 / 商品中心',c:4,t:'SKU 可售份数|= 可售 ÷|（约重 × 单耗）'},
+  {id:'O1',lane:'客户 / 订单',c:5,t:'按份下单|占用 份数×约重×单耗|预付 份数×约重×kg价'},
+  {id:'O3',lane:'客户 / 订单',c:5,r:1,t:'缺货 / 取消|按整份释放占用|按约重退款'},
+  {id:'W3',lane:'仓库 WMS / MES',c:6,t:'拣货逐份称重|录实重 kg'},
+  {id:'D1',lane:'仓库 WMS / MES',c:7,k:'dec',t:'在约重 ±10% 内？'},
+  {id:'W5',lane:'仓库 WMS / MES',c:7,r:1,k:'pend',t:'复称 / 换一份|主管可放行|区间待拍板 Q4'},
+  {id:'W4',lane:'仓库 WMS / MES',c:8,t:'出库|扣成品 Σ实重 kg|释放下单占用'},
+  {id:'A1',lane:'售后 / 支付',c:9,t:'多退少补|(Σ实重−份数×约重)|× kg 单价'},
+  {id:'A2',lane:'售后 / 支付',c:10,t:'金额变更|正向发票自动重开'},
+  {id:'A4',lane:'售后 / 支付',c:9,r:1,k:'pend',t:'补收上限|假设预付的 10%|待拍板 Q5'},
+  {id:'A3',lane:'售后 / 支付',c:10,r:1,t:'退货 / 部分退货|按 kg 退款|上限=实重×kg价'},
+  {id:'W6',lane:'仓库 WMS / MES',c:10,k:'pend',t:'取回称重入库|合格回成品 kg|待拍板 Q6'}
+],[['P1','W1'],['W1','W2'],['W1','S1','原料 kg'],['W2','S1','成品 kg'],['S1','S2'],['S2','O1'],['O1','O3','缺货'],['O1','W3'],
+  ['W3','D1'],['D1','W4','是'],['D1','W5','否'],['W5','W4'],['W4','A1'],['A1','A4','补收'],['A1','A2'],['A2','A3','退货'],['A3','W6'],
+  ['O3','S1','释放占用',true],['W6','S1','回池',true]]);
+</script>
+</body>
+</html>
