@@ -37,7 +37,7 @@ svg text{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
   <span><i style="border-top:2px dashed #8c9a92;height:0;width:22px;border-radius:0"></i>回流 / 异常分支</span>
 </div>
 
-<div class="card" id="f1"><h2>① 建品流程</h2><p class="note">非标品：1 原料（kg）+ 成品（kg，净含量 1）+ BOM（原料用量 = 1 ÷ 出成率）；SKU 规格 = 约重 + 售卖单位。标品不变：1 个成品货品，SKU 按整数比例绑定</p><div id="g1"></div></div>
+<div class="card" id="f1"><h2>① 建品流程（标品 + 非标品）</h2><p class="note">同一个入口，选属性后分两路：上行标品（现网不变）= 1 个成品货品，SKU 按整数比例绑定；下行非标品 = 1 原料（kg）+ 成品（kg，净含量 1）+ BOM（原料用量 = 1 ÷ 出成率），SKU 规格 = 约重 + 售卖单位。两路在「建 SPU / SKU」和「启用」汇合</p><div id="g1"></div></div>
 <div class="card" id="f2"><h2>② 采购收货入库流程</h2><p class="note">非标品原料现网已经按 kg 采、按 kg 收（kg 数直接录进收货数量），本期基本不改；扣点口径不统一是另一个问题。标品同一流程，按件</p><div id="g2"></div></div>
 <div class="card" id="f3"><h2>③ 加工流程</h2><p class="note">原料大多已按实称 kg 扣；要改的是成品入库：从「按袋数」改为「按称重总重 kg」。标品没有加工</p><div id="g3"></div></div>
 <div class="card" id="f4"><h2>④ 下单与库存扣减流程</h2><p class="note">原料池、出库按称重值扣、15% 称重拦截都是现网已有；要改的是成品按 kg 记、下发带应出重量。多退少补按行开关：开的称重扣实重，没开的扣 份数 × 约重。标品：锁成品行，按件出库</p><div id="g4"></div></div>
@@ -75,18 +75,26 @@ function draw(el,lanes,nodes,edges){
     ls.forEach((t,i)=>s+=`<text x="${n.x+NW/2}" y="${y0+i*16}" text-anchor="middle" dominant-baseline="middle" font-size="${i?11:12.5}" font-weight="${i?400:600}" fill="${i?'#4a5a51':'#1f2a24'}">${t}</text>`)});
   s+=lab+'</svg>';document.getElementById(el).innerHTML=s}
 
-/* ① 建品 */
+/* ① 建品（标品 + 非标品合一）：上行标品、下行非标品 */
 draw('g1',['运营平台','SCM 货品','商品服务'],[
-  {id:'U1',lane:'运营平台',c:0,k:'chg',t:'选非标品|库存单位只留 kg|Q2 存量 g 转 kg'},
-  {id:'U2',lane:'运营平台',c:1,t:'新建或选已有原料|BR-03 沿用'},
-  {id:'U3',lane:'运营平台',c:2,k:'chg',t:'规格行|约重 kg + 售卖单位|现状规格写死 1'},
-  {id:'S1',lane:'SCM 货品',c:3,k:'gap',t:'建成品|计量单位 kg，净含量 1|Q1 按加工方式还是规格'},
-  {id:'S2',lane:'SCM 货品',c:4,k:'gap',t:'建 BOM|原料用量 = 1 ÷ 出成率|Q11 只有 2 位小数'},
-  {id:'P1',lane:'商品服务',c:5,k:'chg',t:'建 SPU / SKU|规格 = 约重 + 售卖单位'},
-  {id:'P2',lane:'商品服务',c:6,k:'gap',t:'商货映射|convert_qty = 约重|Q8 现规则固定为 1'},
-  {id:'P3',lane:'商品服务',c:7,k:'chg',t:'多退少补|按行开关（不强制）|修掉现网写死 0'},
-  {id:'S3',lane:'SCM 货品',c:8,t:'启用成品|SKU 建成下架|关联报价单后上架'}
-],[['U1','U2'],['U2','U3'],['U3','S1'],['S1','S2'],['S2','P1'],['P1','P2'],['P2','P3'],['P3','S3']]);
+  {id:'U0',lane:'运营平台',c:0,t:'新建商品|类目、名称、图片|统一建品抽屉'},
+  {id:'D1',lane:'运营平台',c:1,k:'dec',t:'标品 / 非标品？|选商品属性'},
+  {id:'UA1',lane:'运营平台',c:2,t:'标品：选库存单位|= 包装单位（箱 / 袋…）|填最小包装、净含量'},
+  {id:'UA2',lane:'运营平台',c:4,t:'规格行|每份含几个库存单位|整数'},
+  {id:'UB1',lane:'运营平台',c:2,r:1,k:'chg',t:'非标品：库存单位|只留 kg|Q2 存量 g 转 kg'},
+  {id:'UB2',lane:'运营平台',c:3,r:1,t:'新建或选已有原料|BR-03 沿用'},
+  {id:'UB3',lane:'运营平台',c:4,r:1,k:'chg',t:'规格行|约重 kg + 售卖单位|现状规格写死 1'},
+  {id:'SA',lane:'SCM 货品',c:5,t:'建 1 个成品货品|标品、可采|无原料、无 BOM'},
+  {id:'SB1',lane:'SCM 货品',c:5,r:1,k:'gap',t:'建原料 + 成品|计量单位 kg，净含量 1|Q1 按加工方式还是规格'},
+  {id:'SB2',lane:'SCM 货品',c:6,r:1,k:'gap',t:'建 BOM|原料用量 = 1 ÷ 出成率|Q11 只有 2 位小数'},
+  {id:'P1',lane:'商品服务',c:7,k:'chg',t:'建 SPU / SKU|标品：整数规格|非标品：约重 + 售卖单位'},
+  {id:'PA',lane:'商品服务',c:8,t:'商货映射（标品）|convert_qty = 规格数量|多退少补关'},
+  {id:'PB1',lane:'商品服务',c:8,r:1,k:'gap',t:'商货映射（非标品）|convert_qty = 约重|Q8 现规则固定为 1'},
+  {id:'PB2',lane:'商品服务',c:9,r:1,k:'chg',t:'多退少补|按行开关（不强制）|修掉现网写死 0'},
+  {id:'S3',lane:'SCM 货品',c:10,t:'启用货品|SKU 建成下架|关联报价单后上架'}
+],[['U0','D1'],['D1','UA1','标品'],['D1','UB1','非标品'],['UA1','UA2'],['UB1','UB2'],['UB2','UB3'],
+  ['UA2','SA'],['UB3','SB1'],['SB1','SB2'],['SA','P1'],['SB2','P1'],
+  ['P1','PA','标品'],['P1','PB1','非标品'],['PB1','PB2'],['PA','S3'],['PB2','S3']]);
 
 /* ② 采购收货入库 */
 draw('g2',['采购 SCM','仓库 WMS','库存服务','财务'],[
