@@ -225,7 +225,8 @@ function dvRepl(d){return window.FM_REPL_BY_DELIVERY?window.FM_REPL_BY_DELIVERY(
 function dvReplQty(d){return dvRepl(d).reduce((a,r)=>a+(+r.qty||0),0);}
 function dvFine(d){return window.FM_FINE_BY_DELIVERY?window.FM_FINE_BY_DELIVERY(d.id):null;}
 // 罚款按计罚件数（缺口 − 平台运营撤销件数）
-function dvFineQty(d){const f=dvFine(d);return f?f.items.reduce((a,x)=>a+Math.max(0,x.qty-(x.revoked||0)),0):0;}
+function dvFineQty(d){const f=dvFine(d);return f?f.items.reduce((a,x)=>a+Math.max(0,x.qty-(x.waived||0)-(x.revoked||0)),0):0;}   // 计罚件数 = 缺口 − 报缺免罚 − 撤销
+function dvFineWaived(d){return window.FM_FINE_WAIVED_BY_DELIVERY?window.FM_FINE_WAIVED_BY_DELIVERY(d.id):{all:false,qty:0};}
 function dvFineAmt(d){const f=dvFine(d);return f?+(dvFineQty(d)*f.rate).toFixed(2):0;}
 function dvReplName(d,name){return dvRepl(d).filter(r=>r.name===name).reduce((a,r)=>a+(+r.qty||0),0);}
 
@@ -747,7 +748,7 @@ function openSignDetail(d){
       kv('交接时间',d.status==='交接完成'?`${d.deliver} 已交接入仓`:'未交接')+
       kv('收货清点时间',d.status==='交接完成'?`${d.receiptTime||d.deliver+' 已清点'}（出库前·仓内清点）`:'未清点')+
       kv('收货结果',d.status==='交接完成'?(dvShort(d)?`<b style="color:var(--red)">少货 ${dvShortQty(d)} 件</b>`:'<b style="color:var(--emerald)">足额收货</b>'):'待清点')+
-      kv('缺货罚款',d.status==='交接完成'?(dvFineAmt(d)>0?`<b style="color:var(--red)">S$${dvFineAmt(d).toFixed(2)}</b>（${dvFineQty(d)} 件 × S$${dvFine(d).rate.toFixed(2)}/件 · ${dvFine(d).no}）`:'无'):'—')+
+      kv('缺货罚款',d.status==='交接完成'?(dvFineWaived(d).all?'已免罚':dvFineAmt(d)>0?`<b style="color:var(--red)">S$${dvFineAmt(d).toFixed(2)}</b>${dvFineWaived(d).qty?`（报缺免罚 ${dvFineWaived(d).qty} 件）`:''}（${dvFineQty(d)} 件 × S$${dvFine(d).rate.toFixed(2)}/件 · ${dvFine(d).no}）`:'无'):'—')+
       kv('平台补采',d.status==='交接完成'?`<b style="color:${dvReplQty(d)>0?'var(--amber)':'var(--sub)'}">${dvReplQty(d)}</b> 件${dvReplQty(d)>0?'（缺口由平台自营现货补货）':'（无需补货）'}`:'0 件')
     )}
     ${dvShort(d)?(()=>{const rs=(window.FM_REPL_BY_DELIVERY?window.FM_REPL_BY_DELIVERY(d.id):[]);

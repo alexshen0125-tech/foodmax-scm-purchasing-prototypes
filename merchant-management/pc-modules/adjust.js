@@ -181,7 +181,7 @@ function fineAsAdj(){
     adjustNo:g.no, shopCode:shopOfMerchant(g.merchant), merchantCode:g.merchant,
     adjustTypeCode:'ADJ-FINE', adjustTypeName:'缺货罚款', amount:g.amt, currency:'SGD',
     bizNo:g.deliveryNo, remark:'', createdAt:g.at, effectiveTime:g.at, createdBy:'',
-    sourceType:'SHORTAGE_FINE', fineStatus:g.status||'pending', status:g.status=='revoked'?'voided':'effective',
+    sourceType:'SHORTAGE_FINE', fineStatus:g.status||'pending', status:(g.status=='revoked'||g.status=='waived')?'voided':'effective',
     pushStatus:g.push=='pushed'?'PUSHED':'PENDING', syncStatus:g.push=='pushed'?'SUCCESS':'', syncErrorText:'', pushedAt:g.pushedAt||'', pushedBy:'',
   }));
 }

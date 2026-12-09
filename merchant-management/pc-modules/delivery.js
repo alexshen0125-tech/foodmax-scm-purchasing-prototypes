@@ -82,7 +82,8 @@
   function dvReplQty(d){return dvRepl(d).reduce((a,r)=>a+(+r.qty||0),0);}
   function dvReplSku(d,sku){return dvRepl(d).filter(r=>r.sku==sku).reduce((a,r)=>a+(+r.qty||0),0);}
   // 缺货罚款：来自独立的罚款单数据源，只要清点出缺口就有，与是否补采无关
-  function dvFine(d){return ((DB.fineOrders||[]).find(f=>f.deliveryNo==d.id&&f.status!='revoked'))||null;}  // 已撤销的罚款单不计入送货单
+  function dvFine(d){return ((DB.fineOrders||[]).find(f=>f.deliveryNo==d.id&&f.status!='revoked'&&f.status!='waived'))||null;}  // 已撤销 / 已免罚的罚款单不计入送货单
+  function dvFineWaived(d){const f=(DB.fineOrders||[]).find(x=>x.deliveryNo==d.id&&x.status!='revoked');return f?{all:f.status=='waived',qty:f.items.reduce((a,x)=>a+(+x.waived||0),0)}:{all:false,qty:0};}   // 报缺免罚件数；整单免罚=已免罚
   // 罚款按计罚件数（缺口 − 运营撤销件数）
   function dvFineQty(d){const f=dvFine(d);return f?f.items.reduce((a,x)=>a+fnLiable(x),0):0;}
   function dvFineAmt(d){const f=dvFine(d);return f?+(dvFineQty(d)*f.rate).toFixed(2):0;}
@@ -319,7 +320,7 @@
         ${kvItem('收货清点时间',inbound?(d.receiptTime||`${d.deliver} 已清点`):'未清点')}
         ${kvItem('收货结果',inbound?(dvShort(d)?`<span class="tag t-r"><span class="dot"></span>少货 ${dvShortQty(d)} 件</span>`:'<span class="tag t-g"><span class="dot"></span>足额收货</span>'):'待清点')}
         ${kvItem('平台补采',inbound?`<b style="color:${dvReplQty(d)>0?'var(--gold)':'var(--ts)'}">${dvReplQty(d)}</b> 件${dvReplQty(d)>0?`（缺口由平台自营现货补齐）`:'（无需补采）'}`:'0 件')}
-        ${kvItem('缺货罚款',inbound?(dvFineAmt(d)>0?`<b style="color:var(--r)">${money(dvFineAmt(d))}</b><div style="font-size:11px;color:var(--ts);margin-top:2px">${dvFineQty(d)} 件 × ${money(dvFine(d).rate)}/件 · 单号 <span class="mono">${dvFine(d).no}</span></div>`:'<span style="color:var(--ts)">无</span>'):'—')}
+        ${kvItem('缺货罚款',inbound?(dvFineWaived(d).all?'<span style="color:var(--ts)">已免罚</span>':dvFineAmt(d)>0?`<b style="color:var(--r)">${money(dvFineAmt(d))}</b>${dvFineWaived(d).qty?`（报缺免罚 ${dvFineWaived(d).qty} 件）`:''}<div style="font-size:11px;color:var(--ts);margin-top:2px">${dvFineQty(d)} 件 × ${money(dvFine(d).rate)}/件 · 单号 <span class="mono">${dvFine(d).no}</span></div>`:'<span style="color:var(--ts)">无</span>'):'—')}
       </div>
     </div></div>
     ${(inbound&&dvShort(d))?(()=>{const rs=(typeof replByDelivery=='function')?replByDelivery(d.id):[];

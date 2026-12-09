@@ -98,7 +98,7 @@ function open(date,key,printed,onDone){
         <div class="bq-step"><div class="b ${st.qty<=1?'off':''}" data-d="-1">−</div><input id="bq-q" type="number" inputmode="numeric" value="${st.qty}"><div class="b ${st.qty>=cap?'off':''}" data-d="1">+</div></div>
         <div class="bq-all" data-all="1">全部缺货（${cap}）</div>
         <div style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px;margin-top:6px"><span style="font-size:13px;color:var(--sub)">实际能送（${li.unit}）</span><input id="bq-send" class="bq-in" style="width:96px;text-align:center" type="number" inputmode="numeric" value="${cap-st.qty}"></div></div>
-      <div class="bq-tip g">📣 缺的 ${st.qty} ${li.unit}不用送，标签只打、只贴实际送的件数。提交后平台客服会联系受影响的客户处理。</div>
+      <div class="bq-tip g">📣 缺的 ${st.qty} ${li.unit}不用送，标签只打、只贴实际送的件数。提交后平台客服会联系受影响的客户处理。<br>${D.labelCutoff?'<span style="color:#B45309">已截单：报缺后到仓少货<b>仍按件罚款</b>。</span>':'截单前报缺：到仓少货时，报缺的件数<b>不罚款</b>。'}</div>
       <div class="bq-card" style="display:flex;justify-content:space-between;align-items:center"><span class="bq-h" style="margin:0">当前售卖状态</span><span class="bq-tag ${SALE_CLS[saleOf(sku)]}" style="font-size:12px;padding:3px 10px">${saleOf(sku)}</span></div>
       ${saleOf(sku)==='售卖中'?`<div class="bq-tip y">⏸ 该商品<b>售卖中</b>：提交后会<b>自动下架</b>，不再接新单。货到了可在「报缺记录」或「商品管理」重新上架。</div>`:''}
       <div class="bq-card"><div class="bq-h">缺货原因</div><div class="lb-pills">${REASONS.map(x=>`<span class="lb-pill ${st.rmk===x?'on':''}" data-rs="${x}">${x}</span>`).join('')}</div></div>
@@ -118,7 +118,7 @@ function open(date,key,printed,onDone){
           allocs:al.map(a=>({orderId:a.orderId,client:a.client,contact:(D.orders.find(o=>o.id===a.orderId)||{}).contact||'',phone:(D.orders.find(o=>o.id===a.orderId)||{}).phone||'',orderTime:a.orderTime,ordered:a.ordered,short:a.short,cs:'pending',way:'',note:'',csAt:''})),status:'active'});
         const auto=saleOf(sku)==='售卖中';if(auto)D.skuSale[sku]='已下架';   // 售卖中 → 自动下架；售罄/已下架不处理
         FM.popPage();onDone&&onDone();
-        FM.toast(`已报缺 ${st.qty}${li.unit}，已通知客服处理${auto?'；该商品已自动下架':''}`,'ok');};}});
+        FM.toast(`已报缺 ${st.qty}${li.unit}，已通知客服处理；${D.labelCutoff?'本次为截单后报缺，到仓少货仍按件罚款':`本次为截单前报缺，到仓少货时这 ${st.qty} ${li.unit}不罚款`}${auto?'；该商品已自动下架':''}`,'ok');};}});
 }
 
 /* ---------- 报缺记录页 ---------- */
@@ -127,7 +127,7 @@ function records(date,onChange){
     box.innerHTML=list.length?list.map(r=>{const s=repStatus(r);return `<div class="bq-card bq-rec">
       <div class="r1"><span class="nm">${r.name}<span class="bq-tag r">缺 ${r.qty}</span><span class="bq-tag ${SALE_CLS[saleOf(r.sku)]}">${saleOf(r.sku)}</span></span><span class="bq-tag ${ST[s][0]}">${ST[s][1]}</span></div>
       <div class="m">${r.id} · ${r.wh} · ${r.sku}</div>
-      <div class="m">报缺 ${r.time} · ${r.phase==='before'?'截单前':'截单后'}${r.rmk?` · ${r.rmk}`:''}</div>
+      <div class="m">报缺 ${r.time} · ${r.phase==='before'?'截单前（免罚）':'截单后（照罚）'}${r.rmk?` · ${r.rmk}`:''}</div>
             <div class="m">自动下架 ${r.stopSale?'是':'否'}${r.restoredAt?` · 重新上架 ${r.restoredAt}`:''}</div>
       ${canRelist(r)||s==='pending'?`<div class="ops">${canRelist(r)?`<button class="btn" data-rs="${r.id}">重新上架</button>`:''}${s==='pending'?`<button class="btn" style="color:#C0453B" data-rv="${r.id}">撤销报缺</button>`:''}</div>`:''}
     </div>`;}).join('')+'<div style="height:16px"></div>'

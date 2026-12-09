@@ -97,7 +97,7 @@
           <button class="btn btn-o btn-sm" onclick="short_step(1)" ${d.qty>=d.cap?'disabled':''}>+</button>
           <button class="btn btn-link btn-sm" onclick="short_setQty(${d.cap},1)">全部缺货（${d.cap}）</button>
         </div></div>
-      <div class="ib ib-b" style="margin-top:12px"><span class="i">📣</span><div>缺的 ${d.qty} ${li.unit}不用送，标签只打、只贴实际送的件数。提交后平台客服会联系受影响的客户处理。</div></div>
+      <div class="ib ib-b" style="margin-top:12px"><span class="i">📣</span><div>缺的 ${d.qty} ${li.unit}不用送，标签只打、只贴实际送的件数。提交后平台客服会联系受影响的客户处理。<br>${DB.labelCutoff?'<span style="color:var(--y)">已截单：报缺后到仓少货<b>仍按件罚款</b>。</span>':'截单前报缺：到仓少货时，报缺的件数<b>不罚款</b>。'}</div></div>
       <div class="fr" style="margin-top:12px"><label class="fl">当前售卖状态</label><div>${saleTag(d.sku)}</div></div>
       ${saleOf(d.sku)=='售卖中'?`<div class="ib ib-y"><span class="i">⏸️</span><div>该商品<b>售卖中</b>：提交后会<b>自动下架</b>，不再接新单。货到了可在「报缺记录」或「商品管理」重新上架。</div></div>`:''}
       <div class="fr" style="margin-top:12px"><label class="fl"><b>*</b>缺货原因</label><div class="row" style="gap:8px;flex-wrap:wrap">${REASONS.map(x=>`<button class="btn btn-sm ${d.rmk==x?'btn-p':'btn-o'}" onclick="DB.shortDraft.rmk='${x}';short_redraw()">${x}</button>`).join('')}</div></div>`;
@@ -120,7 +120,7 @@
       status:'active',push:[{type:'报缺',at:nowStr()}]};
     if(r.stopSale)DB.skuSale[d.sku]='已下架';   // 售卖中 → 自动下架；售罄/已下架不处理
     DB.shortReports.unshift(r);DB.shortDraft=null;closeModal();render();
-    toast(`已报缺 ${d.qty}${d.li.unit}，已通知客服处理${r.stopSale?'；该商品已自动下架':''}`,'ok');
+    toast(`已报缺 ${d.qty}${d.li.unit}，已通知客服处理；${r.phase=='before'?`本次为截单前报缺，到仓少货时这 ${d.qty} ${d.li.unit}不罚款`:'本次为截单后报缺，到仓少货仍按件罚款'}${r.stopSale?'；该商品已自动下架':''}`,'ok');
   };
 
   /* ================= 商家端 · 报缺记录抽屉 ================= */
@@ -165,7 +165,7 @@
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px 18px;margin-bottom:22px">
         ${kv('商家名称',DB.merchant.name)}${kv('商家编码',`<span class="mono">${DB.merchant.code}</span>`)}${kv('商品名称',r.name)}${kv('SKU编码',`<span class="mono">${r.sku}</span>`)}
         ${kv('配送日期',r.date)}${kv('入库仓库',r.wh)}${kv('缺货数量',`${r.qty}${r.unit}`)}${kv('报缺时间',r.time)}
-        ${kv('报缺时点',r.phase=='before'?'截单前':'截单后')}${kv('报缺时售卖状态',r.saleAt)}${kv('自动下架',r.stopSale?'是':'否')}${kv('重新上架时间',r.restoredAt||'—')}${kv('缺货原因',r.rmk)}
+        ${kv('报缺时点',r.phase=='before'?'截单前（免罚）':'截单后（照罚）')}${kv('报缺时售卖状态',r.saleAt)}${kv('自动下架',r.stopSale?'是':'否')}${kv('重新上架时间',r.restoredAt||'—')}${kv('缺货原因',r.rmk)}
         ${kv('处理状态',stTag(st))}
       </div>
       ${ops?`<h4 style="font-size:14px;margin-bottom:12px">受影响订单</h4>

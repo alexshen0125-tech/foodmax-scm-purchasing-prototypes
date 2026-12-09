@@ -37,6 +37,7 @@ css.textContent=`
 .rp-card .qty{display:flex;margin-top:11px;background:var(--muted);border-radius:12px;padding:11px 0;}
 .rp-card .qty .q{flex:1;text-align:center;}
 .rp-card .qty .q+.q{border-left:1px solid var(--line);}
+.rp-card .qty+.qty{margin-top:8px;}
 .rp-card .qty .q .v{font-size:16px;font-weight:700;}
 .rp-card .qty .q .v.neg{color:var(--red);}
 .rp-card .qty .q .l{font-size:11px;color:var(--sub);margin-top:2px;}
@@ -121,14 +122,17 @@ const FINES=[
   {no:'FN20260628004',deliveryNo:'SH20260628004',warehouse:'盛港DC',at:'2026-06-28 01:06',rate:40,status:'pending',billNo:'',
    items:[{sku:'SKU8801',name:'小棠菜',spec:'1kg/件',unit:'件',should:20,received:18,qty:2},
           {sku:'SKU8805',name:'菜心',spec:'1kg/件',unit:'件',should:15,received:12,qty:3,revoked:1}],
-   revokes:[{at:'2026-06-28 15:20',reason:'已申请免罚',note:'商家提供装车视频，菜心实装 13 件，仓库少记 1 件',lines:[{name:'菜心',unit:'件',qty:1}],amt:40}]},
+   revokes:[{at:'2026-06-28 15:20',reason:'罚款减免申请通过',note:'商家提供装车视频，菜心实装 13 件，仓库少记 1 件',lines:[{name:'菜心',unit:'件',qty:1}],amt:40}]},
   {no:'FN20260629005',deliveryNo:'SH20260629005',warehouse:'兀兰DC',at:'2026-06-29 03:24',rate:40,status:'pending',billNo:'',
-   items:[{sku:'SKU8804',name:'空心菜',spec:'1kg/件',unit:'件',should:30,received:22,qty:8}]},
+   items:[{sku:'SKU8804',name:'空心菜',spec:'1kg/件',unit:'件',should:30,received:22,qty:8,waived:5}]},   // 部分免罚：截单前报缺 5 件
   {no:'FN20260701008',deliveryNo:'SH20260701008',warehouse:'淡滨尼DC',at:'2026-07-01 02:40',rate:40,status:'pending',billNo:'',noRepl:1,
    items:[{sku:'SKU8807',name:'芥蓝',spec:'1kg/件',unit:'件',should:25,received:20,qty:5}]},
   {no:'FN20260627003',deliveryNo:'SH20260627003',warehouse:'裕廊DC',at:'2026-06-27 02:15',rate:40,status:'revoked',billNo:'',
    revokes:[{at:'2026-06-27 10:32',reason:'仓库收货有误',note:'复核监控实收 18 件，清点漏录 3 件',lines:[{name:'生菜',unit:'件',qty:3}],amt:120}],
    items:[{sku:'SKU8806',name:'生菜',spec:'1kg/件',unit:'件',should:18,received:15,qty:3,revoked:3}]},
+  // 整单免罚：缺口全部在截单前报缺 → 罚款 0，「已免罚」，不进结算
+  {no:'FN20260703012',deliveryNo:'SH20260703012',warehouse:'盛港DC',at:'2026-07-03 01:48',rate:40,status:'waived',billNo:'',
+   items:[{sku:'SKU8808',name:'油麦菜',spec:'1kg/件',unit:'件',should:16,received:12,qty:4,waived:4}]},
   {no:'FN20260630007',deliveryNo:'SH20260630007',warehouse:'大巴窑DC',at:'2026-06-30 04:11',rate:40,status:'deducted',billNo:'ST202606-M0815',
    items:[{sku:'SKU8802',name:'白菜',spec:'1kg/件',unit:'件',should:40,received:37,qty:3}]},
   {no:'FN20260522001',deliveryNo:'SH20260522001',warehouse:'盛港DC',at:'2026-05-22 13:42',rate:40,status:'deducted',billNo:'ST202605-M0815-R2',
@@ -137,14 +141,24 @@ const FINES=[
    items:[{sku:'SKU8811',name:'鲜鸡蛋',spec:'30枚/盘',unit:'盘',should:60,received:48,qty:12}]},
 ];
 const fnQty=g=>g.items.reduce((a,x)=>a+x.qty,0);                       // 缺口件数
-const fnLiable=x=>Math.max(0,x.qty-(x.revoked||0));                       // 计罚件数 = 缺口 − 平台运营撤销件数
+const fnLiable=x=>Math.max(0,x.qty-(x.waived||0)-(x.revoked||0));         // 计罚件数 = 缺口 − 截单前报缺免罚 − 平台运营撤销件数
+const fnWq=g=>g.items.reduce((a,x)=>a+(x.waived||0),0);                    // 免罚件数
 const fnRq=g=>g.items.reduce((a,x)=>a+(x.revoked||0),0);
-const fnAmt=g=>+((fnQty(g)-fnRq(g))*g.rate).toFixed(2);
-window.FM_FINE_BY_DELIVERY=id=>FINES.find(g=>g.deliveryNo===id&&g.status!=='revoked')||null;  // 已撤销不计入送货单
+const fnLq=g=>fnQty(g)-fnWq(g)-fnRq(g);                                    // 计罚件数（单头）
+const fnAmt=g=>+(fnLq(g)*g.rate).toFixed(2);
+window.FM_FINE_WAIVED_BY_DELIVERY=id=>{const f=FINES.find(g=>g.deliveryNo===id&&g.status!=='revoked');return f?{all:f.status==='waived',qty:fnWq(f)}:{all:false,qty:0};};  // 送货单罚款区：报缺免罚件数 / 整单已免罚
+window.FM_FINE_BY_DELIVERY=id=>FINES.find(g=>g.deliveryNo===id&&g.status!=='revoked'&&g.status!=='waived')||null;  // 已撤销 / 已免罚不计入送货单
 const pill=(t,bg,c)=>`<span style="font-size:11px;font-weight:700;padding:2px 9px;border-radius:8px;background:${bg};color:${c};white-space:nowrap">${t}</span>`;
-const fnChip=st=>st==='pending'?pill('待结算','var(--amber-soft)','#B45309'):st==='revoked'?pill('已撤销','#EEF2F0','#64748B'):pill('已结算','#E1EBFF','#2563EB');
+const fnChip=st=>st==='pending'?pill('待结算','var(--amber-soft)','#B45309'):st==='revoked'?pill('已撤销','#EEF2F0','#64748B'):st==='waived'?pill('已免罚','#EEF2F0','#64748B'):pill('已结算','#E1EBFF','#2563EB');
 // 罚款 = 计罚件数 × 标准；全部撤销后为 0，弱色（同 PC fineAmtCell）
 const fnAmtTxt=g=>fnAmt(g)>0?`-${money(fnAmt(g))}`:`<span style="color:var(--sub);font-weight:400">${money(0)}</span>`;
+// 详情顶部说明句（PRD 第 6 章五行表，同 PC fineNoteText）
+function fnNote(g){const q=fnQty(g),w=fnWq(g),r=fnRq(g),l=fnLq(g),a=money(fnAmt(g));
+  if(l>0)return w?`本单到仓少货 <b>${q}</b> 件，其中 <b>${w}</b> 件截单前已报缺，免罚${r?`；平台运营撤销 <b>${r}</b> 件`:''}，按 <b>${l}</b> 件计罚，罚款 <b>${a}</b>。`
+    :`本单到仓少货 <b>${q}</b> 件，${r?`平台运营撤销 <b>${r}</b> 件，`:''}按 <b>${l}</b> 件计罚，罚款 <b>${a}</b>。`;
+  if(!w)return '本单缺口已由平台运营<b>全部撤销</b>，罚款为 0，<b>不扣款</b>，也不会出现在结算单中。';
+  if(!r)return '本单缺口均在<b>截单前报缺</b>，全部免罚，<b>不扣款</b>，也不会出现在结算单中。';
+  return `本单到仓少货 <b>${q}</b> 件：截单前报缺免罚 <b>${w}</b> 件，其余 <b>${r}</b> 件已由平台运营撤销，罚款为 0，<b>不扣款</b>。`;}
 function fineCard(g){
   return `<div class="rp-card" data-fine="${g.no}">
     <div class="r1"><span class="no">${g.no}</span>${fnChip(g.status)}${pill('到仓少货','var(--red-soft)','var(--red)')}</div>
@@ -152,11 +166,16 @@ function fineCard(g){
     <div class="sub">${g.warehouse} · 收货清点 ${g.at}</div>
     <div class="goods"><span class="nm">${g.items.map(x=>x.name).join('、')}</span><span class="sk">共 ${g.items.length} 个 SKU</span></div>
     <div class="qty">
-      <div class="q"><div class="v neg">${fnQty(g)}</div><div class="l">缺口件数</div></div>
-      <div class="q"><div class="v">${fnRq(g)||'—'}</div><div class="l">撤销件数</div></div>
-      <div class="q"><div class="v">${fnQty(g)-fnRq(g)}</div><div class="l">计罚件数</div></div>
+      <div class="q"><div class="v neg">${fnQty(g)}</div><div class="l">缺口</div></div>
+      <div class="q"><div class="v">${money(g.rate)}</div><div class="l">标准</div></div>
+      <div class="q"><div class="v ${fnAmt(g)>0?'neg':''}">${fnAmtTxt(g)}</div><div class="l">金额</div></div>
     </div>
-    <div class="r2">${g.status==='revoked'?'已撤销 · 不扣减':`罚款标准 ${money(g.rate)}/件`}<span class="amt">${fnAmtTxt(g)}</span></div>
+    <div class="qty">
+      <div class="q"><div class="v">${fnLq(g)}</div><div class="l">计罚件数</div></div>
+      <div class="q"><div class="v">${fnRq(g)||'—'}</div><div class="l">撤销件数</div></div>
+      <div class="q"><div class="v">${fnWq(g)||'—'}</div><div class="l">报缺免罚</div></div>
+    </div>
+    <div class="r2"><span>${g.status==='waived'?'已免罚 · 不扣款':g.status==='revoked'?'已撤销 · 不扣款':`${fnLq(g)} 件 × ${money(g.rate)}/件 = <b style="color:var(--red)">-${money(fnAmt(g))}</b>`}</span></div>
   </div>`;
 }
 /* ── 客诉罚款 / 客诉考核（与 PC pc-modules/cpfine.js 同口径）──────────────
@@ -248,7 +267,7 @@ function openFine(){
         head.innerHTML='';list.innerHTML=skel(3);
         setTimeout(()=>{
           if(_fnTab==='receipt'){
-            head.innerHTML=`<div class="rp-intro" style="background:var(--red-soft);color:var(--red)">送货到仓被清点出<b>少货</b>时，按 <b>缺口件数 × ${money(FINES[0].rate)}/件</b> 计罚。<b>一张送货单一张罚款单</b>，同单多 SKU 缺货合并计罚。罚款<b>按件计、与货值无关</b>，<b>不开发票</b>，作为独立扣减项进当期结算单。<br><b>罚款与平台补采互不关联</b>——只要清点出缺口就计罚，自营无货未补采时同样计罚。</div>`;
+            head.innerHTML=`<div class="rp-intro" style="background:var(--red-soft);color:var(--red)">送货到仓被清点出<b>少货</b>时，按 <b>计罚件数 × 罚款标准（${money(FINES[0].rate)}/件）</b>计罚；计罚件数 = 缺口 − 截单前报缺件数 − 平台运营撤销件数。<b>一张送货单一张罚款单</b>，同单多 SKU 缺货合并计罚。罚款<b>按件计、与货值无关</b>，<b>不开发票</b>，作为独立扣减项进当期结算单。<br><b>罚款与平台补采互不关联</b>——只要清点出缺口就计罚，自营无货未补采时同样计罚。</div>`;
             list.innerHTML=FINES.length?FINES.map(fineCard).join(''):`<div class="empty"><div class="ei">${svg('alert')}</div><h4>暂无罚款单</h4><p>足额送货到仓即不会产生罚款单</p></div>`;
             list.querySelectorAll('[data-fine]').forEach(c=>c.onclick=()=>openFineDetail(c.dataset.fine));
           } else if(_fnTab==='cp'){
@@ -272,7 +291,7 @@ function openFineDetail(no){
   pushPage({title:'罚款单详情',navbar:true,body:`
     <div class="rp-card2">
       <div class="rp-ct">${g.no} <span class="desc">${fnChip(g.status)} ${pill('到仓少货','var(--red-soft)','var(--red)')}</span></div>
-      ${g.status==='revoked'?`<div class="rp-note" style="background:#EEF2F0;color:#46604F">本单缺口已由平台运营<b>全部撤销</b>，罚款为 0，<b>不再扣减</b>，也不会出现在结算单中。</div>`:`<div class="rp-note" style="background:var(--red-soft);color:var(--red)">本单送货到仓被清点出 <b>${g.items.length} 个 SKU 少货、合计 ${fnQty(g)} 件</b>，按 <b>${money(g.rate)}/件</b> 计罚${fnRq(g)?`，其中 <b>${fnRq(g)} 件已由平台运营撤销</b>，按 <b>${fnQty(g)-fnRq(g)} 件</b>计罚`:''}，罚款 <b>${money(fnAmt(g))}</b>。罚款<b>按件计、与货值无关</b>，<b>不开发票</b>，作为独立扣减项进当期结算单。${g.noRepl?'<br><b>本单缺口未由自营补采</b>（自营无货），但缺货照常计罚——罚款与补采互不关联。':''}</div>`}
+      ${fnLq(g)>0?`<div class="rp-note" style="background:var(--red-soft);color:var(--red)">${fnNote(g)}${g.noRepl?'<br>本单缺口未由自营补采（自营无货），但缺货照常计罚——罚款与补采互不关联。':''}</div>`:`<div class="rp-note" style="background:#EEF2F0;color:#46604F">${fnNote(g)}</div>`}
     </div>
     <div class="rp-card2">
       <div class="rp-ct">单据信息</div>
@@ -280,18 +299,18 @@ function openFineDetail(no){
       <div class="rp-row"><span class="k">来源送货单</span><span class="v">${g.deliveryNo}</span></div>
       <div class="rp-row"><span class="k">入库仓库</span><span class="v">${g.warehouse}</span></div>
       <div class="rp-row"><span class="k">收货清点时间</span><span class="v">${g.at}</span></div>
-      <div class="rp-row"><span class="k">抵扣所属结算单</span><span class="v">${g.billNo||(g.status==='revoked'?'已撤销，不抵扣':'待本期结算单生成时抵扣')}</span></div>
+      <div class="rp-row"><span class="k">抵扣所属结算单</span><span class="v">${g.billNo||(g.status==='revoked'?'已撤销，不抵扣':g.status==='waived'?'已免罚，不抵扣':'待本期结算单生成时抵扣')}</span></div>
     </div>
     <div class="rp-card2">
       <div class="rp-ct">缺货明细 <span class="desc">逐 SKU</span></div>
       ${g.items.map(x=>`<div class="rp-row" style="display:block">
         <div style="display:flex;align-items:center;gap:8px"><b style="font-size:14px">${x.name}</b>${x.revoked?(fnLiable(x)===0?pill('已撤销','#EEF2F0','#64748B'):pill('部分撤销','var(--amber-soft)','#B45309')):''}<span style="font-size:11px;color:var(--sub);font-family:monospace">${x.sku} · ${x.spec}</span></div>
         <div style="display:flex;gap:14px;margin-top:6px;font-size:12.5px;color:#46604F;flex-wrap:wrap">
-          <span>应送 <b>${x.should}</b></span><span>实收 <b style="color:var(--red)">${x.received}</b></span><span>缺口 <b style="color:var(--red)">${x.qty}</b>${x.unit}</span>${x.revoked?`<span>撤销 <b>${x.revoked}</b></span>`:''}<span>计罚 <b>${fnLiable(x)}</b></span>
+          <span>应送 <b>${x.should}</b></span><span>实收 <b style="color:var(--red)">${x.received}</b></span><span>缺口 <b style="color:var(--red)">${x.qty}</b>${x.unit}</span>${x.waived?`<span>报缺免罚 <b>${x.waived}</b></span>`:''}${x.revoked?`<span>撤销 <b>${x.revoked}</b></span>`:''}<span>计罚 <b>${fnLiable(x)}</b></span>
           <span style="margin-left:auto;${fnLiable(x)?'color:var(--red);font-weight:700':'color:var(--sub)'}">${fnLiable(x)?'-'+money(+(fnLiable(x)*g.rate).toFixed(2)):money(0)}</span>
         </div>
       </div>`).join('')}
-      <div class="rp-row total"><span class="k">计罚 ${fnQty(g)-fnRq(g)} 件</span><span class="v neg">${fnAmtTxt(g)}</span></div>
+      <div class="rp-row total"><span class="k">计罚 ${fnLq(g)} 件</span><span class="v neg">${fnAmtTxt(g)}</span></div>
     </div>
     ${(g.revokes||[]).length?`<div class="rp-card2">
       <div class="rp-ct">撤销记录</div>
