@@ -159,7 +159,8 @@ function openDetail(o){
     </div>
     ${ordIsPO(o)?`<div class="odd-sec">金额</div>
     <div class="odd-card">
-      <div class="odd-row"><span class="k">采购金额<span style="font-size:11px;color:var(--sub)"> · Σ 数量 × 采购单价</span></span><span>S$${o.amt.toFixed(2)}</span></div>
+      <div class="odd-row"><span class="k">采购金额(未税)</span><span>S$${o.amt.toFixed(2)}</span></div>
+      <div class="odd-row"><span class="k">采购金额(含税)<span style="font-size:11px;color:var(--sub)"> · GST 9%</span></span><span>S$${ordInclAmt(o).toFixed(2)}</span></div>
       <div class="odd-row"><span class="k">平台服务费</span><span style="color:var(--sub)">不收取</span></div>
       <div class="odd-row" style="font-weight:700"><span>预计收入</span><span style="color:var(--emerald-2)">S$${ordIncome(o).toFixed(2)}</span></div>
     </div>`:`<div class="odd-sec">金额（预估，以订单完成为准）</div>

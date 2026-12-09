@@ -3244,7 +3244,7 @@ PAGES['m-order']=()=>{
   <div class="tabs">${ORD_TABS.map(t=>`<div class="tab ${ordTab==t[0]?'active':''}" onclick="ordTab='${t[0]}';render()">${t[1]}${ordTabCount(t[0])?`<span class="tb" style="background:var(--ts)">${ordTabCount(t[0])}</span>`:''}</div>`).join('')}</div>
   <div class="ib ib-b" style="margin-bottom:12px"><span class="i">⚖️</span><div><b>多退少补金额</b>（按重量定价商品）= Σ<b>(实发净重 − 应发净重) × 单价</b>，<b>+</b>为多发补款客户、<b>−</b>为少发退款客户；<b>平台佣金变更</b> = 多退少补金额 × 该行品类佣金率（服务+物流），补款佣金增、退款佣金减。<b>结算后预计收入 = 预估收入 + 多退少补金额 − 佣金变更</b>。货到仓库 WMS 重新分拣分配后按各订单实际分配重量结算（收货/完成即定稿）。</div></div>
   <div class="card"><div class="card-hd"><h3>订单</h3><span class="sub">共 ${list.length} 笔 · <b>实付金额 = 订单金额 − 商家补贴</b>（客户实际支付）· 平台服务费/预计收入均为<b>预估</b>，以最终订单完成数据为准 · 「赠」= 含满赠赠品，赠品价值计入订单金额和商家补贴，不收平台服务费</span></div><div class="card-bd flush"><div style="overflow-x:auto"><table>
-    <thead><tr><th>订单号</th><th>订单类型</th><th>客户名称</th><th>送达时间</th><th>仓库</th><th>状态</th><th style="text-align:right">订单金额</th><th style="text-align:right">商家补贴</th><th style="text-align:right" title="实付金额 = 订单金额 − 商家补贴，即客户实际支付的金额（商家让利已在客户实付中扣除，不重复扣）">实付金额</th><th style="text-align:right">平台服务费<span style="font-weight:400">(预估)</span></th><th style="text-align:right" title="多退少补金额 = Σ(实发净重 − 应发净重)×单价；+补款客户 / −退款客户。货到仓库分拣分配后结算">多退少补金额</th><th style="text-align:right">预计收入<span style="font-weight:400">(预估)</span></th><th>操作</th></tr></thead><tbody>
+    <thead><tr><th>订单号</th><th>订单类型</th><th>客户名称</th><th>送达时间</th><th>仓库</th><th>状态</th><th style="text-align:right">订单金额<span style="font-weight:400">(未税)</span></th><th style="text-align:right">订单金额<span style="font-weight:400">(含税)</span></th><th style="text-align:right">商家补贴</th><th style="text-align:right" title="实付金额 = 订单金额 − 商家补贴，即客户实际支付的金额（商家让利已在客户实付中扣除，不重复扣）">实付金额</th><th style="text-align:right">平台服务费<span style="font-weight:400">(预估)</span></th><th style="text-align:right" title="多退少补金额 = Σ(实发净重 − 应发净重)×单价；+补款客户 / −退款客户。货到仓库分拣分配后结算">多退少补金额</th><th style="text-align:right">预计收入<span style="font-weight:400">(预估)</span></th><th>操作</th></tr></thead><tbody>
     ${list.map((o)=>{const i=DB.orders.indexOf(o);return `<tr>
       <td class="mono" style="white-space:nowrap">${o.id}${ordCxTag(o)}${ordGiftTag(o)}</td>
       <td>${ordTypeTag(o)}</td>
@@ -3253,13 +3253,14 @@ PAGES['m-order']=()=>{
       <td>${o.warehouse||'—'}</td>
       <td>${ordTag(o)}${o.status=='pending'?'<div style="font-size:11px;color:var(--ts);margin-top:2px">待分拣贴标</div>':o.status=='packed'?'<div style="font-size:11px;color:var(--pp);margin-top:2px">已贴标·待交接</div>':''}</td>
       <td style="text-align:right"><b>${money(o.amt)}</b></td>
+      <td style="text-align:right">${money(ordInclAmt(o))}</td>
       <td style="text-align:right;color:var(--r)">${ordIsPO(o)?ordDash():(ord_disc(o)>0?'-':'')+money(ord_disc(o))}</td>
       <td style="text-align:right">${ordIsPO(o)?ordDash():'<b>'+money(ord_paid(o))+'</b>'}</td>
       <td style="text-align:right;color:var(--r)">${ordIsPO(o)?ordDash():(ord_fee(o)>0?'-':'')+money(ord_fee(o))}</td>
       <td style="text-align:right">${(()=>{if(!ordHasAdj(o))return '<span style="color:var(--tt)">—</span>';const a=ordAdjust(o),f=ordAdjFee(o);return `<b style="color:${a>0?'var(--y)':a<0?'var(--r)':'var(--ts)'}">${a>0?'+':''}${money(a)}</b><div style="font-size:11px;color:var(--ts)">平台服务费(预估) ${f>0?'+':''}${money(f)}</div>`;})()}</td>
       <td style="text-align:right"><b style="color:var(--gd)">${money(ord_income(o))}</b></td>
       <td>${ord_ops(o,i)}</td>
-    </tr>`;}).join('')||`<tr><td colspan="13" style="text-align:center;color:var(--ts);padding:22px">没有符合条件的订单</td></tr>`}
+    </tr>`;}).join('')||`<tr><td colspan="14" style="text-align:center;color:var(--ts);padding:22px">没有符合条件的订单</td></tr>`}
     </tbody></table></div></div></div>`;
 };
 function ord_cnt(s){return DB.orders.filter(o=>o.status==s).length;}
@@ -3287,6 +3288,7 @@ function ord_mask(n){return n=='Foodmax'?n:(n?n[0]+'****':'—');}   // 客户�
 function ordIsPO(o){return o&&o.otype=='po';}
 const ORD_TYPES=[['sale','销售订单'],['po','采购订单']];
 function ordTypeTag(o){return ordIsPO(o)?'<span class="tag t-y" style="white-space:nowrap">采购订单</span>':'<span class="tag t-gr" style="white-space:nowrap">销售订单</span>';}
+function ordInclAmt(o){return +(o.amt*(1+GST_DEFAULT/100)).toFixed(2);}   /* 订单金额(含税) = 未税 × (1+GST 9%)，与 App ordInclAmt 同口径 */
 function ordDash(){return '<span style="color:var(--tt)">—</span>';}
 //                     // 客户信息脱敏：只保留首字
 /* 后台类目树（采购分类，货品中心维护）——真实模型 CategoryItem{id,name,parentId,parentName,path,pathName,children}；
@@ -6435,11 +6437,11 @@ function ord_poDetail(i){const o=DB.orders[i],rej=o.status=='canceled',map={pend
   drawer(`<div class="drawer-hd"><div><h3>订单 ${o.id}</h3><div style="font-size:12.5px;color:var(--ts);margin-top:2px">Foodmax · 下单 ${o.orderTime||''}</div></div><span class="x" onclick="closeDrawer()">×</span></div><div class="drawer-bd">
     <div class="card" style="box-shadow:none;margin-bottom:14px"><div class="card-bd">${pipe(['待发货','备货中','已收货','已完成'],rej?0:map[o.status],rej?0:-1)}${o.status=='packed'?'<div style="text-align:center;font-size:12px;color:var(--pp);margin-top:4px">待发货内：已分拣贴标，待交接仓库收货</div>':''}</div></div>
     <div style="overflow-x:auto;margin-bottom:8px"><table style="border:1px solid var(--bd2);border-radius:8px;overflow:hidden;white-space:nowrap">
-      <thead><tr><th>SKU 编码</th><th>SKU 名称</th><th style="text-align:right">数量</th><th>规格</th><th style="text-align:right">采购单价</th><th style="text-align:right">采购金额</th></tr></thead><tbody>
-      ${(o.lines||[]).map(l=>`<tr><td class="mono">${l.sku}</td><td><b>${l.name}</b></td><td style="text-align:right">${l.qty}${l.unit}</td><td>${l.spec||'—'}</td><td style="text-align:right">${money(l.price)}</td><td style="text-align:right">${money(l.qty*l.price)}</td></tr>`).join('')}
-      <tr style="font-weight:700;background:var(--gl)"><td colspan="5">合计（共 ${(o.lines||[]).length} 种商品）</td><td style="text-align:right">${money(o.amt)}</td></tr>
+      <thead><tr><th>SKU 编码</th><th>SKU 名称</th><th style="text-align:right">数量</th><th>规格</th><th style="text-align:right">采购单价(未税)</th><th style="text-align:right">税率</th><th style="text-align:right">采购单价(含税)</th><th style="text-align:right">采购金额(未税)</th><th style="text-align:right">采购金额(含税)</th></tr></thead><tbody>
+      ${(o.lines||[]).map(l=>`<tr><td class="mono">${l.sku}</td><td><b>${l.name}</b></td><td style="text-align:right">${l.qty}${l.unit}</td><td>${l.spec||'—'}</td><td style="text-align:right">${money(l.price)}</td><td style="text-align:right">${GST_DEFAULT}%</td><td style="text-align:right">${money(l.price*(1+GST_DEFAULT/100))}</td><td style="text-align:right">${money(l.qty*l.price)}</td><td style="text-align:right">${money(l.qty*l.price*(1+GST_DEFAULT/100))}</td></tr>`).join('')}
+      <tr style="font-weight:700;background:var(--gl)"><td colspan="7">合计（共 ${(o.lines||[]).length} 种商品）</td><td style="text-align:right">${money(o.amt)}</td><td style="text-align:right">${money(ordInclAmt(o))}</td></tr>
       </tbody></table></div>
-    <div style="font-size:11.5px;color:var(--ts);margin-bottom:14px"><b>采购金额</b> = Σ 数量 × 采购单价，按采购单价结算货款，<b>不收平台服务费</b>；备货、贴标、送货与销售订单一致，合并在同一张送货单送仓。</div>
+    <div style="font-size:11.5px;color:var(--ts);margin-bottom:14px"><b>采购金额(含税)</b> = 采购金额(未税) × (1 + 税率)，按采购单价结算货款，<b>不收平台服务费</b>；备货、贴标、送货与销售订单一致，合并在同一张送货单送仓。</div>
     <div class="card" style="box-shadow:none;margin-bottom:0"><div class="card-hd"><h3 style="font-size:14px">订单信息</h3></div><div class="card-bd"><dl class="dl">
       <dt>订单类型</dt><dd>采购订单</dd>
       <dt>采购方</dt><dd>Foodmax</dd>
