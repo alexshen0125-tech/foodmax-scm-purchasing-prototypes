@@ -443,7 +443,7 @@ PAGES['p-fine']=()=>{
     <div class="card-bd flush"><div style="overflow-x:auto"><table>
       <thead><tr>
         <th style="width:34px"><input type="checkbox" class="skuchk" title="全选待推送" ${allSel?'checked':''} onclick="fineOps_selAll()"></th>
-        <th>罚款单号</th><th>商家编码</th><th>商家名称</th><th>事由</th><th>来源送货单</th><th>缺货商品</th><th style="text-align:right">缺口件数</th><th style="text-align:right">报缺免罚</th><th>报缺时间</th><th style="text-align:right">撤销件数</th><th style="text-align:right">计罚件数</th><th style="text-align:right">罚款标准</th><th style="text-align:right">罚款金额</th><th>状态</th><th>操作</th>
+        <th>罚款单号</th><th>商家编码</th><th>商家名称</th><th>事由</th><th>来源送货单</th><th>缺货商品</th><th style="text-align:right">缺口件数</th><th style="text-align:right">报缺免罚</th><th>报缺时间<span class="fn-tip" tabindex="0">i<span class="fn-tip-b">截单前报缺的件数才免罚，截单后报缺照罚</span></span></th><th style="text-align:right">撤销件数</th><th style="text-align:right">计罚件数</th><th style="text-align:right">罚款标准</th><th style="text-align:right">罚款金额</th><th>状态</th><th>操作</th>
       </tr></thead><tbody>
       ${rows.map(g=>`<tr>
         <td>${fineCanPush(g)?`<input type="checkbox" class="skuchk" ${DB.fineSel.includes(g.no)?'checked':''} onclick="fineOps_toggle('${g.no}')">`:''}</td>
@@ -586,6 +586,9 @@ window.fineRevokeSec=(g,sec)=>{
 const FINE_REVOKE_REASONS={receipt:['仓库收货有误','罚款减免申请通过','其他'],cp:['仓库收货有误','罚款减免申请通过','其他']};
 function fineRevokeFind(kind,no){return kind=='cp'?(DB.cpFines||[]).find(x=>x.no==no):(DB.fineOrders||[]).find(x=>x.no==no);}
 (function(){if(document.getElementById('frv-css'))return;const st=document.createElement('style');st.id='frv-css';st.textContent=`
+.fn-tip{position:relative;display:inline-block;width:14px;height:14px;line-height:14px;margin-left:4px;border:1px solid var(--tt);border-radius:50%;font-size:10px;font-weight:700;font-style:normal;text-align:center;color:var(--tt);cursor:help;vertical-align:-2px}
+.fn-tip-b{display:none;position:absolute;top:20px;left:50%;transform:translateX(-50%);z-index:30;width:max-content;max-width:240px;padding:6px 10px;border-radius:6px;background:#1F2A24;color:#fff;font-size:12px;font-weight:400;line-height:1.5;white-space:normal;text-align:left;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+.fn-tip:hover .fn-tip-b,.fn-tip:focus .fn-tip-b{display:block}
 .frv-meta{display:flex;gap:20px;flex-wrap:wrap;margin-top:8px;font-size:12.5px;color:var(--ts)}
 .frv-meta span b{color:var(--tp);font-weight:600;margin-left:6px}
 .frv-st{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}
@@ -752,7 +755,7 @@ PAGES['m-fine']=()=>{
   </div></div>
   <div class="card"><div class="card-hd"><h3>罚款单</h3><span class="sub">待结算 ${pendCnt} 单 · 共 ${gs.length} 单 / ${DB.replOrders.length} 项 · 按送货单合并</span></div>
   <div class="card-bd flush"><div style="overflow-x:auto"><table>
-    <thead><tr><th>罚款单号</th><th>事由</th><th>来源送货单</th><th>缺货商品</th><th style="text-align:right">缺口件数</th><th style="text-align:right">报缺免罚</th><th>报缺时间</th><th style="text-align:right">撤销件数</th><th style="text-align:right">计罚件数</th><th style="text-align:right">罚款标准</th><th style="text-align:right">罚款金额</th><th>状态</th><th>操作</th></tr></thead><tbody>
+    <thead><tr><th>罚款单号</th><th>事由</th><th>来源送货单</th><th>缺货商品</th><th style="text-align:right">缺口件数</th><th style="text-align:right">报缺免罚</th><th>报缺时间<span class="fn-tip" tabindex="0">i<span class="fn-tip-b">截单前报缺的件数才免罚，截单后报缺照罚</span></span></th><th style="text-align:right">撤销件数</th><th style="text-align:right">计罚件数</th><th style="text-align:right">罚款标准</th><th style="text-align:right">罚款金额</th><th>状态</th><th>操作</th></tr></thead><tbody>
     ${gs.map(g=>`<tr>
       <td class="mono" style="white-space:nowrap">${g.no}</td>
       <td style="white-space:nowrap"><span class="tag t-r" style="font-size:10.5px"><span class="dot"></span>到仓少货</span><div style="font-size:11px;color:var(--ts);margin-top:2px">${g.at}</div></td>
@@ -796,7 +799,7 @@ window.fine_detail=function(no){
 
     ${sec('缺货明细 · 逐 SKU')}
     <div style="overflow-x:auto;margin-bottom:14px"><table>
-      <thead><tr><th>商品</th><th style="text-align:right">应送</th><th style="text-align:right">实收</th><th style="text-align:right">缺口</th><th style="text-align:right">报缺免罚</th><th>报缺时间</th><th>撤销状态</th><th style="text-align:right">撤销件数</th><th style="text-align:right">计罚件数</th><th style="text-align:right">罚款标准</th><th style="text-align:right">罚款金额</th></tr></thead><tbody>
+      <thead><tr><th>商品</th><th style="text-align:right">应送</th><th style="text-align:right">实收</th><th style="text-align:right">缺口</th><th style="text-align:right">报缺免罚</th><th>报缺时间<span class="fn-tip" tabindex="0">i<span class="fn-tip-b">截单前报缺的件数才免罚，截单后报缺照罚</span></span></th><th>撤销状态</th><th style="text-align:right">撤销件数</th><th style="text-align:right">计罚件数</th><th style="text-align:right">罚款标准</th><th style="text-align:right">罚款金额</th></tr></thead><tbody>
       ${g.items.map(x=>`<tr>
         <td style="white-space:nowrap"><b>${x.name}</b><div style="font-size:11px;color:var(--ts);margin-top:2px">${x.sku} · ${x.spec}</div></td>
         <td style="text-align:right">${x.should}</td>
