@@ -2,7 +2,7 @@
    单据链：订单由 备货单/送货单 驱动，订单页只看状态+详情，不放操作按钮（打码归备货单、交接归送货单）。
    评审修复内建：骨架屏/空态/44px/S$/买家脱敏。数据源=window.FM.DB.orders。 */
 (function(){
-const {pushPage,toast,sheet,svg,skel,ordMask,ordIncome,ordPaid,ordFee,ordInclAmt,ordBcrs,lineBcrs,ordDisc,ordGiftVal,ordGiftQty,giftBlockHtml,GB_HD,GB_OTHER}=window.FM;
+const {pushPage,toast,sheet,svg,skel,ordMask,ordIsPO,ordIncome,ordPaid,ordFee,ordInclAmt,ordBcrs,lineBcrs,ordDisc,ordGiftVal,ordGiftQty,giftBlockHtml,GB_HD,GB_OTHER}=window.FM;
 // 演示锚点“今天”=最新订单日期；订单时间筛选按 orderDate(下单日期) 精确匹配单日
 const TODAY='2026-07-01';
 
@@ -42,6 +42,12 @@ css.textContent=`
 .oc .foot{display:flex;align-items:baseline;justify-content:space-between;gap:14px;margin-top:13px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--sub);}
 .oc .foot .inc{font-size:13px;color:#27433A;}
 .oc .foot .inc b{font-size:18px;font-weight:600;color:var(--emerald-2);margin-left:3px;}
+.oc .ot,.odd-head .ot{font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;margin-left:8px;vertical-align:2px;letter-spacing:0;font-style:normal;}
+.ot.po{color:#8A6516;background:#F6EEDC;}
+.ot.sale{color:#5F7168;background:var(--muted);}
+.od-ty{display:flex;gap:8px;padding:0 16px 10px;}
+.od-ty .c{min-height:36px;display:inline-flex;align-items:center;padding:0 14px;border-radius:18px;background:#fff;font-size:13px;font-weight:600;color:#46604F;cursor:pointer;box-shadow:var(--sh-sm);}
+.od-ty .c.on{background:var(--emerald);color:#fff;}
 /* 订单详情 */
 .odd-head{background:var(--mint-soft);padding:16px;margin:0 0 4px;}
 .odd-head .buyer{font-size:20px;font-weight:800;}
@@ -97,13 +103,15 @@ const isPartCx=o=>o.status!=='canceled'&&(o.lines||[]).some(l=>cxQty(l)>0);
 const cxAmt=o=>(o.lines||[]).reduce((s,l)=>s+cxQty(l)*l.price,0);
 const aftersOf=o=>(window.FM_MOD&&window.FM_MOD.afterOfOrder)?window.FM_MOD.afterOfOrder(o.id):[];
 const XF=[{k:'all',label:'全部',m:()=>true},{k:'part',label:'部分退款',m:isPartCx},{k:'after',label:'有售后',m:o=>aftersOf(o).length>0}];
+const TYPES=[{k:'all',label:'全部'},{k:'sale',label:'销售订单'},{k:'po',label:'采购订单'}];   /* 订单类型（锁价 2026-12-09）：销售订单与采购订单合在一个列表 */
+const typeTag=o=>ordIsPO(o)?'<i class="ot po">采购订单</i>':'<i class="ot sale">销售订单</i>';
 function listOf(k){const t=TABS.find(x=>x.k===k);return (window.FM.DB.orders||[]).filter(t.match);}
 
 function card(o){
   const st=STMAP[o.status]||'待发货';
   const pl=paidLines(o),l0=pl[0]||{};
   return `<div class="oc" data-id="${o.id}">
-    <div class="oh"><span class="buyer">${ordMask(o.client)}</span>
+    <div class="oh"><span class="buyer">${ordMask(o.client)}${typeTag(o)}</span>
       <span class="st ${STCLASS[st]}">${st}${o.status==='packed'?'<span class="sub2">已贴标</span>':''}</span></div>
     <div class="meta">
       <div class="ml"><span class="lk">订单号</span><span style="font-family:monospace">${o.id}${isPartCx(o)?'<i class="cx">部分退款</i>':''}${ordGiftQty(o)?'<i class="gf">赠</i>':''}</span></div>
@@ -116,7 +124,7 @@ function card(o){
         <div class="rw">单价 <b>S$${(l0.price||0).toFixed(2)}/${l0.unit}</b></div>
         ${pl.length>1?`<div class="rw">等 ${pl.length} 种商品</div>`:''}
       </div></div>
-    <div class="foot"><span>共 ${pl.length} 种商品 · 订单金额 S$${o.amt.toFixed(2)}${ordDisc(o)>0?` · 商家补贴 -S$${ordDisc(o).toFixed(2)}`:''} · 实付金额 <b>S$${ordPaid(o).toFixed(2)}</b></span><span class="inc">预计收入<b class="disp">S$${ordIncome(o).toFixed(2)}</b></span></div>
+    ${ordIsPO(o)?`<div class="foot"><span>共 ${pl.length} 种商品</span><span class="inc">预计收入<b class="disp">S$${ordIncome(o).toFixed(2)}</b></span></div>`:`<div class="foot"><span>共 ${pl.length} 种商品 · 订单金额 S$${o.amt.toFixed(2)}${ordDisc(o)>0?` · 商家补贴 -S$${ordDisc(o).toFixed(2)}`:''} · 实付金额 <b>S$${ordPaid(o).toFixed(2)}</b></span><span class="inc">预计收入<b class="disp">S$${ordIncome(o).toFixed(2)}</b></span></div>`}
   </div>`;
 }
 
@@ -133,7 +141,7 @@ function openDetail(o){
     ?`<div style="display:flex;gap:12px"><button class="btn ghost" style="flex:1" onclick="od_after('${o.id}')">发起售后</button><button class="btn" style="flex:1;background:var(--muted);color:#46604F" onclick="od_done('${o.id}')">🔬 演示：模拟订单完成</button></div>`
     :'';
   pushPage({title:'订单详情',...(foot?{footer:foot}:{}),body:`
-    <div class="odd-head"><div class="buyer">${ordMask(o.client)}</div>
+    <div class="odd-head"><div class="buyer">${ordMask(o.client)}${typeTag(o)}</div>
       <div class="st" style="color:var(--${STCLASS[st]==='emerald'?'emerald':STCLASS[st]==='amber'?'amber':STCLASS[st]==='red'?'red':'sub'})">${st}${o.status==='packed'?' · 已贴标待交接':''}</div></div>
     <div class="odd-tl">${steps.map((s,i)=>`<div class="n ${i<=cur&&o.status!=='canceled'?'on':''}"><div class="dot"></div>${s}</div>`).join('')}</div>
     <div class="odd-sec">商品明细</div>
@@ -149,7 +157,12 @@ function openDetail(o){
       ${o.deliveryId?`<div class="odd-row"><span class="k">送货单</span><span style="font-family:monospace">${o.deliveryId}</span></div>`:''}
       ${aftersOf(o).length?`<div class="odd-row"><span class="k">售后单号</span><span>${aftersOf(o).map(d=>`<a class="asno" onclick="window.FM_MOD.afterDetailByNo('${d.orderNo}')">${d.orderNo}</a>`).join('')}</span></div>`:''}
     </div>
-    <div class="odd-sec">金额（预估，以订单完成为准）</div>
+    ${ordIsPO(o)?`<div class="odd-sec">金额</div>
+    <div class="odd-card">
+      <div class="odd-row"><span class="k">采购金额<span style="font-size:11px;color:var(--sub)"> · Σ 数量 × 采购单价</span></span><span>S$${o.amt.toFixed(2)}</span></div>
+      <div class="odd-row"><span class="k">平台服务费</span><span style="color:var(--sub)">不收取</span></div>
+      <div class="odd-row" style="font-weight:700"><span>预计收入</span><span style="color:var(--emerald-2)">S$${ordIncome(o).toFixed(2)}</span></div>
+    </div>`:`<div class="odd-sec">金额（预估，以订单完成为准）</div>
     <div class="odd-card">
       <div class="odd-row"><span class="k">订单金额</span><span>S$${o.amt.toFixed(2)}</span></div>
       ${ordBcrs(o)>0?`<div class="odd-row"><span class="k">押金金额<span style="font-size:11px;color:var(--sub)"> · BCRS 过手不计收入</span></span><span>S$${ordBcrs(o).toFixed(2)}</span></div>`:''}
@@ -158,7 +171,7 @@ function openDetail(o){
       ${(o.platSub||0)>0?`<div class="odd-row"><span class="k">平台补贴</span><span style="color:var(--emerald-2)">+S$${(o.platSub||0).toFixed(2)}</span></div>`:''}
       <div class="odd-row"><span class="k">平台服务费(预估)<span style="font-size:11px;color:var(--sub)"> · 服务佣金+物流佣金</span></span><span style="color:var(--red)">${ordFee(o)>0?'-':''}S$${ordFee(o).toFixed(2)}</span></div>
       <div class="odd-row" style="font-weight:700"><span>预计收入(预估)</span><span style="color:var(--emerald-2)">S$${ordIncome(o).toFixed(2)}</span></div>
-    </div>
+    </div>`}
     ${ordGiftQty(o)?`<div style="margin:10px 16px 0;padding:11px 14px;border-radius:14px;background:#EFEAFB;color:#4E3A8C;font-size:12.5px;line-height:1.6"><b>满赠赠品 ${ordGiftQty(o)} 件</b>由你出资：跟正常商品一样计入订单金额，赠品价值记入商家补贴，客户实付 0；赠品不收平台服务费。</div>`:''}
     <div style="height:16px"></div>`});
 }
@@ -179,18 +192,20 @@ function renderList(container,inTab){
       <div class="od-fl" data-f="xf">退款售后${svg('back','style="transform:rotate(-90deg)"')}</div>
       <div class="od-fl" data-f="wh">全部仓库${svg('back','style="transform:rotate(-90deg)"')}</div>
     </div>
+    <div class="od-ty">${TYPES.map(t=>`<span class="c ${t.k==='all'?'on':''}" data-ty="${t.k}">${t.label}</span>`).join('')}</div>
     <div class="od-list" id="ol"></div>`;
   const list=container.querySelector('#ol');
   const statusFl=container.querySelector('[data-f="status"]');
   const timeFl=container.querySelector('[data-f="time"]');
   const whFl=container.querySelector('[data-f="wh"]');
   const xfFl=container.querySelector('[data-f="xf"]');
-  const state={statusK:'send',date:{type:'all'},xf:'all'};
+  const state={statusK:'send',date:{type:'all'},xf:'all',ty:'all'};
 
   // 订单时间筛选：按 orderDate(下单日期) 精确匹配单个日期，不支持区间；与订单状态 tab 叠加生效
   const matchDate=(o)=>{const f=state.date;if(f.type!=='day')return true;return (o.orderDate||'')===f.day;};
   const matchXf=(o)=>XF.find(x=>x.k===state.xf).m(o);   // 退款售后：全部 / 部分退款 / 有售后，与状态、时间叠加
-  const dataNow=()=>listOf(state.statusK).filter(matchDate).filter(matchXf);
+  const matchTy=(o)=>state.ty==='all'||(state.ty==='po')===ordIsPO(o);   /* 订单类型：全部 / 销售订单 / 采购订单，与其他筛选叠加 */
+  const dataNow=()=>listOf(state.statusK).filter(matchDate).filter(matchXf).filter(matchTy);
 
   const paintList=()=>{
     const t=TABS.find(x=>x.k===state.statusK),data=dataNow();
@@ -209,6 +224,7 @@ function renderList(container,inTab){
 
   xfFl.onclick=()=>sheet(XF.map(x=>({label:`${x.label}（${listOf(state.statusK).filter(matchDate).filter(x.m).length}）`,onClick:()=>{state.xf=x.k;xfFl.firstChild.textContent=x.k==='all'?'退款售后':x.label;xfFl.classList.toggle('on',x.k!=='all');draw();}})));
   whFl.onclick=()=>toast('选择入库仓库');
+  container.querySelectorAll('.od-ty .c').forEach(c=>c.onclick=()=>{state.ty=c.dataset.ty;container.querySelectorAll('.od-ty .c').forEach(x=>x.classList.toggle('on',x===c));draw();});
   draw();
 }
 

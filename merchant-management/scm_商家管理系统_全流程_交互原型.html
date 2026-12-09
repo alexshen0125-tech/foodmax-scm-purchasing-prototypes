@@ -757,6 +757,11 @@ const DB = {
     //   金额口径与正常订单一致（订单金额含赠品、赠品价值记商家补贴、实付=订单金额−商家补贴），只是赠品行不收平台服务费
     {id:'#SG20260630007',client:'御膳坊',contact:'郑经理',phone:'+65 8456 1290',addr:'Tanjong Pagar Rd #01-11',orderTime:'06-30 13:20',deliver:'07-01',deliverWindow:'06:00~10:00',warehouse:'裕廊DC',amt:451.20,discount:0,lines:[{sku:'SKU8801',name:'小棠菜',qty:20,unit:'件',spec:'1kg/件',price:9.30,acts:['GF261101']},{sku:'SKU8813',name:'芥蓝',qty:4,unit:'件',spec:'10kg/件',price:32.50,acts:['GF261102']},{sku:'SKU8804',name:'空心菜',qty:10,unit:'件',spec:'1kg/件',price:7.00,acts:['GF261102']},{sku:'SKU8802',name:'白菜',qty:10,unit:'件',spec:'1kg/件',price:3.50},{sku:'SKU8801',name:'小棠菜',qty:2,unit:'件',spec:'1kg/件',price:9.30,gift:{kind:'单品满赠',name:'小棠菜每满 10 件送 1 件',rule:{buy:10,get:1,max:5},act:'GF261101'}},{sku:'SKU8803',name:'菠菜',qty:2,unit:'件',spec:'1kg/件',price:5.80,gift:{kind:'组合满赠',name:'芥蓝、空心菜合计满 S$200 送菠菜 2 件',rule:{full:100,get:1,max:2},act:'GF261102'}}],status:'pending',labels:[],pickId:'',deliveryId:'',note:''},
     {id:'#SG20260701015',client:'聚宝楼',contact:'何店长',phone:'+65 8733 5521',addr:'Serangoon Central #01-27',orderTime:'06-30 18:05',deliver:'07-01',deliverWindow:'06:00~10:00',warehouse:'兀兰DC',amt:68.50,discount:0,lines:[{sku:'SKU8813',name:'芥蓝',qty:2,unit:'件',spec:'10kg/件',price:32.50,acts:['GF261103']},{sku:'SKU8802',name:'白菜',qty:1,unit:'件',spec:'1kg/件',price:3.50,gift:{kind:'单品满赠',name:'芥蓝满 2 件送白菜 1 件',rule:{buy:2,get:1,max:1},act:'GF261103'}}],status:'received',labels:[],pickId:'',deliveryId:'',note:''},
+    // 锁价采购单（2026-12-09 锁价重启）：客户买锁价品、自营缺货由本店兜底时，Foodmax 向本店下采购单（otype:'po'）——
+    //   与销售订单合在一个列表、靠「订单类型」区分；买方=Foodmax，单价=本店采购单价，按采购价结算货款、不收平台服务费、无商家补贴/平台补贴；
+    //   作业同销售订单：进同一张备货单、合进同一张送货单，仓库按采购单↔客户主单映射分拣给真实客户
+    {id:'#PA20260630001',otype:'po',client:'Foodmax',orderTime:'06-30 12:40',deliver:'07-01',deliverWindow:'06:00~10:00',warehouse:'裕廊DC',amt:144.00,discount:0,lines:[{sku:'SKU8801',name:'小棠菜',qty:12,unit:'件',spec:'1kg/件',price:8.00},{sku:'SKU8803',name:'菠菜',qty:10,unit:'件',spec:'1kg/件',price:4.80}],status:'pending',labels:[],pickId:'',deliveryId:'',note:''},
+    {id:'#PA20260630002',otype:'po',client:'Foodmax',orderTime:'06-30 15:05',deliver:'07-01',deliverWindow:'06:00~10:00',warehouse:'兀兰DC',amt:96.00,discount:0,lines:[{sku:'SKU8802',name:'白菜',qty:30,unit:'件',spec:'1kg/件',price:3.20}],status:'pending',labels:[],pickId:'',deliveryId:'',note:''},
     {id:'#SG20260630004',client:'新味坊',contact:'吴敏',phone:'+65 8123 9920',addr:'Toa Payoh Lor 4 #01-03',orderTime:'06-29 18:30',deliver:'07-01',deliverWindow:'06:00~10:00',warehouse:'大巴窑DC',amt:140.00,discount:0,lines:[{sku:'SKU8802',name:'白菜',qty:40,unit:'件',spec:'1kg/件',price:3.50}],status:'pending',labels:[],pickId:'',deliveryId:'',note:''},
     // 饮料订单（含 BCRS 押金）：行项 bcrsContainers=该售卖规格单位容器数，行押金=件数×容器数×0.10（椰子水 24瓶/箱→10×24×0.1=24、1瓶→20×1×0.1=2）
     {id:'#SG20260630005',client:'珍宝海鲜（新加坡）',contact:'李经理',phone:'+65 8222 3344',addr:'Jurong East St 21 #01-05',orderTime:'06-30 11:20',deliver:'07-01',deliverWindow:'06:00~10:00',warehouse:'裕廊DC',amt:600.00,discount:0,platSub:0,lines:[{sku:'SKU8826',name:'NFC 椰子水 24瓶/箱',qty:10,unit:'箱',spec:'24瓶/箱(330ml)',price:55.00,bcrsContainers:24},{sku:'SKU8825',name:'NFC 椰子水',qty:20,unit:'瓶',spec:'330ml/瓶',price:2.50,bcrsContainers:1}],status:'pending',labels:[],pickId:'',deliveryId:'',note:''},
@@ -3231,6 +3236,7 @@ PAGES['m-order']=()=>{
   </div>
   <div class="card" style="margin-bottom:14px"><div class="card-bd" style="display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;padding:14px 16px">
     <div><div style="font-size:12px;color:var(--ts);margin-bottom:5px">订单号</div><input id="of-id" value="${of.id||''}" placeholder="请输入订单号" style="min-width:180px" onkeydown="if(event.key=='Enter')ordQuery()"></div>
+    <div><div style="font-size:12px;color:var(--ts);margin-bottom:5px">订单类型</div><select id="of-ty" style="min-width:140px"><option value="">全部</option>${ORD_TYPES.map(t=>`<option value="${t[0]}" ${of.ty==t[0]?'selected':''}>${t[1]}</option>`).join('')}</select></div>
     <div><div style="font-size:12px;color:var(--ts);margin-bottom:5px">退款标识</div><select id="of-cx" style="min-width:140px"><option value="">全部</option><option value="part" ${of.cx=='part'?'selected':''}>部分退款</option><option value="none" ${of.cx=='none'?'selected':''}>无</option></select></div>
     <div><div style="font-size:12px;color:var(--ts);margin-bottom:5px">售后</div><select id="of-as" style="min-width:140px"><option value="">全部</option><option value="has" ${of.as=='has'?'selected':''}>有售后</option><option value="none" ${of.as=='none'?'selected':''}>无售后</option></select></div>
     <button class="btn btn-p btn-sm" onclick="ordQuery()">查询</button><button class="btn btn-o btn-sm" onclick="ordReset()">重置</button>
@@ -3238,21 +3244,22 @@ PAGES['m-order']=()=>{
   <div class="tabs">${ORD_TABS.map(t=>`<div class="tab ${ordTab==t[0]?'active':''}" onclick="ordTab='${t[0]}';render()">${t[1]}${ordTabCount(t[0])?`<span class="tb" style="background:var(--ts)">${ordTabCount(t[0])}</span>`:''}</div>`).join('')}</div>
   <div class="ib ib-b" style="margin-bottom:12px"><span class="i">⚖️</span><div><b>多退少补金额</b>（按重量定价商品）= Σ<b>(实发净重 − 应发净重) × 单价</b>，<b>+</b>为多发补款客户、<b>−</b>为少发退款客户；<b>平台佣金变更</b> = 多退少补金额 × 该行品类佣金率（服务+物流），补款佣金增、退款佣金减。<b>结算后预计收入 = 预估收入 + 多退少补金额 − 佣金变更</b>。货到仓库 WMS 重新分拣分配后按各订单实际分配重量结算（收货/完成即定稿）。</div></div>
   <div class="card"><div class="card-hd"><h3>订单</h3><span class="sub">共 ${list.length} 笔 · <b>实付金额 = 订单金额 − 商家补贴</b>（客户实际支付）· 平台服务费/预计收入均为<b>预估</b>，以最终订单完成数据为准 · 「赠」= 含满赠赠品，赠品价值计入订单金额和商家补贴，不收平台服务费</span></div><div class="card-bd flush"><div style="overflow-x:auto"><table>
-    <thead><tr><th>订单号</th><th>客户名称</th><th>送达时间</th><th>仓库</th><th>状态</th><th style="text-align:right">订单金额</th><th style="text-align:right">商家补贴</th><th style="text-align:right" title="实付金额 = 订单金额 − 商家补贴，即客户实际支付的金额（商家让利已在客户实付中扣除，不重复扣）">实付金额</th><th style="text-align:right">平台服务费<span style="font-weight:400">(预估)</span></th><th style="text-align:right" title="多退少补金额 = Σ(实发净重 − 应发净重)×单价；+补款客户 / −退款客户。货到仓库分拣分配后结算">多退少补金额</th><th style="text-align:right">预计收入<span style="font-weight:400">(预估)</span></th><th>操作</th></tr></thead><tbody>
+    <thead><tr><th>订单号</th><th>订单类型</th><th>客户名称</th><th>送达时间</th><th>仓库</th><th>状态</th><th style="text-align:right">订单金额</th><th style="text-align:right">商家补贴</th><th style="text-align:right" title="实付金额 = 订单金额 − 商家补贴，即客户实际支付的金额（商家让利已在客户实付中扣除，不重复扣）">实付金额</th><th style="text-align:right">平台服务费<span style="font-weight:400">(预估)</span></th><th style="text-align:right" title="多退少补金额 = Σ(实发净重 − 应发净重)×单价；+补款客户 / −退款客户。货到仓库分拣分配后结算">多退少补金额</th><th style="text-align:right">预计收入<span style="font-weight:400">(预估)</span></th><th>操作</th></tr></thead><tbody>
     ${list.map((o)=>{const i=DB.orders.indexOf(o);return `<tr>
       <td class="mono" style="white-space:nowrap">${o.id}${ordCxTag(o)}${ordGiftTag(o)}</td>
+      <td>${ordTypeTag(o)}</td>
       <td>${ord_mask(o.client)}</td>
       <td>${o.deliver?o.deliver+(o.deliverWindow?' '+o.deliverWindow.split('~')[0]:''):'—'}</td>
       <td>${o.warehouse||'—'}</td>
       <td>${ordTag(o)}${o.status=='pending'?'<div style="font-size:11px;color:var(--ts);margin-top:2px">待分拣贴标</div>':o.status=='packed'?'<div style="font-size:11px;color:var(--pp);margin-top:2px">已贴标·待交接</div>':''}</td>
       <td style="text-align:right"><b>${money(o.amt)}</b></td>
-      <td style="text-align:right;color:var(--r)">${ord_disc(o)>0?'-':''}${money(ord_disc(o))}</td>
-      <td style="text-align:right"><b>${money(ord_paid(o))}</b></td>
-      <td style="text-align:right;color:var(--r)">${ord_fee(o)>0?'-':''}${money(ord_fee(o))}</td>
+      <td style="text-align:right;color:var(--r)">${ordIsPO(o)?ordDash():(ord_disc(o)>0?'-':'')+money(ord_disc(o))}</td>
+      <td style="text-align:right">${ordIsPO(o)?ordDash():'<b>'+money(ord_paid(o))+'</b>'}</td>
+      <td style="text-align:right;color:var(--r)">${ordIsPO(o)?ordDash():(ord_fee(o)>0?'-':'')+money(ord_fee(o))}</td>
       <td style="text-align:right">${(()=>{if(!ordHasAdj(o))return '<span style="color:var(--tt)">—</span>';const a=ordAdjust(o),f=ordAdjFee(o);return `<b style="color:${a>0?'var(--y)':a<0?'var(--r)':'var(--ts)'}">${a>0?'+':''}${money(a)}</b><div style="font-size:11px;color:var(--ts)">平台服务费(预估) ${f>0?'+':''}${money(f)}</div>`;})()}</td>
       <td style="text-align:right"><b style="color:var(--gd)">${money(ord_income(o))}</b></td>
       <td>${ord_ops(o,i)}</td>
-    </tr>`;}).join('')||`<tr><td colspan="12" style="text-align:center;color:var(--ts);padding:22px">没有符合条件的订单</td></tr>`}
+    </tr>`;}).join('')||`<tr><td colspan="13" style="text-align:center;color:var(--ts);padding:22px">没有符合条件的订单</td></tr>`}
     </tbody></table></div></div></div>`;
 };
 function ord_cnt(s){return DB.orders.filter(o=>o.status==s).length;}
@@ -3270,12 +3277,18 @@ function ordCxAmt(o){return ordCxLines(o).reduce((s,l)=>s+lineCxQty(l)*l.price,0
 function ordCxTag(o){return ordIsPartCx(o)?` <span class="tag t-y" style="font-size:11px;margin-left:4px;font-family:inherit" title="${ordCxLines(o).length} 个 SKU 已取消，已退款客户 ${money(ordCxAmt(o))}">部分退款</span>`:'';}   // 订单号后标识（不单独成列）
 function ordAfters(o){return DB.afterSales.map((a,i)=>({a,i})).filter(x=>x.a.order==o.id);}  // 订单关联的售后单
 /* 订单列表筛选：订单号（模糊）/ 退款标识（部分退款/无）/ 售后（有/无），与状态 Tab 叠加，Tab 计数随筛选 */
-function ordFiltered(){const f=DB.ordFilter||{};return DB.orders.filter(o=>(!f.id||o.id.toLowerCase().includes(f.id.toLowerCase()))&&(!f.cx||(f.cx=='part'?ordIsPartCx(o):!ordIsPartCx(o)))&&(!f.as||(f.as=='has'?ordAfters(o).length>0:!ordAfters(o).length)));}
-function ordQuery(){const g=id=>(document.getElementById(id)||{}).value||'';DB.ordFilter={id:g('of-id').trim(),cx:g('of-cx'),as:g('of-as')};render();}
+function ordFiltered(){const f=DB.ordFilter||{};return DB.orders.filter(o=>(!f.id||o.id.toLowerCase().includes(f.id.toLowerCase()))&&(!f.cx||(f.cx=='part'?ordIsPartCx(o):!ordIsPartCx(o)))&&(!f.as||(f.as=='has'?ordAfters(o).length>0:!ordAfters(o).length))&&(!f.ty||(f.ty=='po')==ordIsPO(o)));}
+function ordQuery(){const g=id=>(document.getElementById(id)||{}).value||'';DB.ordFilter={id:g('of-id').trim(),ty:g('of-ty'),cx:g('of-cx'),as:g('of-as')};render();}
 function ordReset(){DB.ordFilter={};render();}
 function ord_goAfter(i){closeDrawer();nav('m-aftersale');setTimeout(()=>act_afterDetail(i),60);}   // 订单详情 → 售后详情
 function ord_items(o){return o.lines?o.lines.map(l=>`${l.name} ${l.qty}${l.unit}`).join(' · '):(o.items||'');}
-function ord_mask(n){return n?n[0]+'****':'—';}                     // 客户信息脱敏：只保留首字
+function ord_mask(n){return n=='Foodmax'?n:(n?n[0]+'****':'—');}   // 客户信息脱敏：只保留首字（采购单买方 Foodmax 不脱敏）
+/* 订单类型（锁价重启 2026-12-09）：sale=销售订单（客户→本店，抽佣） / po=采购订单（Foodmax→本店，按采购价结算、不收平台服务费） */
+function ordIsPO(o){return o&&o.otype=='po';}
+const ORD_TYPES=[['sale','销售订单'],['po','采购订单']];
+function ordTypeTag(o){return ordIsPO(o)?'<span class="tag t-y" style="white-space:nowrap">采购订单</span>':'<span class="tag t-gr" style="white-space:nowrap">销售订单</span>';}
+function ordDash(){return '<span style="color:var(--tt)">—</span>';}
+//                     // 客户信息脱敏：只保留首字
 /* 后台类目树（采购分类，货品中心维护）——真实模型 CategoryItem{id,name,parentId,parentName,path,pathName,children}；
    正式对接货品服务 GET /admin/category/all（productService，按当前 Site，见 h5-ddxm-intl-scm apiGetCategories / category-select.vue）。
    顶级取自货品中心真实枚举(水产原料/水产加工品/蔬菜/肉类/调味品)，二级(绿叶菜/根茎类/禽肉类)为样例；就近命中逻辑与层级数无关，支持一/二/三级（BR-CM-09） */
@@ -3314,7 +3327,7 @@ function commTotal(code,leafId,dateStr){const r=commRates(code,leafId,dateStr);r
 const PRODUCT_BACK_CAT={'小棠菜':31,'娃娃菜':31,'白菜':31,'菠菜':31,'芥蓝':31,'空心菜':31,'土豆':32,'冰鲜三文鱼':1,'三文鱼':1,'生蚝':1,'鸡胸肉':41};
 const FRONT2BACK={'新鲜蔬菜':3,'海鲜水产':1,'肉禽蛋品':4,'调味品':5};
 function lineCat(l){if(PRODUCT_BACK_CAT[l.name]!=null)return PRODUCT_BACK_CAT[l.name];const p=DB.products.find(x=>x.name==l.name)||DB.products.find(x=>(x.skus||[]).some(s=>s.skuId==l.sku));return (p&&FRONT2BACK[p.cat])||3;}
-function ord_feeParts(o){const code=DB.merchant.code,d=o.deliver?('2026-'+o.deliver):'';return (o.lines||[]).reduce((a,l)=>{if(l.gift)return a;const r=commRates(code,lineCat(l),d),amt=lineEffQty(l)*l.price;a.svc+=amt*r.svc;a.logi+=amt*r.logi;return a;},{svc:0,logi:0});} // 平台佣金=各行 品类费率(服务/物流)逐行计佣汇总
+function ord_feeParts(o){if(ordIsPO(o))return {svc:0,logi:0};const code=DB.merchant.code,d=o.deliver?('2026-'+o.deliver):'';return (o.lines||[]).reduce((a,l)=>{if(l.gift)return a;const r=commRates(code,lineCat(l),d),amt=lineEffQty(l)*l.price;a.svc+=amt*r.svc;a.logi+=amt*r.logi;return a;},{svc:0,logi:0});} // 平台佣金=各行 品类费率(服务/物流)逐行计佣汇总
 function ord_feeSvc(o){return ord_feeParts(o).svc;}                  // 服务佣金
 function ord_feeLogi(o){return ord_feeParts(o).logi;}               // 物流佣金
 function ord_fee(o){const p=ord_feeParts(o);return p.svc+p.logi;}   // 佣金合计
@@ -3350,7 +3363,7 @@ function lineBcrs(l){return (+l.qty||0)*(+l.bcrsContainers||0)*BCRS_UNIT_PRICE;}
 function ordBcrs(o){return (o.lines||[]).reduce((s,l)=>s+lineBcrs(l),0);}
 /* 多退少补（客户侧·货到仓库 WMS 重新分拣分配后，按各订单实际分配重量 vs 应发结算）——演示用每行稳定模拟实发差异。
    多退少补金额 = Σ(实发净重 − 应发净重)×单价（+补款客户 / −退款客户）；平台佣金变更 = 多退少补金额 × 该行品类佣金率(服务+物流)。 */
-function ordAdjParts(o){const code=DB.merchant.code,d=o.deliver?('2026-'+o.deliver):'';
+function ordAdjParts(o){const code=DB.merchant.code,d=o.deliver?('2026-'+o.deliver):'';if(ordIsPO(o))return {amt:0,fee:0,has:false,rows:[]};   // 采购订单按采购数量结算，不走客户侧多退少补
   return (o.lines||[]).reduce((a,l)=>{const p=DB.products.find(x=>x.name==l.name);if(l.gift||!p||!(p.skus&&p.skus[0]&&p.skus[0].refund)||lineEffQty(l)<=0)return a; // 仅按重量定价(多退少补)品；赠品行不参与多退少补
     let h=7;const key=o.id+'|'+l.sku;for(const c of key)h=(h*31+c.charCodeAt(0))>>>0;const rate=((h%7)<3?1:-1)*(0.02+(h%50)/1000); // 稳定伪随机差异率 ±2%~±7%(非零·增减混合)
     const due=+(lineEffQty(l)*(p.skus[0].qty||1)).toFixed(2),diffW=+(due*rate).toFixed(2),amt=+(diffW*l.price).toFixed(2); // 差异净重、差额(未税)
@@ -6393,7 +6406,7 @@ function ord_shortage(i){const o=DB.orders[i];
   modal(`<div class="mc-hd"><h3>缺货整单取消 · ${o.id}</h3><button class="mc-x" onclick="closeModal()">×</button></div><div class="mc-bd"><div class="ib ib-r"><span class="i">⚠️</span>本期<b>不支持部分发货 / 缺货补发</b>。任一商品缺货且无法满足，只能整单取消并全额退款客户 ${money(o.amt)}。</div><div class="fr"><label class="fl">缺货原因（回传客户）</label><textarea id="ord-sh">今日到货不足，无法满足本单数量，已为您整单退款。</textarea></div></div><div class="mc-ft"><button class="btn btn-o" onclick="closeModal()">再想想</button><button class="btn btn-d" onclick="ord_doShortage(${i})">确认整单取消并退款</button></div>`);
 }
 function ord_doShortage(i){DB.orders[i].status='canceled';closeModal();render();toast(`${DB.orders[i].id} 已整单取消并退款客户`,'info');}
-function ord_detail(i){const o=DB.orders[i],rej=o.status=='canceled',map={pending:0,packed:0,shipped:1,received:2,done:3},cx=ordIsPartCx(o),afs=ordAfters(o);
+function ord_detail(i){if(ordIsPO(DB.orders[i]))return ord_poDetail(i);const o=DB.orders[i],rej=o.status=='canceled',map={pending:0,packed:0,shipped:1,received:2,done:3},cx=ordIsPartCx(o),afs=ordAfters(o);
   drawer(`<div class="drawer-hd"><div><h3>订单 ${o.id}</h3><div style="font-size:12.5px;color:var(--ts);margin-top:2px">${ord_mask(o.client)} · 下单 ${o.orderTime||''}</div></div><span class="x" onclick="closeDrawer()">×</span></div><div class="drawer-bd">
     <div class="card" style="box-shadow:none;margin-bottom:14px"><div class="card-bd">${pipe(['待发货','备货中','已收货','已完成'],rej?0:map[o.status],rej?0:-1)}${o.status=='packed'?'<div style="text-align:center;font-size:12px;color:var(--pp);margin-top:4px">待发货内：已分拣贴标，待交接仓库收货</div>':''}</div></div>
     <div style="overflow-x:auto;margin-bottom:8px"><table style="border:1px solid var(--bd2);border-radius:8px;overflow:hidden;white-space:nowrap">
@@ -6416,6 +6429,27 @@ function ord_detail(i){const o=DB.orders[i],rej=o.status=='canceled',map={pendin
     ${cx?`<div class="ib ib-y" style="margin-top:12px"><span class="i">↩️</span><div><b>部分退款</b>：${ordCxLines(o).map(l=>`${l.name}（${l.sku}）取消 ${lineCxQty(l)}${l.unit} · ${l.cancelReason||''} · ${l.cancelAt||''}`).join('；')}。已原路退款客户 <b>${money(ordCxAmt(o))}</b>，取消部分不计入订单金额与预计收入。</div></div>`:''}
     ${rej?`<div class="ib ib-r"><span class="i">⛔</span>缺货整单取消，已退款客户 ${money(o.amt)}。</div>`:''}
   </div><div class="drawer-ft"><button class="btn btn-o" onclick="closeDrawer()">关闭</button>${o.status=='pending'?`<button class="btn btn-link" style="color:var(--r)" onclick="closeDrawer();ord_customerCancel(${i})">🔬 演示：模拟客户取消</button>`:o.status=='shipped'?`<button class="btn btn-link" onclick="closeDrawer();ord_receive(${i})">🔬 演示：模拟客户收货</button>`:o.status=='received'?`<button class="btn btn-o btn-sm" onclick="closeDrawer();ord_afterSale(${i})">发起售后</button> <button class="btn btn-link" onclick="closeDrawer();ord_done(${i})">🔬 演示：模拟订单完成</button>`:''}</div>`);
+}
+/* 采购订单详情（锁价 2026-12-09）：买方 Foodmax，按采购单价结算货款；无商家补贴/平台补贴/平台服务费/多退少补，其余（进度、作业、送货）同销售订单 */
+function ord_poDetail(i){const o=DB.orders[i],rej=o.status=='canceled',map={pending:0,packed:0,shipped:1,received:2,done:3};
+  drawer(`<div class="drawer-hd"><div><h3>订单 ${o.id}</h3><div style="font-size:12.5px;color:var(--ts);margin-top:2px">Foodmax · 下单 ${o.orderTime||''}</div></div><span class="x" onclick="closeDrawer()">×</span></div><div class="drawer-bd">
+    <div class="card" style="box-shadow:none;margin-bottom:14px"><div class="card-bd">${pipe(['待发货','备货中','已收货','已完成'],rej?0:map[o.status],rej?0:-1)}${o.status=='packed'?'<div style="text-align:center;font-size:12px;color:var(--pp);margin-top:4px">待发货内：已分拣贴标，待交接仓库收货</div>':''}</div></div>
+    <div style="overflow-x:auto;margin-bottom:8px"><table style="border:1px solid var(--bd2);border-radius:8px;overflow:hidden;white-space:nowrap">
+      <thead><tr><th>SKU 编码</th><th>SKU 名称</th><th style="text-align:right">数量</th><th>规格</th><th style="text-align:right">采购单价</th><th style="text-align:right">采购金额</th></tr></thead><tbody>
+      ${(o.lines||[]).map(l=>`<tr><td class="mono">${l.sku}</td><td><b>${l.name}</b></td><td style="text-align:right">${l.qty}${l.unit}</td><td>${l.spec||'—'}</td><td style="text-align:right">${money(l.price)}</td><td style="text-align:right">${money(l.qty*l.price)}</td></tr>`).join('')}
+      <tr style="font-weight:700;background:var(--gl)"><td colspan="5">合计（共 ${(o.lines||[]).length} 种商品）</td><td style="text-align:right">${money(o.amt)}</td></tr>
+      </tbody></table></div>
+    <div style="font-size:11.5px;color:var(--ts);margin-bottom:14px"><b>采购金额</b> = Σ 数量 × 采购单价，按采购单价结算货款，<b>不收平台服务费</b>；备货、贴标、送货与销售订单一致，合并在同一张送货单送仓。</div>
+    <div class="card" style="box-shadow:none;margin-bottom:0"><div class="card-hd"><h3 style="font-size:14px">订单信息</h3></div><div class="card-bd"><dl class="dl">
+      <dt>订单类型</dt><dd>采购订单</dd>
+      <dt>采购方</dt><dd>Foodmax</dd>
+      <dt>下单时间</dt><dd>${o.orderTime||'—'}</dd>
+      <dt>送达时间</dt><dd>${o.deliver||'—'} ${o.deliverWindow||''}</dd>
+      <dt>送达仓库</dt><dd>${o.warehouse||'—'}</dd>
+      ${o.deliveryId?`<dt>送货单号</dt><dd class="mono">${o.deliveryId}</dd>`:''}
+    </dl></div></div>
+    ${o.labels&&o.labels.length?`<div class="ib ib-b" style="margin-top:12px"><span class="i">🏷️</span>SKU 标签 ${o.labels.length} 张：${o.labels.map(p=>`<span class="mono">${p.code}</span>`).join('、')}</div>`:''}
+  </div><div class="drawer-ft"><button class="btn btn-o" onclick="closeDrawer()">关闭</button></div>`);
 }
 function ord_settings(){
   modal(`<div class="mc-hd"><h3>下单截止时间设置</h3><p>店铺统一配置一个截止时间，不分品类</p><button class="mc-x" onclick="closeModal()">×</button></div><div class="mc-bd"><div class="ib ib-b"><span class="i">⏰</span>截止<b>前</b>下单 → <b>次日</b>达；截止<b>后</b>下单 → <b>次次日</b>达。下单即锁定预计送达日，不可拒单。</div><div class="fr"><label class="fl">下单截止时间</label><input type="time" id="ord-cutoff" value="${DB.orderCfg.cutoff}"></div></div><div class="mc-ft"><button class="btn btn-o" onclick="closeModal()">取消</button><button class="btn btn-p" onclick="ord_saveCutoff()">保存</button></div>`);
