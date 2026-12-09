@@ -1318,7 +1318,7 @@ function openReturn(todo){
       const list=p.querySelector('#dl-rtl');
       // 来源分段：客户退货（客户售后退回）/ 仓库退回（送货单里送错；送多自 2026-09-15 起照收不退）
       const segs=p.querySelectorAll('#rt-seg .s'), cust=p.querySelector('#rt-cust'), whr=p.querySelector('#rt-whr');
-      let whrSt='';
+      let whrSt=typeof todo==='string'&&todo.indexOf('whr:')===0?todo.slice(4):'';   /* 工作台待办进来：仓库退回直接落在对应状态 */
       function drawWhr(){
         const all=whrGroups(),gs=all.filter(g=>!whrSt||g.status===whrSt);
         const T=(k,t)=>`<span class="t${whrSt===k?' on':''}" data-wt="${k}" style="white-space:nowrap;flex-shrink:0">${t}${(k?all.filter(g=>g.status===k).length:all.length)?` ${k?all.filter(g=>g.status===k).length:all.length}`:''}</span>`;
@@ -1375,10 +1375,10 @@ function openReturn(todo){
           list.querySelectorAll('[data-code]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();showPickCode(RETURN.find(x=>x.no===e.dataset.code));});
         },420);
       };
-      let cur=todo===1&&RETURN.some(raOpen)?'appeal':'all';
+      let cur=todo===1&&RETURN.some(raOpen)?'appeal':todo==='pick'?'待提货':'all';
       window._rtRedraw=()=>draw(cur);
       draw(cur);
-      if(todo==='whr'){const w=p.querySelector('#rt-seg [data-s="whr"]');if(w)w.click();}
+      if(todo==='whr'||(typeof todo==='string'&&todo.indexOf('whr:')===0)){const w=p.querySelector('#rt-seg [data-s="whr"]');if(w)w.click();}
       drawTabs();
       p.querySelectorAll('.dl-drop').forEach(d=>d.onclick=()=>sheet([{label:d.dataset.f==='ware'?'裕廊DC':'客退退货单',onClick:()=>toast('已筛选')},{label:d.dataset.f==='ware'?'兀兰DC':'报损退货单',onClick:()=>toast('已筛选')}]));
     }});
@@ -1404,6 +1404,9 @@ window.FM_MOD.raKindLabel=raKindLabel;
 /* 工作台「今日待办」：还能申诉的退货单（客户退货 + 仓库退回，后者开关打开才有），口径同 raOpen */
 window.FM_MOD.retAppealTodo=()=>{retSweep();const c=RETURN.filter(raOpen),w=whrGroups().map(g=>whrAdapter(g.no)).filter(a=>a&&raOpen(a));return {cust:c,wh:w,all:c.concat(w)};};
 window.FM_MOD.raDeadline=raDeadline;
+/* 工作台「今日待办」：退货待取回 = 客户退货「待提货」（截止 = 到仓 + 提货期限）+ 仓库退回还有货没取回（待取回 / 部分取回，不限时间） */
+window.FM_MOD.retPickTodo=()=>{retSweep();const c=RETURN.filter(g=>g.st==='待提货'),w=whrGroups().filter(g=>g.status!=='已取回');return {cust:c,wh:w,all:c.concat(w)};};
+window.FM_MOD.pickDeadline=pickDeadline;
 // 金刚区「退货单」磁贴角标 = 客户退货待提货单数 + 仓库退回待取回项数（与 PC 侧栏角标同源同口径）
 window.FM_MOD.returnBadge=()=>RETURN.filter(g=>g.st==='待提货').length+(window.FM.DB.whReturns||[]).filter(r=>r.status==='待取回').length;
 })();

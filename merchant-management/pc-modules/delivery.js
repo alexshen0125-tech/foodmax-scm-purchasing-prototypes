@@ -466,6 +466,7 @@
   }
   window.whr_appeal=function(no){const a=whrAdapter(no);if(!a||!retAppealOpen(a))return toast('该单不能申诉','err');DB._ra={t:a,photo:false,busy:false};raModal();};
   // 工作台「今日待办」用：当前还能申诉的仓库退回记录（开关关闭时为空）
+  window.whr_waiting=function(){return whrGroups().filter(g=>g.status!='已取回');};   // 工作台「今日待办」：还有货在仓没取回的退回记录（待取回 / 部分取回）
   window.whr_appealable=function(){return whrGroups().map(g=>whrAdapter(g.no)).filter(a=>a&&retAppealOpen(a));};
   function whrAppealCell(no){const a=whrAdapter(no);return a?retAppealCell(a):'<span style="color:var(--tt)">—</span>';}
   // 平台端：仓库退回申诉待核定（挂在店铺运营平台「售后工单」页下方）

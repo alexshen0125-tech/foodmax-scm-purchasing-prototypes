@@ -1621,25 +1621,29 @@ PAGES['m-dash']=()=>{
     </div>
   </div>`;
 };
-/* 工作台·今日待办（12-09）：售后工单申诉 + 退货申诉，商家每天进来先处理，过了截止就不能再申诉
+/* 工作台·今日待办（12-09）：售后工单申诉 + 退货待取回 + 退货申诉，商家每天进来先处理
    · 售后工单：判商家责、未申诉未认可、24h 申诉窗口内（同 afterAppealOpen / afterMerchantOps 口径）
+   · 退货待取回：客户退货「待提货」（截止 = 到仓 + 提货期限，过了变逾期未提、商家担责）+ 仓库退回还有货没取回（待取回 / 部分取回，不限时间）
    · 退货单：提货后 N 天内可申诉、还没申诉（同 retAppealOpen 口径；仓库退回申诉入口开关打开才计入）
    · 一行一类：单数 + 最早截止时间（静态时间，不做跳秒倒计时），点「去处理」进对应列表并只看待申诉的单 */
 function todoAfterAppeal(){return (DB.afterSales||[]).filter(a=>{if(!afterAppealOpen(a))return false;if(!a.appealDeadline)a.appealDeadline=Date.now()+24*3600*1000;return a.appealDeadline>Date.now();});}
 function todoRetAppeal(){retSweep();const c=(DB.afterSales||[]).filter(retAppealOpen),w=typeof whr_appealable=='function'?whr_appealable():[];return {cust:c,wh:w,all:c.concat(w)};}
-function wpTodoCount(){return todoAfterAppeal().length+todoRetAppeal().all.length;}
+function todoRetPick(){retSweep();const c=(DB.afterSales||[]).filter(a=>a.type=='退货退款'&&a.returnStatus=='待提货'),w=typeof whr_waiting=='function'?whr_waiting():[];return {cust:c,wh:w,all:c.concat(w)};}
+function wpTodoCount(){return todoAfterAppeal().length+todoRetPick().all.length+todoRetAppeal().all.length;}
 function wpTodoCard(){
-  const as=todoAfterAppeal(),rt=todoRetAppeal();
+  const as=todoAfterAppeal(),rt=todoRetAppeal(),pk=todoRetPick();
   const firstDl=arr=>{const d=arr.filter(x=>x>0).sort((x,y)=>x-y)[0];return d?msTs(d):'';};
-  const row=(t,desc,n,dl,go)=>`<div style="display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--bd2)">
+  const row=(t,desc,n,dl,go,noDl)=>`<div style="display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--bd2)">
     <div style="width:8px;height:8px;border-radius:50%;background:${n?'var(--r)':'var(--bd)'};flex-shrink:0"></div>
     <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13.5px">${t}</div><div style="font-size:12px;color:var(--ts);margin-top:2px">${desc}</div></div>
-    <div style="text-align:right;min-width:150px">${n?`<div style="font-size:20px;font-weight:800;color:var(--r)">${n} 单</div><div style="font-size:12px;color:var(--ts)">${dl?`最早 ${dl} 截止`:'在仓的货不限时间'}</div>`:'<div style="font-size:13px;color:var(--tt)">暂无</div>'}</div>
+    <div style="text-align:right;min-width:150px">${n?`<div style="font-size:20px;font-weight:800;color:var(--r)">${n} 单</div><div style="font-size:12px;color:var(--ts)">${dl?`最早 ${dl} 截止`:(noDl||'在仓的货不限时间')}</div>`:'<div style="font-size:13px;color:var(--tt)">暂无</div>'}</div>
     <div style="width:84px;text-align:right">${n?`<button class="btn btn-p btn-sm" onclick="${go}">去处理</button>`:''}</div>
   </div>`;
-  const n=as.length+rt.all.length;
-  return `<div class="card"><div class="card-hd"><h3>📌 今日待办</h3><span class="sub">${n?`有 <b style="color:var(--r)">${n}</b> 单要在截止前处理，过了截止不能再申诉`:'今天没有要处理的申诉'}</span></div><div class="card-bd flush">
+  const n=as.length+pk.all.length+rt.all.length;
+  const pkGo=pk.cust.length?"DB.retSrcTab='cust';DB.retStTab='待提货';DB.retTodo=0;nav('m-after-return',1)":`DB.retSrcTab='wh';DB.whrStTab='${pk.wh.some(g=>g.status=='待取回')?'待取回':'部分取回'}';nav('m-after-return',1)`;
+  return `<div class="card"><div class="card-hd"><h3>📌 今日待办</h3><span class="sub">${n?`有 <b style="color:var(--r)">${n}</b> 单要在截止前处理`:'今天没有待办'}</span></div><div class="card-bd flush">
     ${row('售后工单待申诉','判了你的责任，不认可就申诉，认可就点「认可判责」；过了截止视为认可判责',as.length,firstDl(as.map(a=>a.appealDeadline)),"DB.asTodo=1;nav('m-aftersale',1)")}
+    ${row('退货待取回',`客户退货到仓后 ${DB.pickupDays} 天内凭提货码来提，过了截止算逾期未提、不赔付；仓库退回的线下约仓库取回`,pk.all.length,firstDl(pk.cust.map(retPickDeadline)),pkGo,'仓库退回的线下约仓库取回，不限时间')}
     ${row('退货单可申诉',`取回的货数量不对或坏了不能卖，提货后 ${DB.pickAppealDays} 天内可申诉 1 次`,rt.all.length,firstDl(rt.all.map(raPickDeadline)),rt.cust.length?"DB.retTodo=1;DB.retSrcTab='cust';DB.retStTab='';nav('m-after-return',1)":"DB.retSrcTab='wh';nav('m-after-return')")}
   </div></div>`;
 }
@@ -6904,7 +6908,7 @@ goHome();
 <script src="pc-modules/stock.js?v=20260917a"></script>
 <script src="pc-modules/pick.js?v=20261120a"></script>
 <script src="pc-modules/weigh.js?v=20261014a"></script>
-<script src="pc-modules/delivery.js?v=20261209a"></script>
+<script src="pc-modules/delivery.js?v=20261209b"></script>
 <script src="pc-modules/checkgoods.js?v=20261125g"></script>
 <script src="pc-modules/biz.js?v=20260730f"></script>
 <script src="pc-modules/price.js?v=20260730f"></script>
