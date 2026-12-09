@@ -124,7 +124,7 @@ const FINES=[
           {sku:'SKU8805',name:'菜心',spec:'1kg/件',unit:'件',should:15,received:12,qty:3,revoked:1}],
    revokes:[{at:'2026-06-28 15:20',reason:'罚款减免申请通过',note:'商家提供装车视频，菜心实装 13 件，仓库少记 1 件',lines:[{name:'菜心',unit:'件',qty:1}],amt:40}]},
   {no:'FN20260629005',deliveryNo:'SH20260629005',warehouse:'兀兰DC',at:'2026-06-29 03:24',rate:40,status:'pending',billNo:'',
-   items:[{sku:'SKU8804',name:'空心菜',spec:'1kg/件',unit:'件',should:30,received:22,qty:8,waived:5}]},   // 部分免罚：截单前报缺 5 件
+   items:[{sku:'SKU8804',name:'空心菜',spec:'1kg/件',unit:'件',should:30,received:22,qty:8,waived:5,reportedAt:'2026-06-28 15:12'}]},   // 部分免罚：截单前报缺 5 件
   {no:'FN20260701008',deliveryNo:'SH20260701008',warehouse:'淡滨尼DC',at:'2026-07-01 02:40',rate:40,status:'pending',billNo:'',noRepl:1,
    items:[{sku:'SKU8807',name:'芥蓝',spec:'1kg/件',unit:'件',should:25,received:20,qty:5}]},
   {no:'FN20260627003',deliveryNo:'SH20260627003',warehouse:'裕廊DC',at:'2026-06-27 02:15',rate:40,status:'revoked',billNo:'',
@@ -132,7 +132,7 @@ const FINES=[
    items:[{sku:'SKU8806',name:'生菜',spec:'1kg/件',unit:'件',should:18,received:15,qty:3,revoked:3}]},
   // 整单免罚：缺口全部在截单前报缺 → 罚款 0，「已免罚」，不进结算
   {no:'FN20260703012',deliveryNo:'SH20260703012',warehouse:'盛港DC',at:'2026-07-03 01:48',rate:40,status:'waived',billNo:'',
-   items:[{sku:'SKU8808',name:'油麦菜',spec:'1kg/件',unit:'件',should:16,received:12,qty:4,waived:4}]},
+   items:[{sku:'SKU8808',name:'油麦菜',spec:'1kg/件',unit:'件',should:16,received:12,qty:4,waived:4,reportedAt:'2026-07-02 15:36'}]},
   {no:'FN20260630007',deliveryNo:'SH20260630007',warehouse:'大巴窑DC',at:'2026-06-30 04:11',rate:40,status:'deducted',billNo:'ST202606-M0815',
    items:[{sku:'SKU8802',name:'白菜',spec:'1kg/件',unit:'件',should:40,received:37,qty:3}]},
   {no:'FN20260522001',deliveryNo:'SH20260522001',warehouse:'盛港DC',at:'2026-05-22 13:42',rate:40,status:'deducted',billNo:'ST202605-M0815-R2',
@@ -306,7 +306,7 @@ function openFineDetail(no){
       ${g.items.map(x=>`<div class="rp-row" style="display:block">
         <div style="display:flex;align-items:center;gap:8px"><b style="font-size:14px">${x.name}</b>${x.revoked?(fnLiable(x)===0?pill('已撤销','#EEF2F0','#64748B'):pill('部分撤销','var(--amber-soft)','#B45309')):''}<span style="font-size:11px;color:var(--sub);font-family:monospace">${x.sku} · ${x.spec}</span></div>
         <div style="display:flex;gap:14px;margin-top:6px;font-size:12.5px;color:#46604F;flex-wrap:wrap">
-          <span>应送 <b>${x.should}</b></span><span>实收 <b style="color:var(--red)">${x.received}</b></span><span>缺口 <b style="color:var(--red)">${x.qty}</b>${x.unit}</span>${x.waived?`<span>报缺免罚 <b>${x.waived}</b></span>`:''}${x.revoked?`<span>撤销 <b>${x.revoked}</b></span>`:''}<span>计罚 <b>${fnLiable(x)}</b></span>
+          <span>应送 <b>${x.should}</b></span><span>实收 <b style="color:var(--red)">${x.received}</b></span><span>缺口 <b style="color:var(--red)">${x.qty}</b>${x.unit}</span>${x.waived?`<span>报缺免罚 <b>${x.waived}</b></span><span>报缺时间 <b>${x.reportedAt||'—'}</b></span>`:''}${x.revoked?`<span>撤销 <b>${x.revoked}</b></span>`:''}<span>计罚 <b>${fnLiable(x)}</b></span>
           <span style="margin-left:auto;${fnLiable(x)?'color:var(--red);font-weight:700':'color:var(--sub)'}">${fnLiable(x)?'-'+money(+(fnLiable(x)*g.rate).toFixed(2)):money(0)}</span>
         </div>
       </div>`).join('')}
