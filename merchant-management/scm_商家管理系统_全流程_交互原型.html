@@ -1473,7 +1473,7 @@ function setRole(r){
 }
 function switchRole(){const next=ROLE_ORDER[(ROLE_ORDER.indexOf(DB.role)+1)%ROLE_ORDER.length];setRole(next);toast(`已切换到${ROLE_META[next].name}`,'info');}
 document.getElementById('sb-switch-btn').onclick=switchRole;
-function nav(p){DB.page=p;render();window.scrollTo(0,0);}
+function nav(p,keep){if(!keep){DB.asTodo=0;DB.retTodo=0;}DB.page=p;render();window.scrollTo(0,0);}   // keep=1：从工作台「今日待办」进来，保留只看待申诉
 // 客诉罚款暂不上线（2026-11-05 沈亮）：隐藏客诉考核 / 客诉罚款规则菜单与罚款单页的客诉 Tab，改 false 即恢复
 window.CP_HIDDEN=true;
 if(window.CP_HIDDEN){const CP_IDS=['p-cpweek','p-cpcfg'];Object.keys(NAV).forEach(r=>{NAV[r]=NAV[r].filter(n=>!CP_IDS.includes(n.id));NAV[r].forEach(n=>{if(n.children)n.children=n.children.filter(k=>!CP_IDS.includes(k.id));});});}
@@ -1572,7 +1572,7 @@ PAGES['m-dash']=()=>{
   const m=DB.merchant;const p=DB.dashPeriod=DB.dashPeriod||'today';const d=dashData();
   const r=DB.dashRange||{from:'2026-07-01',to:'2026-07-29'};
   const ptab=(k,t)=>`<div class="tab ${p==k?'active':''}" onclick="DB.dashPeriod='${k}';render()">${t}</div>`;
-  return `
+  return `${wpTodoCard()}
   <div class="card" style="margin-bottom:14px;box-shadow:none;border:none;background:transparent">
     <div class="card-hd" style="padding:0 2px 12px;border:none;flex-wrap:wrap;gap:10px">
       <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap">
@@ -1621,6 +1621,28 @@ PAGES['m-dash']=()=>{
     </div>
   </div>`;
 };
+/* 工作台·今日待办（12-09）：售后工单申诉 + 退货申诉，商家每天进来先处理，过了截止就不能再申诉
+   · 售后工单：判商家责、未申诉未认可、24h 申诉窗口内（同 afterAppealOpen / afterMerchantOps 口径）
+   · 退货单：提货后 N 天内可申诉、还没申诉（同 retAppealOpen 口径；仓库退回申诉入口开关打开才计入）
+   · 一行一类：单数 + 最早截止时间（静态时间，不做跳秒倒计时），点「去处理」进对应列表并只看待申诉的单 */
+function todoAfterAppeal(){return (DB.afterSales||[]).filter(a=>{if(!afterAppealOpen(a))return false;if(!a.appealDeadline)a.appealDeadline=Date.now()+24*3600*1000;return a.appealDeadline>Date.now();});}
+function todoRetAppeal(){retSweep();const c=(DB.afterSales||[]).filter(retAppealOpen),w=typeof whr_appealable=='function'?whr_appealable():[];return {cust:c,wh:w,all:c.concat(w)};}
+function wpTodoCount(){return todoAfterAppeal().length+todoRetAppeal().all.length;}
+function wpTodoCard(){
+  const as=todoAfterAppeal(),rt=todoRetAppeal();
+  const firstDl=arr=>{const d=arr.filter(x=>x>0).sort((x,y)=>x-y)[0];return d?msTs(d):'';};
+  const row=(t,desc,n,dl,go)=>`<div style="display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--bd2)">
+    <div style="width:8px;height:8px;border-radius:50%;background:${n?'var(--r)':'var(--bd)'};flex-shrink:0"></div>
+    <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13.5px">${t}</div><div style="font-size:12px;color:var(--ts);margin-top:2px">${desc}</div></div>
+    <div style="text-align:right;min-width:150px">${n?`<div style="font-size:20px;font-weight:800;color:var(--r)">${n} 单</div><div style="font-size:12px;color:var(--ts)">${dl?`最早 ${dl} 截止`:'在仓的货不限时间'}</div>`:'<div style="font-size:13px;color:var(--tt)">暂无</div>'}</div>
+    <div style="width:84px;text-align:right">${n?`<button class="btn btn-p btn-sm" onclick="${go}">去处理</button>`:''}</div>
+  </div>`;
+  const n=as.length+rt.all.length;
+  return `<div class="card"><div class="card-hd"><h3>📌 今日待办</h3><span class="sub">${n?`有 <b style="color:var(--r)">${n}</b> 单要在截止前处理，过了截止不能再申诉`:'今天没有要处理的申诉'}</span></div><div class="card-bd flush">
+    ${row('售后工单待申诉','判了你的责任，不认可就申诉，认可就点「认可判责」；过了截止视为认可判责',as.length,firstDl(as.map(a=>a.appealDeadline)),"DB.asTodo=1;nav('m-aftersale',1)")}
+    ${row('退货单可申诉',`取回的货数量不对或坏了不能卖，提货后 ${DB.pickAppealDays} 天内可申诉 1 次`,rt.all.length,firstDl(rt.all.map(raPickDeadline)),rt.cust.length?"DB.retTodo=1;DB.retSrcTab='cust';DB.retStTab='';nav('m-after-return',1)":"DB.retSrcTab='wh';nav('m-after-return')")}
+  </div></div>`;
+}
 /* 工作台·常用功能（快捷入口，均跳既有模块） */
 const WP_QUICK=[
   {t:'新建商品',ic:'🥦',bg:'var(--gl)',p:'m-product'},
@@ -4386,10 +4408,13 @@ function act_unbindBank(id){const b=DB.wallet.banks.find(x=>x.id==id);if(!b||b.d
 /* ---------- 商家端：售后订单（售后管理子菜单）——判责/扣款/必关联正向订单 ---------- */
 PAGES['m-aftersale']=()=>{
   const pend=DB.afterSales.filter(a=>a.status=='pending').length;
-  return `${flowTip(`<b>售后订单</b>由客户对<b>已收货正向订单</b>发起，平台<b>四方判责</b>（商家/平台/用户/服务商）；判<b>商家责任</b>时按售后金额<b>逆向扣款</b>。每张售后订单<b>必关联一张正向订单</b>。`)}
+  // 从工作台「今日待办」进来：只看待申诉的单，可一键看全部
+  const todo=DB.asTodo?todoAfterAppeal():null;
+  const todoBar=todo?`<div class="ib ib-y" style="margin-bottom:12px;display:flex;align-items:center;gap:8px"><span class="i">📌</span><div style="flex:1">只看待申诉的售后工单（${todo.length} 单），过了截止视为认可判责。</div><button class="btn btn-link" onclick="DB.asTodo=0;render()">看全部 →</button></div>`:'';
+  return `${todoBar}${flowTip(`<b>售后订单</b>由客户对<b>已收货正向订单</b>发起，平台<b>四方判责</b>（商家/平台/用户/服务商）；判<b>商家责任</b>时按售后金额<b>逆向扣款</b>。每张售后订单<b>必关联一张正向订单</b>。`)}
   <div class="card"><div class="card-hd"><h3>售后订单</h3><span class="sub">仅「已收货」订单可发起（已完成不可售后）· 待平台判责 ${pend} · 补货 ${DB.afterSales.filter(a=>a.type=='补货').length} · 共 ${DB.afterSales.length}</span></div><div class="card-bd flush"><div style="overflow-x:auto"><table>
     <thead><tr><th>工单号</th><th>退款单号</th><th>客户/订单</th><th>类型</th><th>商品/原因</th><th>金额</th><th>判责/状态</th><th>操作</th></tr></thead><tbody>
-    ${DB.afterSales.map((a,i)=>`<tr>
+    ${DB.afterSales.map((a,i)=>todo&&!todo.includes(a)?'':`<tr>
       <td class="mono" style="white-space:nowrap">${a.id}</td><td class="mono" style="white-space:nowrap">${refundNoCell(a)}</td><td>${ord_mask(a.client)}<div class="mono" style="font-size:12px;color:var(--ts)">${a.order}</div></td>
       <td><span class="tag ${afterTypeTone(a.type)}" style="font-size:11px">${a.type}</span></td>
       <td style="max-width:200px;white-space:normal">${a.item}<div style="font-size:12px;color:var(--ts)">${a.reason}</div></td>
@@ -4608,20 +4633,21 @@ PAGES['m-after-return']=()=>{
   const rf=DB.retF||{},stK=DB.retStTab||'';
   const kw=DB.afterSales.filter(a=>a.type=='退货退款'&&a.returnStatus)
     .filter(a=>(!rf.no||('TH-'+a.id.slice(-6)).toLowerCase().includes(rf.no.toLowerCase()))&&(!rf.suit||a.id.toLowerCase().includes(rf.suit.toLowerCase())));
-  const rs=kw.filter(a=>!stK||a.returnStatus==stK);
+  const rs=kw.filter(a=>(!stK||a.returnStatus==stK)&&(!DB.retTodo||retAppealOpen(a)));   // retTodo：从工作台「今日待办」进来只看可申诉的
   const stTag=retStTag;
   const EN=`onkeydown="if(event.key=='Enter')retFQuery()"`;
   const filterBar=`<div class="card" style="margin-bottom:14px"><div class="card-bd" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 16px">
     <input id="rf-no" value="${rf.no||''}" placeholder="退货单号" style="width:200px" ${EN}>
     <input id="rf-suit" value="${rf.suit||''}" placeholder="工单号" style="width:200px" ${EN}>
-    <button class="btn btn-p btn-sm" onclick="retFQuery()">查询</button><button class="btn btn-o btn-sm" onclick="DB.retF={};DB.retStTab='';render()">重置</button>
+    <button class="btn btn-p btn-sm" onclick="retFQuery()">查询</button><button class="btn btn-o btn-sm" onclick="DB.retF={};DB.retStTab='';DB.retTodo=0;render()">重置</button>
   </div></div>`;
   const RET_TABS=['','待仓库入库','待提货','部分提货','已提货','无法取回','逾期未提','已取消'];
   const stTabs=`<div class="tabs" style="margin:0 16px">${RET_TABS.map(k=>{const n=k?kw.filter(a=>a.returnStatus==k).length:kw.length;
     return `<div class="tab ${stK==k?'active':''}" onclick="DB.retStTab='${k}';render()">${k||'全部'}${n?`<span class="tb" style="background:var(--bd2);color:var(--ts)">${n}</span>`:''}</div>`;}).join('')}</div>${retStDescBar(stK)}`;
   const rows=rs.map(a=>{const i=DB.afterSales.indexOf(a);
     return `<tr><td class="mono" style="white-space:nowrap">TH-${a.id.slice(-6)}</td><td style="white-space:nowrap">${ord_mask(a.client)}</td><td class="mono" style="white-space:nowrap">${a.order}</td><td>${retItemsCell(a)}${retHasGift(a)?` <span class="tag t-pp" style="font-size:10px" title="本退货单含满赠赠品，赠品随退货一起退回，需一并提走">含赠品</span>`:''}</td><td style="text-align:right">${retQtyCell(a)}</td><td style="text-align:right">${pickQtyCell(a)}</td><td style="text-align:right">${diffQtyCell(a)}</td><td style="text-align:right">${retAmtCell(a)}</td><td style="text-align:right">${diffCompCell(a)}</td><td style="font-size:12px;color:var(--ts);white-space:nowrap">${a.arriveAt||'—'}</td><td style="font-size:12px;white-space:nowrap">${pickDlCell(a)}</td><td style="font-size:12px;color:var(--ts);white-space:nowrap">${pickupCell(a)}</td><td>${stTag(a.returnStatus)}</td><td style="font-size:12px;white-space:nowrap">${retAppealCell(a)}</td><td style="font-size:12px;white-space:nowrap">${apDlCell(a)}</td><td style="white-space:nowrap"><button class="btn btn-o btn-sm" onclick="act_afterDetail(${i})">详情</button>${a.returnStatus=='待提货'?` <button class="btn btn-p btn-sm" onclick="retShowCode(${i})">提货码</button>`:''}${retAppealOpen(a)?` <button class="btn btn-o btn-sm" onclick="act_retAppeal(${i})">申诉</button>`:''}</td></tr>`;}).join('');
-  return srcTabs+filterBar+`${flowTip(`<b>退货退款</b>判责后生成退货单，三方货物到平台仓<b>不入库、仅暂存</b>。状态：<b>待仓库入库</b> → <b>待提货</b>（仓库确认到货，到仓后 <b>${DB.pickupDays} 天</b>内来提）→ 提货后 <b>已提货</b>（拿全了）/ <b>部分提货</b>（少拿了，差异直接赔付）/ <b>无法取回</b>（大仓超时未入库或一件没拿到，整单直接赔付、不走申诉）；超过提货期限没来提为 <b>逾期未提</b>，责任在你，不赔付。赔付按原订单你应得的钱算，平台推送后随结算单打给你。已提货、部分提货后 <b>${DB.pickAppealDays} 天</b>内，取回的货数量不对或坏了不能卖，可以申诉 1 次。`)}
+  const todoBar=DB.retTodo?`<div class="ib ib-y" style="margin-bottom:12px;display:flex;align-items:center;gap:8px"><span class="i">📌</span><div style="flex:1">只看还能申诉的退货单（${rs.length} 单），过了申诉截止不能再申诉。</div><button class="btn btn-link" onclick="DB.retTodo=0;render()">看全部 →</button></div>`:'';
+  return srcTabs+todoBar+filterBar+`${flowTip(`<b>退货退款</b>判责后生成退货单，三方货物到平台仓<b>不入库、仅暂存</b>。状态：<b>待仓库入库</b> → <b>待提货</b>（仓库确认到货，到仓后 <b>${DB.pickupDays} 天</b>内来提）→ 提货后 <b>已提货</b>（拿全了）/ <b>部分提货</b>（少拿了，差异直接赔付）/ <b>无法取回</b>（大仓超时未入库或一件没拿到，整单直接赔付、不走申诉）；超过提货期限没来提为 <b>逾期未提</b>，责任在你，不赔付。赔付按原订单你应得的钱算，平台推送后随结算单打给你。已提货、部分提货后 <b>${DB.pickAppealDays} 天</b>内，取回的货数量不对或坏了不能卖，可以申诉 1 次。`)}
   <div class="card"><div class="card-hd"><h3>客户退货</h3><span class="sub">客户售后「退货退款」判责后到仓暂存，商家凭提货码自提（商家只读 · 仓库确认）</span></div>${stTabs}<div class="card-bd flush">${rs.length?`<div style="overflow-x:auto"><table><thead><tr><th>退货单号</th><th>客户</th><th>正向订单号</th><th>退货商品</th><th style="text-align:right">应取回数量</th><th style="text-align:right">实际取回数量</th><th style="text-align:right">差异数量</th><th style="text-align:right">退货金额</th><th style="text-align:right">赔付金额</th><th>到仓时间</th><th>提货截止</th><th>提货时间</th><th>状态</th><th>申诉状态</th><th>申诉截止</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table></div>`:((rf.no||rf.suit||stK)?`<div class="empty"><div class="e-ic">🔍</div><div class="e-t">没有${stK?'「'+stK+'」的':'符合条件的'}退货单</div><div class="e-s">换个单号或状态试试，或点「重置」</div></div>`:'<div class="empty"><div class="e-ic">📦</div><div class="e-t">暂无退货单</div><div class="e-s">退货退款售后单判责后会在此生成退货单，管理到仓提货</div></div>')}</div></div>`;
 };
 function retFQuery(){const v=id=>(document.getElementById(id).value||'').trim();DB.retF={no:v('rf-no'),suit:v('rf-suit')};render();}

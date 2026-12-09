@@ -371,7 +371,10 @@ function renderList(container){
     container.querySelectorAll('#tabs .tb').forEach(x=>x.classList.remove('on'));
     t.classList.add('on');draw(t.dataset.k);
   });
-  draw('pending');
+  // 从工作台「今日待办」进来直接落在「可申诉」Tab
+  const t0=AF_START||'pending';AF_START='';
+  container.querySelectorAll('#tabs .tb').forEach(x=>x.classList.toggle('on',x.dataset.k===t0));
+  draw(t0);
 }
 
 /* ========== B 判责详情 ========== */
@@ -574,13 +577,16 @@ function openBlacklist(){
   pushPage({title:'黑名单',body:`<div class="empty"><div class="ei">${svg('user')}</div><h4>暂无黑名单客户</h4><p>对存在恶意客诉的客户，可在售后处理中加入黑名单</p></div>`});
 }
 
-function openAfter(){
+let AF_START='';
+function openAfter(tab){AF_START=typeof tab==='string'?tab:'';
   pushPage({title:'售后管理',right:'黑名单',body:'<div id="as-root"></div>',
     mount:(p)=>{renderList(p.querySelector('#as-root'));const nr=p.querySelector('#nr');if(nr)nr.onclick=openBlacklist;}});
 }
 
 window.FM_MOD=window.FM_MOD||{};
 window.FM_MOD.after=openAfter;
+/* 工作台「今日待办」：可申诉的售后工单（判商家责、未申诉未认可、24h 窗口内），截止 = 现在 + 剩余时间 */
+window.FM_MOD.afterAppealTodo=()=>(DATA.appeal||[]).filter(d=>d.countdown&&!d.accepted).map(d=>{const m=d.countdown.match(/(\d+)天(\d+)时(\d+)分/);return {d,dl:m?Date.now()+((+m[1]*24+ +m[2])*60+ +m[3])*60000:0};});
 // 订单详情 → 售后详情：按订单号取关联售后单（去重），按售后单号打开详情
 function afterOfOrder(oid){const seen={};return Object.values(DATA).flat().filter(d=>d.oid===oid&&!seen[d.orderNo]&&(seen[d.orderNo]=1));}
 window.FM_MOD.afterOfOrder=afterOfOrder;

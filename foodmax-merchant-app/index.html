@@ -384,6 +384,24 @@ window.homeCustom=()=>{const r=HD_RANGE;const m=document.createElement('div');m.
   const close=()=>m.remove();m.querySelector('.cancel').onclick=close;m.onclick=e=>{if(e.target===m)close();};
   m.querySelector('.ok').onclick=()=>{const f=m.querySelector('#hd-from').value,t=m.querySelector('#hd-to').value;
     if(!f||!t||Date.parse(f)>Date.parse(t)){toast('请选择有效日期区间');return;}HD_RANGE={from:f,to:t};HD_PERIOD='custom';close();renderHome();};};
+/* 工作台·今日待办（12-09，与 PC wpTodoCard 同口径）：售后工单待申诉 + 退货单可申诉，商家每天先处理；
+   单数 + 最早截止时间（静态时间，不跳秒）；点一行进对应列表并只看待申诉的单；模块未加载完时不显示 */
+function homeTodo(){
+  const M=window.FM_MOD||{};if(!M.afterAppealTodo||!M.retAppealTodo)return '';
+  const as=M.afterAppealTodo(),rt=M.retAppealTodo(),n=as.length+rt.all.length;
+  const pad=x=>(''+x).padStart(2,'0'),fmt=ms=>{const d=new Date(ms);return `${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;};
+  const first=arr=>{const d=arr.filter(x=>x>0).sort((a,b)=>a-b)[0];return d?fmt(d):'';};
+  const row=(k,t,desc,c,dl,last)=>`<div ${c?`data-todo="${k}"`:''} style="display:flex;align-items:center;gap:12px;min-height:60px;padding:12px 4px;${last?'':'border-bottom:1px solid var(--line);'}${c?'cursor:pointer':''}">
+    <span style="width:8px;height:8px;border-radius:50%;flex:none;background:${c?'var(--red)':'var(--line)'}"></span>
+    <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:700;color:#27433A">${t}</div><div style="font-size:12.5px;color:var(--sub);margin-top:3px;line-height:1.5">${c?(dl?`最早 ${dl} 截止`:'在仓的货不限时间'):desc}</div></div>
+    ${c?`<span style="font-size:20px;font-weight:800;color:var(--red);white-space:nowrap">${c}<span style="font-size:12.5px;font-weight:600;margin-left:2px">单</span></span>${svg('arrow','style="width:16px;height:16px;stroke:var(--sub)"')}`:'<span style="font-size:13px;color:var(--sub)">暂无</span>'}
+  </div>`;
+  const dlRet=rt.all.map(g=>M.raDeadline?M.raDeadline(g):0);
+  return `<div class="block" style="margin-top:16px;padding-bottom:6px"><div class="bhead" style="margin-bottom:4px"><span class="h">今日待办</span><span class="more">${n?`<b style="color:var(--red)">${n}</b> 单要在截止前处理`:'今天没有要处理的申诉'}</span></div>
+    ${row('after','售后工单待申诉','判了你的责任，不认可就申诉，过了截止视为认可判责',as.length,first(as.map(x=>x.dl)))}
+    ${row(rt.cust.length?'ret':'whr','退货单可申诉','取回的货数量不对或坏了不能卖，提货后几天内可申诉 1 次',rt.all.length,first(dlRet),1)}
+  </div>`;
+}
 function renderHome(){
   const hd=homeDash();
   const tiles=TILES.filter(t=>!t.when||t.when()).map(t=>`<div class="gi" data-k="${t.k}" data-l="${t.l}"><div class="tile" style="background:${t.bg}">${svg(t.ic,`style="stroke:${t.st}"`)}</div><span class="gl">${t.l}</span>${(typeof t.badge==='function'?t.badge():t.badge)?`<span class="bdg ${t.amber?'amber':''}">${typeof t.badge==='function'?t.badge():t.badge}</span>`:''}${t.dot?'<span class="bdg" style="padding:0;width:8px;height:8px;border-radius:50%;margin-left:12px"></span>':''}</div>`).join('');
@@ -405,12 +423,14 @@ function renderHome(){
         <div class="m"><div class="v"><span class="u">S$</span>${hd.avg}</div><div class="k">客单价</div></div>
         <div class="m"><div class="v">${hd.cover}<span class="u">%</span></div><div class="k">动销覆盖</div></div>
       </div></div>
+    ${homeTodo()}
     <div class="block" style="margin-top:16px"><div class="bhead"><span class="h">经营工具</span></div><div class="grid" id="g">${tiles}</div></div>
     <div class="block flush"><div class="bhead"><span class="h">送货管理</span><span class="more">全部 ›</span></div><div class="deliver" id="d">${deliver}</div></div>
     <div class="growth"><div class="gt">商家成长中心</div><h4>完成本周任务，解锁更多平台权益</h4>
       <div class="chips"><span>流量加权</span><span>客服绿色通道</span><span>严选标</span><span>品控绿通</span></div></div>
     <div style="height:8px"></div></div>`;
   document.querySelectorAll('#g .gi,#d .di').forEach(g=>g.onclick=()=>openModule(g.dataset.k,g.dataset.l));
+  document.querySelectorAll('#v-home [data-todo]').forEach(r=>r.onclick=()=>{const k=r.dataset.todo,M=window.FM_MOD||{};if(k==='after'&&M.after)M.after('appeal');else if(M.return)M.return(k==='whr'?'whr':1);});
   const bell=document.querySelector('#v-home .hm-bell');
   if(bell)bell.onclick=()=>window.FM_MESSAGE&&window.FM_MESSAGE();
 }
@@ -442,7 +462,7 @@ renderHome();
 <script src="label.js?v=20261120a"></script>
 <script src="shortage.js?v=20261027f"></script>
 <script src="weigh.js"></script>
-<script src="after.js?v=20261014"></script>
+<script src="after.js?v=20261209a"></script>
 <script src="invoice.js?v=20261027a"></script>
 <script src="analysis.js"></script>
 <script src="ticket.js"></script>
@@ -453,7 +473,7 @@ renderHome();
 <script src="settle.js?v=20261116a"></script>
 <script src="replen.js?v=20261105f"></script>
 <script src="biz.js"></script>
-<script src="deliver.js?v=20261207g"></script>
+<script src="deliver.js?v=20261209a"></script>
 <script src="retcomp.js?v=20261116d"></script>
 <script src="pickfee.js?v=20261030p1"></script>
 <script src="message.js?v=20260908a"></script>

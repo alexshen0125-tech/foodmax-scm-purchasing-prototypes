@@ -1303,7 +1303,7 @@ function openWhrPhotos(no,sku){
     <div style="margin:12px 16px;font-size:12.5px;color:var(--sub)">${r.name} · ${r.type} ${r.qty}${r.unit} · 存放 ${r.warehouse} · <span style="font-family:monospace">${r.slot}</span>（专属虚拟库位，不计入正常库存）</div>`});
 }
 
-function openReturn(){
+function openReturn(todo){
   pushPage({title:'退货单',body:`
     <div class="iv-seg" id="rt-seg" style="display:flex;gap:6px;background:var(--muted);border-radius:14px;margin:10px 16px 4px;padding:4px">
       <span class="s on" data-s="cust" style="flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;font-size:14.5px;font-weight:700;color:var(--emerald-2);border-radius:11px;background:#fff;box-shadow:var(--sh-sm);cursor:pointer">客户退货</span>
@@ -1357,6 +1357,9 @@ function openReturn(){
         // 状态说明块：底色随状态色（与 PC .ib 同口径），线性图标 + 状态名加粗
         const TONE={'待仓库入库':['var(--muted)','var(--sub)'],'待提货':['#E1EBFF','#2563EB'],'部分提货':['var(--amber-soft)','#B45309'],'已提货':['var(--mint-soft)','var(--emerald-2)'],'无法取回':['var(--red-soft)','var(--red)'],'逾期未提':['var(--muted)','var(--sub)'],'已取消':['var(--muted)','var(--sub)']};
         const IC={'待仓库入库':'<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/>','待提货':'<path d="M4 8l8-4 8 4v8l-8 4-8-4V8Z"/><path d="M4 8l8 4 8-4M12 20v-8"/>','部分提货':'<path d="M4 8l8-4 8 4v8l-8 4-8-4V8Z"/><path d="M9 13h6"/>','已提货':'<circle cx="12" cy="12" r="8"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/>','无法取回':'<path d="M12 4l9 16H3L12 4Z"/><path d="M12 10v4M12 17h.01"/>','逾期未提':'<circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 1.8"/>','已取消':'<circle cx="12" cy="12" r="8"/><path d="M9 9l6 6M15 9l-6 6"/>'};
+        if(cur==='appeal'){tip.style.cssText='display:flex;gap:10px;align-items:center;margin:10px 16px 2px;padding:12px 14px;border-radius:12px;font-size:13px;line-height:1.6;background:var(--amber-soft);color:#B45309';
+          tip.innerHTML=`<div style="flex:1">只看还能申诉的退货单（${RETURN.filter(raOpen).length} 单），过了申诉截止不能再申诉。</div><span id="rt-all" style="min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--emerald-2);cursor:pointer;white-space:nowrap">看全部 ›</span>`;
+          tip.querySelector('#rt-all').onclick=()=>{cur='all';drawTabs();draw(cur);};return;}
         const c=TONE[cur];
         if(!RT_DESC[cur]){tip.style.display='none';return;}
         tip.style.cssText=`display:flex;gap:10px;align-items:flex-start;margin:10px 16px 2px;padding:12px 14px;border-radius:12px;font-size:13px;line-height:1.6;background:${c[0]};color:${c[1]}`;
@@ -1364,7 +1367,7 @@ function openReturn(){
       const draw=(t)=>{
         list.innerHTML=skel(2);
         setTimeout(()=>{
-          retSweep();const data=t==='all'?RETURN:RETURN.filter(g=>g.st===t);
+          retSweep();const data=t==='all'?RETURN:t==='appeal'?RETURN.filter(raOpen):RETURN.filter(g=>g.st===t);   /* appeal：工作台「今日待办」进来只看可申诉 */
           if(!data.length){list.innerHTML=`<div class="empty"><div class="ei">${svg('refund')}</div><h4>暂无${t==='all'?'':t}退货单</h4><p>退货退款售后单判责后会在此展示到仓提货进度</p></div>`;return;}
           list.innerHTML=data.map(returnCard).join('');
           list.querySelectorAll('[data-rno]').forEach(e=>e.onclick=()=>openReturnDetail(e.dataset.rno));
@@ -1372,9 +1375,10 @@ function openReturn(){
           list.querySelectorAll('[data-code]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();showPickCode(RETURN.find(x=>x.no===e.dataset.code));});
         },420);
       };
-      let cur='all';
+      let cur=todo===1&&RETURN.some(raOpen)?'appeal':'all';
       window._rtRedraw=()=>draw(cur);
-      draw('all');
+      draw(cur);
+      if(todo==='whr'){const w=p.querySelector('#rt-seg [data-s="whr"]');if(w)w.click();}
       drawTabs();
       p.querySelectorAll('.dl-drop').forEach(d=>d.onclick=()=>sheet([{label:d.dataset.f==='ware'?'裕廊DC':'客退退货单',onClick:()=>toast('已筛选')},{label:d.dataset.f==='ware'?'兀兰DC':'报损退货单',onClick:()=>toast('已筛选')}]));
     }});
@@ -1397,6 +1401,9 @@ window.FM_MOD.retCompSrc=()=>{
   return out;
 };
 window.FM_MOD.raKindLabel=raKindLabel;
+/* 工作台「今日待办」：还能申诉的退货单（客户退货 + 仓库退回，后者开关打开才有），口径同 raOpen */
+window.FM_MOD.retAppealTodo=()=>{retSweep();const c=RETURN.filter(raOpen),w=whrGroups().map(g=>whrAdapter(g.no)).filter(a=>a&&raOpen(a));return {cust:c,wh:w,all:c.concat(w)};};
+window.FM_MOD.raDeadline=raDeadline;
 // 金刚区「退货单」磁贴角标 = 客户退货待提货单数 + 仓库退回待取回项数（与 PC 侧栏角标同源同口径）
 window.FM_MOD.returnBadge=()=>RETURN.filter(g=>g.st==='待提货').length+(window.FM.DB.whReturns||[]).filter(r=>r.status==='待取回').length;
 })();
