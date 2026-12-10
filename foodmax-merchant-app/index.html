@@ -306,6 +306,7 @@ const DB={
     {id:'#SG20260701015',client:'聚宝楼',orderDate:'2026-06-30',deliver:'07-01',window:'06:00~10:00',warehouse:'兀兰DC',amt:68.50,discount:0,lines:[{sku:'SKU8813',name:'芥蓝',qty:2,unit:'件',spec:'10kg/件',price:32.50,acts:['GF261103']},{sku:'SKU8802',name:'白菜',qty:1,unit:'件',spec:'1kg/件',price:3.50,gift:{kind:'单品满赠',name:'芥蓝满 2 件送白菜 1 件',rule:{buy:2,get:1,max:1},act:'GF261103'}}],status:'received',labels:[],pickId:'',deliveryId:''},
     // 锁价采购订单（2026-12-09，与 PC 同源）：Foodmax 向本店采购，和销售订单合在一个列表、按「订单类型」区分；单价=采购单价，不收平台服务费，作业/送货同销售订单
     {id:'#PA20260701001',otype:'po',client:'Foodmax',orderDate:'2026-07-01',deliver:'07-01',window:'06:00~10:00',warehouse:'裕廊DC',amt:144.00,discount:0,lines:[{sku:'SKU8801',name:'小棠菜',qty:12,unit:'件',spec:'1kg/件',price:8.00},{sku:'SKU8803',name:'菠菜',qty:10,unit:'件',spec:'1kg/件',price:4.80}],status:'pending',labels:[],pickId:'',deliveryId:''},
+    {id:'#PA20260627001',otype:'po',client:'Foodmax',orderDate:'2026-06-27',deliver:'06-28',window:'06:00~10:00',warehouse:'裕廊DC',amt:225.00,discount:0,lines:[{sku:'SKU8801',name:'小棠菜',qty:20,unit:'件',spec:'1kg/件',price:8.00},{sku:'SKU8805',name:'菜心',qty:10,unit:'件',spec:'1kg/件',price:6.50}],status:'received',labels:[],pickId:'',deliveryId:'',note:''},   // 有退供单（与 PC 同源）
     {id:'#PA20260701002',otype:'po',client:'Foodmax',orderDate:'2026-07-01',deliver:'07-01',window:'06:00~10:00',warehouse:'兀兰DC',amt:96.00,discount:0,lines:[{sku:'SKU8802',name:'白菜',qty:30,unit:'件',spec:'1kg/件',price:3.20}],status:'pending',labels:[],pickId:'',deliveryId:''},
     {id:'#SG20260615004',client:'新味坊',orderDate:'2026-06-15',deliver:'06-15',window:'06:00~10:00',warehouse:'大巴窑DC',amt:140.00,discount:0,lines:[{sku:'SKU8802',name:'白菜',qty:40,unit:'件',spec:'1kg/件',price:3.50}],status:'pending',labels:[],pickId:'',deliveryId:''},
     // 饮料订单（含 BCRS 押金）：行项带 bcrsContainers=该售卖单位容器数，行押金=件数×容器数×0.10（椰子水 24瓶/箱→10×24×0.1=24、1瓶→20×1×0.1=2）
@@ -463,7 +464,7 @@ renderHome();
 </script>
 <script src="goods.js?v=20260923s"></script>
 <script src="stock.js?v=20260811k"></script>
-<script src="order.js?v=20261014"></script>
+<script src="order.js?v=20261210a"></script>
 <script src="pick.js"></script>
 <script src="label.js?v=20261120a"></script>
 <script src="shortage.js?v=20261209x"></script>
@@ -479,7 +480,7 @@ renderHome();
 <script src="settle.js?v=20261116a"></script>
 <script src="replen.js?v=20261209y"></script>
 <script src="biz.js"></script>
-<script src="deliver.js?v=20261209x"></script>
+<script src="deliver.js?v=20261210a"></script>
 <script src="retcomp.js?v=20261116d"></script>
 <script src="pickfee.js?v=20261030p1"></script>
 <script src="message.js?v=20260908a"></script>

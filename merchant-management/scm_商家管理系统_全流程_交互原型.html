@@ -761,6 +761,7 @@ const DB = {
     //   与销售订单合在一个列表、靠「订单类型」区分；买方=Foodmax，单价=本店采购单价，按采购价结算货款、不收平台服务费、无商家补贴/平台补贴；
     //   作业同销售订单：进同一张备货单、合进同一张送货单，仓库按采购单↔客户主单映射分拣给真实客户
     {id:'#PA20260630001',otype:'po',client:'Foodmax',orderTime:'06-30 12:40',deliver:'07-01',deliverWindow:'06:00~10:00',warehouse:'裕廊DC',amt:144.00,discount:0,lines:[{sku:'SKU8801',name:'小棠菜',qty:12,unit:'件',spec:'1kg/件',price:8.00},{sku:'SKU8803',name:'菠菜',qty:10,unit:'件',spec:'1kg/件',price:4.80}],status:'pending',labels:[],pickId:'',deliveryId:'',note:''},
+    {id:'#PA20260627001',otype:'po',client:'Foodmax',orderTime:'06-27 10:20',deliver:'06-28',deliverWindow:'06:00~10:00',warehouse:'裕廊DC',amt:225.00,discount:0,lines:[{sku:'SKU8801',name:'小棠菜',qty:20,unit:'件',spec:'1kg/件',price:8.00},{sku:'SKU8805',name:'菜心',qty:10,unit:'件',spec:'1kg/件',price:6.50}],status:'done',labels:[],pickId:'',deliveryId:'',note:''},
     {id:'#PA20260630002',otype:'po',client:'Foodmax',orderTime:'06-30 15:05',deliver:'07-01',deliverWindow:'06:00~10:00',warehouse:'兀兰DC',amt:96.00,discount:0,lines:[{sku:'SKU8802',name:'白菜',qty:30,unit:'件',spec:'1kg/件',price:3.20}],status:'pending',labels:[],pickId:'',deliveryId:'',note:''},
     {id:'#SG20260630004',client:'新味坊',contact:'吴敏',phone:'+65 8123 9920',addr:'Toa Payoh Lor 4 #01-03',orderTime:'06-29 18:30',deliver:'07-01',deliverWindow:'06:00~10:00',warehouse:'大巴窑DC',amt:140.00,discount:0,lines:[{sku:'SKU8802',name:'白菜',qty:40,unit:'件',spec:'1kg/件',price:3.50}],status:'pending',labels:[],pickId:'',deliveryId:'',note:''},
     // 饮料订单（含 BCRS 押金）：行项 bcrsContainers=该售卖规格单位容器数，行押金=件数×容器数×0.10（椰子水 24瓶/箱→10×24×0.1=24、1瓶→20×1×0.1=2）
@@ -4641,11 +4642,14 @@ function retStTag(s){return `<span class="tag ${RET_ST_TONE[s]||'t-gr'}"><span c
 PAGES['m-after-return']=()=>{
   const rt=DB.retSrcTab||'cust';
   const whrWait=(DB.whReturns||[]).filter(r=>r.status=='待取回').length;
+  const prWait=(DB.poReturns||[]).filter(r=>r.returnStatus=='待提货').length;
   const srcTabs=`<div class="tabs" style="margin-bottom:14px">
     <div class="tab ${rt=='cust'?'active':''}" onclick="DB.retSrcTab='cust';render()">客户退货</div>
     <div class="tab ${rt=='wh'?'active':''}" onclick="DB.retSrcTab='wh';render()">仓库退回${whrWait?`<span class="tb">${whrWait}</span>`:''}</div>
+    <div class="tab ${rt=='po'?'active':''}" onclick="DB.retSrcTab='po';render()">退供${prWait?`<span class="tb">${prWait}</span>`:''}</div>
   </div>`;
   if(rt=='wh') return srcTabs+(typeof deliv_whReturnContent=='function'?deliv_whReturnContent():'');
+  if(rt=='po') return srcTabs+prListContent();
   retSweep();
   // 筛选（对齐 dev /merchant-pc/aftersale/return：退货单号 / 工单号 + 查询 / 重置，点查询或回车才生效）
   // 状态由 dev 的「全部状态」下拉改成 Tab（11-16 沈亮），点 Tab 立即切换；Tab 数字 = 当前单号条件下各状态单数
@@ -4670,6 +4674,99 @@ PAGES['m-after-return']=()=>{
   <div class="card"><div class="card-hd"><h3>客户退货</h3><span class="sub">客户售后「退货退款」判责后到仓暂存，商家凭提货码自提（商家只读 · 仓库确认）</span></div>${stTabs}<div class="card-bd flush">${rs.length?`<div style="overflow-x:auto"><table><thead><tr><th>退货单号</th><th>客户</th><th>正向订单号</th><th>退货商品</th><th style="text-align:right">应取回数量</th><th style="text-align:right">实际取回数量</th><th style="text-align:right">差异数量</th><th style="text-align:right">退货金额</th><th style="text-align:right">赔付金额</th><th>到仓时间</th><th>提货截止</th><th>提货时间</th><th>状态</th><th>申诉状态</th><th>申诉截止</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table></div>`:((rf.no||rf.suit||stK)?`<div class="empty"><div class="e-ic">🔍</div><div class="e-t">没有${stK?'「'+stK+'」的':'符合条件的'}退货单</div><div class="e-s">换个单号或状态试试，或点「重置」</div></div>`:'<div class="empty"><div class="e-ic">📦</div><div class="e-t">暂无退货单</div><div class="e-s">退货退款售后单判责后会在此生成退货单，管理到仓提货</div></div>')}</div></div>`;
 };
 function retFQuery(){const v=id=>(document.getElementById(id).value||'').trim();DB.retF={no:v('rf-no'),suit:v('rf-suit')};render();}
+
+/* ---------- 退供单（12-10 沈亮定：锁价采购单的逆向，与退货单同一层级） ----------
+   客户对锁价品售后，平台判完后由 Foodmax 向本店退供：货在平台仓，商家凭提货码到仓提走，流程与「客户退货」一致
+   （待仓库入库 → 待提货 → 已提货 / 部分提货 / 无法取回 / 逾期未提），提货后 N 天内可申诉 1 次（复用退货申诉）。
+   与客户退货的区别：关联原采购单 #PA…，没有售后工单；金额按采购单价算（未税 / 含税 = 未税 × (1+GST)），走 SCM JS 结算，不进三方结算单。
+   【假设】少取回的部分、申诉成立的部分怎么算钱待定，原型只展示数量 */
+DB.poReturns=DB.poReturns||[
+  {id:'PRO20260629001',order:'#PA20260627001',reason:'客户反馈小棠菜发黄，平台判退供',type:'退货退款',returnStatus:'待提货',ware:'裕廊DC',arriveAt:relTs(-20),genAt:relTs(-30),
+   retItems:[{name:'小棠菜',sku:'SKU8801',spec:'1kg/件',unit:'件',retQty:5,pickQty:null,price:8.00}]},
+  {id:'PRO20260629002',order:'#PA20260627001',reason:'客户反馈菜心偏老，平台判退供',type:'退货退款',returnStatus:'待仓库入库',ware:'裕廊DC',arriveAt:'',genAt:relTs(-6),
+   retItems:[{name:'菜心',sku:'SKU8805',spec:'1kg/件',unit:'件',retQty:4,pickQty:null,price:6.50}]},
+  {id:'PRO20260628003',order:'#PA20260627001',reason:'客户反馈规格不符，平台判退供',type:'退货退款',returnStatus:'已提货',ware:'裕廊DC',arriveAt:relTs(-40),genAt:relTs(-50),pickupAt:relTs(-12),doneAt:relTs(-12),
+   handover:{by:'仓库 · 李明',photos:2},
+   retItems:[{name:'小棠菜',sku:'SKU8801',spec:'1kg/件',unit:'件',retQty:3,pickQty:3,price:8.00},{name:'菜心',sku:'SKU8805',spec:'1kg/件',unit:'件',retQty:2,pickQty:2,price:6.50}]},
+];
+DB.poReturns.forEach(a=>{a._po=true;a._title=a.id;a._priceLabel='采购单价(未税)';});
+function prIncl(n){return r2q(n*(1+GST_DEFAULT/100));}
+function prItemsName(a){const l=a.retItems;return l[0].name+(l.length>1?` 等${l.length}种`:'');}
+function prOrderLink(no){const i=DB.orders.findIndex(o=>o.id==no);return i<0?`<span class="mono">${no}</span>`:`<a href="javascript:void(0)" class="mono" style="color:var(--g)" onclick="closeDrawer();ord_detail(${i})">${no}</a>`;}
+function prListContent(){
+  DB.poReturns.forEach(retRecalc);
+  const f=DB.prF||{},stK=DB.prStTab||'';
+  const kw=DB.poReturns.filter(a=>(!f.no||a.id.toLowerCase().includes(f.no.toLowerCase()))&&(!f.po||a.order.toLowerCase().includes(f.po.toLowerCase())));
+  const rs=kw.filter(a=>!stK||a.returnStatus==stK);
+  const EN=`onkeydown="if(event.key=='Enter')prFQuery()"`;
+  const filterBar=`<div class="card" style="margin-bottom:14px"><div class="card-bd" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 16px">
+    <input id="pf-no" value="${f.no||''}" placeholder="退供单号" style="width:200px" ${EN}>
+    <input id="pf-po" value="${f.po||''}" placeholder="采购单号" style="width:200px" ${EN}>
+    <button class="btn btn-p btn-sm" onclick="prFQuery()">查询</button><button class="btn btn-o btn-sm" onclick="DB.prF={};DB.prStTab='';render()">重置</button>
+  </div></div>`;
+  const TABS=['','待仓库入库','待提货','部分提货','已提货','无法取回','逾期未提'];
+  const stTabs=`<div class="tabs" style="margin:0 16px">${TABS.map(k=>{const n=k?kw.filter(a=>a.returnStatus==k).length:kw.length;
+    return `<div class="tab ${stK==k?'active':''}" onclick="DB.prStTab='${k}';render()">${k||'全部'}${n?`<span class="tb" style="background:var(--bd2);color:var(--ts)">${n}</span>`:''}</div>`;}).join('')}</div>`;
+  const rows=rs.map(a=>{const i=DB.poReturns.indexOf(a),amt=retAmt(a);
+    return `<tr><td class="mono" style="white-space:nowrap">${a.id}</td><td class="mono" style="white-space:nowrap">${a.order}</td><td>${prItemsName(a)}</td><td style="text-align:right">${retQtyCell(a)}</td><td style="text-align:right">${pickQtyCell(a)}</td><td style="text-align:right">${diffQtyCell(a)}</td><td style="text-align:right">${money(amt)}</td><td style="text-align:right">${money(prIncl(amt))}</td><td style="font-size:12px;color:var(--ts);white-space:nowrap">${a.arriveAt||'—'}</td><td style="font-size:12px;white-space:nowrap">${pickDlCell(a)}</td><td style="font-size:12px;color:var(--ts);white-space:nowrap">${pickupCell(a)}</td><td>${retStTag(a.returnStatus)}</td><td style="font-size:12px;white-space:nowrap">${retAppealCell(a)}</td><td style="font-size:12px;white-space:nowrap">${apDlCell(a)}</td><td style="white-space:nowrap"><button class="btn btn-o btn-sm" onclick="prDetail(${i})">详情</button>${a.returnStatus=='待提货'?` <button class="btn btn-p btn-sm" onclick="prShowCode(${i})">提货码</button>`:''}${retAppealOpen(a)?` <button class="btn btn-o btn-sm" onclick="prAppeal(${i})">申诉</button>`:''}</td></tr>`;}).join('');
+  return filterBar+`<div class="card"><div class="card-hd"><h3>退供</h3><span class="sub">采购订单的退货，货在平台仓，凭提货码到仓提走</span></div>${stTabs}<div class="card-bd flush">${rs.length?`<div style="overflow-x:auto"><table><thead><tr><th>退供单号</th><th>采购单号</th><th>退供商品</th><th style="text-align:right">应取回数量</th><th style="text-align:right">实际取回数量</th><th style="text-align:right">差异数量</th><th style="text-align:right">退供金额(未税)</th><th style="text-align:right">退供金额(含税)</th><th>到仓时间</th><th>提货截止</th><th>提货时间</th><th>状态</th><th>申诉状态</th><th>申诉截止</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    :`<div class="empty"><div class="e-ic">📦</div><div class="e-t">${(f.no||f.po||stK)?'没有符合条件的退供单':'暂无退供单'}</div><div class="e-s">${(f.no||f.po||stK)?'换个单号或状态试试，或点「重置」':'采购订单发生退货时会在此生成退供单'}</div></div>`}</div></div>`;
+}
+function prFQuery(){const v=id=>(document.getElementById(id).value||'').trim();DB.prF={no:v('pf-no'),po:v('pf-po')};render();}
+function prAppeal(i){const a=DB.poReturns[i];if(!retAppealOpen(a))return toast('该单不能申诉','err');DB._ra={t:a,photo:false,busy:false};raModal();}
+function prShowCode(i){const a=DB.poReturns[i],code=retPickCode(a),d=retPickDeadline(a),wh=a.ware;
+  modalWide(`<div class="mc-hd"><h3>提货码 · ${a.id}</h3><p>${wh} · 到仓后出示给仓库扫码</p><button class="mc-x" onclick="closeModal()">×</button></div>
+    <div style="display:grid;grid-template-columns:auto 1fr">
+      <div style="display:flex;flex-direction:column;align-items:center;padding:24px 28px;border-right:1px solid var(--bd2)">
+        <div style="background:#fff;border:1px solid var(--bd);border-radius:12px;padding:14px">${qrSvg(a.id+'|'+code,180)}</div>
+        <div style="font-size:12px;color:var(--ts);margin-top:12px">扫不出来时让仓库手输</div>
+        <div class="mono" style="font-size:28px;font-weight:800;letter-spacing:7px;margin-top:2px">${code}</div>
+        ${d?`<div style="margin-top:6px;font-size:12.5px;color:var(--y);text-align:center;max-width:230px">提货截止 ${msTs(d)}<br>（剩 ${remainTxt(d-Date.now())}）</div>`:''}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:18px;padding:24px;min-width:0">
+        <div><div style="font-size:12px;color:var(--ts);margin-bottom:4px">应取回商品 · ${a.retItems.length} 种</div>${a.retItems.map(x=>`<div style="display:flex;justify-content:space-between;gap:16px;padding:8px 12px;background:var(--bd2);border-radius:8px;margin-top:6px;font-size:13px"><span>${x.name}</span><b class="mono" style="font-size:14px">${x.retQty} ${x.unit||''}</b></div>`).join('')}</div>
+        ${typeof dcContacts=='function'?dcContacts(wh):''}
+      </div>
+    </div>
+    <div class="mc-ft"><button class="btn btn-o" onclick="closeModal()">关闭</button></div>`);}
+// 原型演示：仓库确认到货 / 扫码提货（全部取回）
+function prDemo(i,k){const a=DB.poReturns[i];
+  if(k=='arrive'){a.returnStatus='待提货';a.arriveAt=ts();a.pickDl=0;}
+  else{a.retItems.forEach(x=>x.pickQty=x.retQty);a.pickupAt=ts();a.handover={by:'仓库 · 李明',photos:2};retSettle(a,ts());}
+  render();prDetail(i);}
+function prDetail(i){const a=DB.poReturns[i];retRecalc(a);
+  const kv=(k,v)=>`<div style="min-width:0"><div style="font-size:12px;color:var(--ts);margin-bottom:4px">${k}</div><div style="font-size:13.5px;color:var(--tp);font-weight:500;word-break:break-word">${v||'—'}</div></div>`;
+  const sec=t=>`<div style="display:flex;align-items:center;gap:10px;margin:2px 0 14px"><span style="width:4px;height:16px;background:var(--g);border-radius:2px"></span><h3 style="font-size:14.5px;font-weight:700">${t}</h3></div>`;
+  const pd=a.returnStatus=='待提货'?retPickDeadline(a):0,ad=retAppealWin(a)?raPickDeadline(a):0,amt=retAmt(a),apQ=retApQ(a);
+  const ops=[];
+  if(a.returnStatus=='待仓库入库')ops.push(`<button class="btn btn-link btn-sm" onclick="prDemo(${i},'arrive')">（模拟仓库）确认到货</button>`);
+  if(a.returnStatus=='待提货'){ops.push(`<button class="btn btn-link btn-sm" onclick="prDemo(${i},'pick')">（模拟仓库）扫码提货</button>`);ops.push(`<button class="btn btn-p" onclick="prShowCode(${i})">提货码</button>`);}
+  if(retAppealOpen(a))ops.push(`<button class="btn btn-p" onclick="prAppeal(${i})">申诉</button>`);
+  drawer(`<div class="drawer-hd"><div><h3>${a.id} · 退供单</h3><div style="font-size:12.5px;color:var(--ts);margin-top:2px">Foodmax · 生成 ${a.genAt}</div></div><span class="x" onclick="closeDrawer()">×</span></div>
+  <div class="drawer-bd">
+    <div class="row" style="gap:8px;margin-bottom:16px">${retStTag(a.returnStatus)}</div>
+    ${sec('单据信息')}
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px 24px;margin-bottom:14px">
+      ${kv('退供单号',`<span class="mono">${a.id}</span>`)}
+      ${kv('采购单号',prOrderLink(a.order))}
+      ${kv('采购方','Foodmax')}
+      ${kv('存放仓库',a.ware)}
+      ${kv('到仓时间',a.arriveAt||'—')}
+      ${kv('提货截止',pd?`${msTs(pd)}<span style="color:var(--y);font-weight:400;margin-left:6px">剩 ${remainTxt(pd-Date.now())}</span>`:'—')}
+      ${kv('提货时间',pickupCell(a))}
+      ${kv('申诉截止',ad?`${msTs(ad)}<span style="color:var(--g);font-weight:400;margin-left:6px">剩 ${remainTxt(ad-Date.now())}</span>`:'—')}
+    </div>
+    <div style="margin-bottom:20px">${kv('退供原因',a.reason)}</div>
+    ${sec('退供明细')}
+    <div style="overflow-x:auto;margin-bottom:20px"><table style="white-space:nowrap">
+      <thead><tr><th>商品</th><th style="text-align:right">应取回数量</th><th style="text-align:right">实际取回数量</th><th style="text-align:right">差异数量</th>${apQ?'<th style="text-align:right">申诉数量</th>':''}<th style="text-align:right">采购单价(未税)</th><th style="text-align:right">税率</th><th style="text-align:right">退供金额(未税)</th><th style="text-align:right">退供金额(含税)</th></tr></thead><tbody>
+      ${a.retItems.map(x=>{const m=r2q(x.retQty*x.price);return `<tr><td>${x.name}<div style="font-size:11px;color:var(--ts);margin-top:2px">${x.sku} · ${x.spec}</div></td><td style="text-align:right">${retQtyCell(a,x)}</td><td style="text-align:right">${pickQtyCell(a,x)}</td><td style="text-align:right">${diffQtyCell(a,x)}</td>${apQ?`<td style="text-align:right">${apQ(x)}</td>`:''}<td style="text-align:right">${money(x.price)}</td><td style="text-align:right">${GST_DEFAULT}%</td><td style="text-align:right">${money(m)}</td><td style="text-align:right">${money(prIncl(m))}</td></tr>`;}).join('')}
+      <tr style="font-weight:700;background:var(--gl)"><td>合计</td><td style="text-align:right">${retQtyCell(a)}</td><td style="text-align:right">${pickQtyCell(a)}</td><td style="text-align:right">${diffQtyCell(a)}</td>${apQ?'<td></td>':''}<td></td><td></td><td style="text-align:right">${money(amt)}</td><td style="text-align:right">${money(prIncl(amt))}</td></tr>
+    </tbody></table></div>
+    ${retHandoverBlock(a,sec,kv)}
+    ${retAppealBlock(a)}
+  </div><div class="drawer-ft">${ops.join(' ')}<button class="btn btn-o" onclick="closeDrawer()">关闭</button></div>`);
+}
 
 /* ---------- 退货单申诉（scm_退货申诉_prd.md）：只管退回的实物，不改原售后判责、不占售后申诉的 1 次机会 ----------
    2026-10-27：所有状态都能申诉（已取消除外），不设时间窗口。三种申诉：
@@ -4743,9 +4840,9 @@ function raModal(){
   const head=goods?`<tr><th>商品</th><th>单位</th>${stCol}<th style="text-align:right">应取回数量</th><th style="text-align:right">实际取回数量</th><th style="text-align:right">申诉数量</th><th style="text-align:right">${PL}</th></tr>`:goods?`<tr><th>商品</th><th>单位</th>${stCol}<th style="text-align:right">${a._whr?'退回数量':'应取回数量'}</th>${a._whr?'':'<th style="text-align:right">差异（已直接赔付）</th>'}<th style="text-align:right">${a._whr?sysH:'系统取回'}</th><th style="text-align:right">${actH}</th><th style="text-align:right">其中坏了不能卖</th><th style="text-align:right">申诉数量</th><th style="text-align:right">${PL}</th></tr>`
     :`<tr><th>商品</th><th>单位</th><th style="text-align:right">退回数量</th><th style="text-align:right">没到仓数量</th><th style="text-align:right">${PL}</th></tr>`;
   const pend=a._pendingCount?`<div class="ib ib-y" style="margin-top:10px"><span class="i">⚠️</span><div>本条退回记录还有 <b>${a._pendingCount} 项</b>未取回。每条记录只能申诉 1 次，提交后这些商品取回时<b>不能再申诉</b>。</div></div>`:'';
-  const html=new String(`<div class="mc-hd"><h3>退货申诉 · ${a._title||'TH-'+a.id.slice(-6)}</h3><p>${retItemsName(a)} · ${a._stLabel||a.returnStatus}</p><button class="mc-x" onclick="closeModal()">×</button></div>
+  const html=new String(`<div class="mc-hd"><h3>${a._po?'退供':'退货'}申诉 · ${a._title||'TH-'+a.id.slice(-6)}</h3><p>${retItemsName(a)} · ${a._stLabel||a.returnStatus}</p><button class="mc-x" onclick="closeModal()">×</button></div>
   <div class="mc-bd">
-    <div class="ib ib-b"><span class="i">📣</span><div>${raPickDeadline(a)?`申诉截止 <b>${msTs(raPickDeadline(a))}</b>（剩 <b>${remainTxt(raPickDeadline(a)-Date.now())}</b>），过期不能再申诉。`:''}${a._whr?'每条退回记录':'每张退货单'}<b>只能申诉 1 次</b>，平台在 <b>${RA_REVIEW_H} 小时</b>内给出结果。本申诉只针对退回的货，不影响原售后单判责。${a._whr?'':'没取回的部分已经按差异自动赔付，这里只申诉<b>取回的货里有问题的部分</b>（如坏了不能卖），申诉数量不能超过实际取回数量。'}</div></div>
+    <div class="ib ib-b"><span class="i">📣</span><div>${raPickDeadline(a)?`申诉截止 <b>${msTs(raPickDeadline(a))}</b>（剩 <b>${remainTxt(raPickDeadline(a)-Date.now())}</b>），过期不能再申诉。`:''}${a._whr?'每条退回记录':(a._po?'每张退供单':'每张退货单')}<b>只能申诉 1 次</b>，平台在 <b>${RA_REVIEW_H} 小时</b>内给出结果。${a._po?'本申诉只针对退供取回的货，申诉数量不能超过实际取回数量。':`本申诉只针对退回的货，不影响原售后单判责。${a._whr?'':'没取回的部分已经按差异自动赔付，这里只申诉<b>取回的货里有问题的部分</b>（如坏了不能卖），申诉数量不能超过实际取回数量。'}`}</div></div>
     ${pend}
     <div class="fr"><label class="fl">申诉原因</label><div class="row" style="gap:8px">
       <button class="btn btn-sm ${oth?'btn-o':'btn-p'}" onclick="raSetOther(false)">${goods?'数量不对或有损坏':'货没到仓'}</button>
@@ -6449,6 +6546,7 @@ function ord_poDetail(i){const o=DB.orders[i],rej=o.status=='canceled',map={pend
       <dt>送达时间</dt><dd>${o.deliver||'—'} ${o.deliverWindow||''}</dd>
       <dt>送达仓库</dt><dd>${o.warehouse||'—'}</dd>
       ${o.deliveryId?`<dt>送货单号</dt><dd class="mono">${o.deliveryId}</dd>`:''}
+      ${(()=>{const rs=(DB.poReturns||[]).filter(r=>r.order==o.id);return rs.length?`<dt>退供单</dt><dd>${rs.map(r=>`<a href="javascript:void(0)" class="mono" style="color:var(--g)" onclick="closeDrawer();DB.retSrcTab='po';nav('m-after-return');setTimeout(()=>prDetail(${DB.poReturns.indexOf(r)}),60)">${r.id}</a>`).join('、')}</dd>`:'';})()}
     </dl></div></div>
     ${o.labels&&o.labels.length?`<div class="ib ib-b" style="margin-top:12px"><span class="i">🏷️</span>SKU 标签 ${o.labels.length} 张：${o.labels.map(p=>`<span class="mono">${p.code}</span>`).join('、')}</div>`:''}
   </div><div class="drawer-ft"><button class="btn btn-o" onclick="closeDrawer()">关闭</button></div>`);

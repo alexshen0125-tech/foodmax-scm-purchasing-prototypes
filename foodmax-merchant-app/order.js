@@ -155,6 +155,7 @@ function openDetail(o){
       <div class="odd-row"><span class="k">入库仓库</span><span>${o.warehouse}</span></div>
       ${o.pickId?`<div class="odd-row"><span class="k">备货单</span><span style="font-family:monospace">${o.pickId}</span></div>`:''}
       ${o.deliveryId?`<div class="odd-row"><span class="k">送货单</span><span style="font-family:monospace">${o.deliveryId}</span></div>`:''}
+      ${ordIsPO(o)&&window.FM_MOD.poRetOf&&window.FM_MOD.poRetOf(o.id).length?`<div class="odd-row"><span class="k" style="white-space:nowrap">退供单</span><span>${window.FM_MOD.poRetOf(o.id).map(g=>`<a class="asno" onclick="window.FM_MOD.poRetDetail('${g.no}')">${g.no}</a>`).join('')}</span></div>`:''}
       ${aftersOf(o).length?`<div class="odd-row"><span class="k">售后单号</span><span>${aftersOf(o).map(d=>`<a class="asno" onclick="window.FM_MOD.afterDetailByNo('${d.orderNo}')">${d.orderNo}</a>`).join('')}</span></div>`:''}
     </div>
     ${ordIsPO(o)?`<div class="odd-sec">金额</div>
