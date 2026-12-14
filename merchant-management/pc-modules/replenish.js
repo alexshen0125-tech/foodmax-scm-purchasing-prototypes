@@ -24,7 +24,7 @@
 (function(){
 
 /* ================= 平台可配：缺货罚款标准（全平台统一单值） ================= */
-DB.replCfg = DB.replCfg || { finePerUnit: 40 };   // 缺货罚款 SGD/件，全平台统一，不分商家/品类/site
+DB.replCfg = DB.replCfg || { finePerUnit: 40, appealDays: 3 };   // appealDays：罚款单生成后 N 天内商家可申诉（1~30，默认 3），截止时间在生成罚款单时写入   // 缺货罚款 SGD/件，全平台统一，不分商家/品类/site
 window.replFineRate = function(){ return DB.replCfg.finePerUnit; };
 
 /* ================= 演示数据（挂 DB，跨 render 持久） ================= */
@@ -78,20 +78,28 @@ DB.replTab = DB.replTab || 'all';
    罚款针对的是「到仓少货」这一事实本身，只要清点出缺口就罚；
    补采只在自营现货可全额覆盖缺口时才发生 —— 因此存在「有罚款单、无补采单」的情况
    （如下 FN20260701008：自营无货未补采，但缺货照罚）。两者不互为前置、不互相引用。 */
+// 演示用：距现在 h 小时的时间（YYYY-MM-DD HH:mm），让申诉截止时间落在「还没过期」的范围
+function fnRelTs(h){const d=new Date(Date.now()+h*3600000);const p=n=>(''+n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());}
 DB.fineOrders = DB.fineOrders || [
   {no:'FN20260628004', merchant:'M2026-0815', merchantName:'绿鲜源蔬果', deliveryNo:'SH20260628004', warehouse:'盛港DC', at:'2026-06-28 01:06', rate:40, push:'pending', pushedAt:'', batchNo:'',
    items:[{sku:'SKU8801',name:'小棠菜',spec:'1kg/件',unit:'件',should:20,received:18,qty:2},
           {sku:'SKU8805',name:'菜心',  spec:'1kg/件',unit:'件',should:15,received:12,qty:3,revoked:1}],
    status:'pending', billNo:'',
    // 部分撤销：菜心缺口 3 撤 1，按 2 件计罚；单据仍待推送，可继续撤
-   revokes:[{at:'2026-06-28 15:20',by:'林晓',reason:'罚款减免申请通过',note:'商家提供装车视频，菜心实装 13 件，仓库少记 1 件',lines:[{sku:'SKU8805',name:'菜心',unit:'件',qty:1}],amt:40}]},
+   // 商家申诉菜心 2 件，运营核定 1 件（部分成立）→ 自动生成撤销记录
+   appeal:{no:'FA-FN20260628004',at:'2026-06-28 09:40',reason:'实际已送足',note:'装车时菜心点了 15 件，附装车视频截图和司机交接单',photos:3,
+     lines:[{sku:'SKU8805',name:'菜心',unit:'件',qty:2,ok:1}],status:'partial',reviewAt:'2026-06-28 15:20',reviewBy:'林晓',reviewNote:'调监控核对，菜心实装 13 件，仓库少记 1 件；另 1 件确实少送'},
+   revokes:[{at:'2026-06-28 15:20',by:'林晓',reason:'罚款减免申请通过',note:'商家提供装车视频，菜心实装 13 件，仓库少记 1 件',lines:[{sku:'SKU8805',name:'菜心',unit:'件',qty:1}],amt:40,appealNo:'FA-FN20260628004'}]},
   {no:'FN20260629005', merchant:'M2026-0815', merchantName:'绿鲜源蔬果', deliveryNo:'SH20260629005', warehouse:'兀兰DC', at:'2026-06-29 03:24', rate:40, push:'pending', pushedAt:'', batchNo:'',
    // 部分免罚：空心菜缺口 8，其中 5 件截单前已报缺 → 免罚 5，按 3 件计罚
    items:[{sku:'SKU8804',name:'空心菜',spec:'1kg/件',unit:'件',should:30,received:22,qty:8,waived:5,reportedAt:'2026-06-28 15:12'}],
-   status:'pending', billNo:''},
+   status:'pending', billNo:'', apDl:fnRelTs(30),
+   // 申诉中（平台处理中）：本单暂不能推送财务、运营不能直接撤销，只能审核
+   appeal:{no:'FA-FN20260629005',at:fnRelTs(-20),reason:'截单前已报缺',note:'28 号下午 3 点在 App 报缺 7 件，系统只免了 5 件',photos:2,
+     lines:[{sku:'SKU8804',name:'空心菜',unit:'件',qty:2}],status:'pending'}},
   {no:'FN20260701008', merchant:'M2026-0815', merchantName:'绿鲜源蔬果', deliveryNo:'SH20260701008', warehouse:'淡滨尼DC', at:'2026-07-01 02:40', rate:40, push:'pending', pushedAt:'', batchNo:'',
    items:[{sku:'SKU8807',name:'芥蓝',  spec:'1kg/件',unit:'件',should:25,received:20,qty:5}],
-   status:'pending', billNo:'', noRepl:1},
+   status:'pending', billNo:'', noRepl:1, apDl:fnRelTs(52)},   // 申诉期内、未申诉 → 商家可申诉
   {no:'FN20260630007', merchant:'M2026-0815', merchantName:'绿鲜源蔬果', deliveryNo:'SH20260630007', warehouse:'大巴窑DC', at:'2026-06-30 04:11', rate:40, push:'pushed', pushedAt:'2026-07-01 02:05', batchNo:'FB-20260701-001',
    items:[{sku:'SKU8802',name:'白菜',  spec:'1kg/件',unit:'件',should:40,received:37,qty:3}],
    status:'deducted', billNo:'ST202606-M0815'},
@@ -113,11 +121,16 @@ DB.fineOrders = DB.fineOrders || [
   // ↓ 其他商家（仅运营平台可见，商家端按 merchantCode 过滤）
   {no:'FN20260702011', merchant:'M2026-0902', merchantName:'海丰水产', deliveryNo:'SH20260702011', warehouse:'裕廊DC', at:'2026-07-02 01:52', rate:40, push:'pending', pushedAt:'', batchNo:'',
    items:[{sku:'SKU9101',name:'冰鲜三文鱼',spec:'1kg/袋',unit:'袋',should:40,received:34,qty:6}],
-   status:'pending', billNo:''},
+   status:'pending', billNo:'',
+   // 申诉不成立：罚款不变，可正常推送
+   appeal:{no:'FA-FN20260702011',at:'2026-07-02 10:05',reason:'其他',note:'三文鱼路上有 2 袋破损被司机拒收，不算少送',photos:1,
+     lines:[{sku:'SKU9101',name:'冰鲜三文鱼',unit:'袋',qty:2,ok:0}],status:'reject',reviewAt:'2026-07-02 16:30',reviewBy:'林晓',reviewNote:'破损拒收属于商家包装问题，按少送计罚'}},
   {no:'FN20260702015', merchant:'M2026-1103', merchantName:'万丰肉禽', deliveryNo:'SH20260702015', warehouse:'兀兰DC', at:'2026-07-02 03:18', rate:40, push:'pending', pushedAt:'', batchNo:'',
    items:[{sku:'SKU9201',name:'鸡胸肉',spec:'2kg/袋',unit:'袋',should:30,received:28,qty:2},
           {sku:'SKU9202',name:'鸡全腿',spec:'2kg/袋',unit:'袋',should:20,received:16,qty:4}],
-   status:'pending', billNo:''},
+   status:'pending', billNo:'', apDl:fnRelTs(40),
+   appeal:{no:'FA-FN20260702015',at:fnRelTs(-5),reason:'实际已送足',note:'鸡全腿装车 20 袋，有司机签字的交接单；鸡胸肉确实少 2 袋',photos:2,
+     lines:[{sku:'SKU9202',name:'鸡全腿',unit:'袋',qty:4}],status:'pending'}},
   {no:'FN20260620009', merchant:'M2026-0902', merchantName:'海丰水产', deliveryNo:'SH20260620009', warehouse:'盛港DC', at:'2026-06-20 02:44', rate:40, push:'pushed', pushedAt:'2026-07-01 02:05', batchNo:'FB-20260701-001',
    items:[{sku:'SKU9105',name:'鲜活白虾',spec:'500g/盒',unit:'盒',should:24,received:21,qty:3}],
    status:'deducted', billNo:'ST202606-M0902'},
@@ -390,9 +403,10 @@ window.repl_invPreview=function(no){
 
 /* ================= 运营平台端 · 罚款单（全平台 · 按商家查询 · 推送财务结算） ================= */
 // 运营视角看全平台罚款单；支持按商家/单号/推送状态筛选；勾选后批量推送至清结算平台（PMS）
-// 状态 Tab：待推送（不含已撤销 / 已免罚）/ 已推送 / 已撤销 / 已免罚 / 全部（''）
-window.fineTabHit=(g,t)=>!t||(t=='revoked'?(g.status=='revoked'||g.status=='waived'):t=='pending'?g.push=='pending'&&g.status=='pending':g.push==t);
-window.FINE_TABS=[['pending','待推送'],['pushed','已推送'],['revoked','已撤销 / 已免罚'],['','全部']];
+// 状态 Tab：待推送（不含申诉中 / 已撤销 / 已免罚）/ 申诉中 / 已推送 / 已撤销 / 已免罚 / 全部（''）
+window.fnAppealing=g=>!!(g.appeal&&g.appeal.status=='pending');
+window.fineTabHit=(g,t)=>!t||(t=='revoked'?(g.status=='revoked'||g.status=='waived'):t=='appeal'?fnAppealing(g):t=='pending'?g.push=='pending'&&g.status=='pending'&&!fnAppealing(g):g.push==t);
+window.FINE_TABS=[['pending','待推送'],['appeal','申诉中'],['pushed','已推送'],['revoked','已撤销 / 已免罚'],['','全部']];
 function fineOpsBase(){
   const f=DB.fineFilter||{};
   const hit=(v,k)=>!k||String(v||'').toLowerCase().includes(String(k).trim().toLowerCase());
@@ -401,12 +415,14 @@ function fineOpsBase(){
 }
 function fineOpsRows(){return fineOpsBase().filter(g=>fineTabHit(g,(DB.fineFilter||{}).push));}
 // 罚款单生成即「待推送 + 待结算」，无判责中状态；可撤与可推送同条件，推送后（含推送失败）不可撤
-window.fineCanRevoke=g=>g.push=='pending'&&g.status=='pending';
+// 商家申诉中（平台处理中）：不能推送、不能直接撤销，运营走「审核申诉」
+window.fineCanRevoke=g=>g.push=='pending'&&g.status=='pending'&&!fnAppealing(g);
 window.fineCanPush=window.fineCanRevoke;
 // 推送财务结算状态：并入「状态」列展示，不另立字段列——字段集与商家端一致，运营端只多「商家」一列
 function pushTag(g){if(g.status=='revoked'||g.status=='waived')return '';
   return g.push=='pushed'
   ? `<span class="tag t-g" style="font-size:10.5px"><span class="dot"></span>已推送财务</span><div style="font-size:11px;color:var(--ts);margin-top:2px">${g.pushedAt} · <span class="mono" style="color:var(--b);cursor:pointer;text-decoration:underline" title="查看该批次全部单据" onclick="fineOps_byBatch('${g.batchNo}')">${g.batchNo}</span></div>`
+  : fnAppealing(g)?'<span style="font-size:11px;color:var(--ts)">申诉中，审核后可推送</span>'
   : '<span class="tag t-y" style="font-size:10.5px"><span class="dot"></span>待推送财务</span>';}
 PAGES['p-fine']=()=>{
   const f=DB.fineFilter, rows=fineOpsRows();
@@ -443,7 +459,7 @@ PAGES['p-fine']=()=>{
     <div class="card-bd flush"><div style="overflow-x:auto"><table>
       <thead><tr>
         <th style="width:34px"><input type="checkbox" class="skuchk" title="全选待推送" ${allSel?'checked':''} onclick="fineOps_selAll()"></th>
-        <th>罚款单号</th><th>商家编码</th><th>商家名称</th><th>事由</th><th>来源送货单</th><th>缺货商品</th><th style="text-align:right">缺口件数</th><th style="text-align:right">报缺免罚</th><th>报缺时间<span class="fn-tip" tabindex="0">i<span class="fn-tip-b">截单前报缺的件数才免罚，截单后报缺照罚</span></span></th><th style="text-align:right">撤销件数</th><th style="text-align:right">计罚件数</th><th style="text-align:right">罚款标准</th><th style="text-align:right">罚款金额</th><th>状态</th><th>操作</th>
+        <th>罚款单号</th><th>商家编码</th><th>商家名称</th><th>事由</th><th>来源送货单</th><th>缺货商品</th><th style="text-align:right">缺口件数</th><th style="text-align:right">报缺免罚</th><th>报缺时间<span class="fn-tip" tabindex="0">i<span class="fn-tip-b">截单前报缺的件数才免罚，截单后报缺照罚</span></span></th><th style="text-align:right">撤销件数</th><th style="text-align:right">计罚件数</th><th style="text-align:right">罚款标准</th><th style="text-align:right">罚款金额</th><th>状态</th><th>申诉</th><th>操作</th>
       </tr></thead><tbody>
       ${rows.map(g=>`<tr>
         <td>${fineCanPush(g)?`<input type="checkbox" class="skuchk" ${DB.fineSel.includes(g.no)?'checked':''} onclick="fineOps_toggle('${g.no}')">`:''}</td>
@@ -461,8 +477,9 @@ PAGES['p-fine']=()=>{
         <td style="text-align:right;white-space:nowrap">${money(g.rate)} / 件</td>
         <td style="text-align:right;white-space:nowrap">${fineAmtCell(g)}</td>
         <td style="white-space:nowrap">${fnTag(g.status)}${g.billNo?`<div style="font-size:11px;color:var(--ts);margin-top:2px">${g.billNo}</div>`:''}<div style="margin-top:4px">${pushTag(g)}</div></td>
-        <td style="white-space:nowrap"><button class="btn btn-o btn-sm" onclick="fine_detail('${g.no}')">详情</button>${fineCanRevoke(g)?` <button class="btn btn-o btn-sm" style="color:var(--r)" onclick="fine_revokeAsk('receipt','${g.no}')">撤销</button>`:''}</td>
-      </tr>`).join('')||`<tr><td colspan="16" style="text-align:center;color:var(--ts);padding:22px">${fineGroups(true).length?'没有符合筛选条件的罚款单':'暂无罚款单 —— 商家足额送货到仓即不会产生罚款单'}</td></tr>`}
+        <td style="white-space:nowrap">${fnAppealCell(g)}</td>
+        <td style="white-space:nowrap"><button class="btn btn-o btn-sm" onclick="fine_detail('${g.no}')">详情</button>${fnAppealing(g)?` <button class="btn btn-p btn-sm" onclick="fine_reviewAsk('${g.no}')">审核</button>`:''}${fineCanRevoke(g)?` <button class="btn btn-o btn-sm" style="color:var(--r)" onclick="fine_revokeAsk('receipt','${g.no}')">撤销</button>`:''}</td>
+      </tr>`).join('')||`<tr><td colspan="17" style="text-align:center;color:var(--ts);padding:22px">${fineGroups(true).length?'没有符合筛选条件的罚款单':'暂无罚款单 —— 商家足额送货到仓即不会产生罚款单'}</td></tr>`}
       </tbody></table></div>
       <div class="card-bd" style="border-top:1px solid var(--bd2);font-size:12.5px;color:var(--ts)">推送财务结算 = 将勾选的罚款单作为<b>结算减项清单</b>推送至清结算平台（PMS），由其纳入对应商家当期结算扣减。<b>已推送的单不可重复推送</b>；推送后仍可在此查询批次号与推送时间。罚款<b>不开发票</b>。当前罚款标准 <b>${money(replFineRate())}/件</b>（全平台统一，生成单据时快照）<button class="btn btn-link btn-sm" style="padding:0 0 0 4px" onclick="nav('p-replcfg')">去配置</button>。</div>
     </div>`;
@@ -489,6 +506,7 @@ window.fineOps_pushAsk=function(){
   modal(`<div class="mc-hd"><h3>推送财务结算</h3><p>将 ${rows.length} 张罚款单作为结算减项清单推送至清结算平台（PMS）</p><button class="mc-x" onclick="closeModal()">×</button></div>
   <div class="mc-bd">
     <div class="ib ib-y"><span class="i">⚠️</span>推送后该批罚款单<b>不可重复推送</b>，也<b>不可在本页撤回</b>；如需调整请在清结算平台侧处理。请核对商家与金额。</div>
+    ${(()=>{const inWin=rows.filter(g=>!g.appeal&&!fnAppealExpired(g));return inWin.length?`<div class="ib ib-b" style="margin-top:8px"><span class="i">📣</span><div>其中 <b>${inWin.length} 张</b>还在商家申诉期内（${inWin.map(g=>g.no).join('、')}），推送后商家<b>不能再申诉</b>。</div></div>`:'';})()}
     <div style="border:1px solid var(--bd);border-radius:8px;overflow:hidden;margin:10px 0 12px"><table style="margin:0"><thead><tr><th>商家</th><th style="text-align:right">单数</th><th style="text-align:right">罚款合计</th></tr></thead><tbody>
       ${Object.keys(byM).map(m=>`<tr><td><b>${m}</b><div style="font-size:11px;color:var(--ts);margin-top:2px" class="mono">${byM[m][0].merchant}</div></td><td style="text-align:right">${byM[m].length}</td><td style="text-align:right;color:var(--r);font-weight:600">-${money(byM[m].reduce((a,g)=>a+g.amt,0))}</td></tr>`).join('')}
       <tr style="background:#F7FBF8;font-weight:700"><td>合计 ${Object.keys(byM).length} 个商家</td><td style="text-align:right">${rows.length}</td><td style="text-align:right;color:var(--r)">-${money(total)}</td></tr>
@@ -521,7 +539,20 @@ PAGES['p-replcfg']=()=>{
     <div class="ib ib-y"><span class="i">⚠️</span>缺货罚款<b>按件计罚、与货值无关</b>——低货值 SKU 的罚金可能是货值的十几倍（如 S$2.60/件的叶菜，缺 1 件罚 S$${c.finePerUnit.toFixed(2)}）。调整影响<b>全平台所有供应商</b>，改前须与商务确认。</div>
     <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn btn-p" onclick="repl_saveFine()">保存罚款标准</button></div>
   </div></div>
+  <div class="card" style="margin-bottom:14px"><div class="card-hd"><h3>罚款申诉期限</h3><span class="sub">全平台统一</span></div><div class="card-bd">
+    <div class="fg2">
+      <div class="fr"><label class="fl"><b>*</b>罚款单生成后可申诉天数</label><input id="rcfg-apd" type="number" min="1" max="30" step="1" value="${c.appealDays||3}"></div>
+      <div class="fr"><label class="fl">说明</label><input value="截止时间 = 罚款单生成时间 + 天数 × 24 小时" readonly style="background:#F3F4F6;color:var(--ts)"></div>
+    </div>
+    <div class="ib ib-b"><span class="i">ℹ️</span>只对<b>之后生成</b>的罚款单生效，已生成的按原截止时间。推送财务后的罚款单即使在期限内也不能再申诉。</div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn btn-p" onclick="repl_saveApd()">保存申诉期限</button></div>
+  </div></div>
   <div class="card"><div class="card-bd" style="font-size:12.5px;color:var(--ts)">缺货同时产生两张单：<b>平台补采单</b>（按自营商品原定价计价，<b>不加价</b>）与<b>缺货罚款单</b>（缺口件数 × 本罚款标准）。本期<b>不支持</b>按商家 / 品类 / SKU / 货值分档配置；已生成的罚款单按其快照标准结算，不受此处调整影响。</div></div>`;
+};
+window.repl_saveApd=function(){
+  const raw=String((document.getElementById('rcfg-apd')||{}).value||'').trim(), v=+raw;
+  if(raw===''||!Number.isInteger(v)||v<1||v>30){toast('申诉期限需为 1–30 之间的整数','err');return;}
+  DB.replCfg.appealDays=v;render();toast(`罚款申诉期限已保存为 ${v} 天（仅对之后生成的罚款单生效）`,'ok');
 };
 window.repl_saveFine=function(){
   const raw=String((document.getElementById('rcfg-fine')||{}).value||'').trim();
@@ -744,6 +775,201 @@ window.fine_revokeDo=function(kind,no){
   if(fromDrawer){if(!full&&kind=='receipt')fine_detail(no);else closeDrawer();}
   toast(full?`已撤销 ${no}（整单）`:`已撤销 ${no} 中 ${rec.lines.reduce((a,l)=>a+l.qty,0)} 件，罚款按剩余件数重算`,'ok');
 };
+/* ================= 罚款申诉：商家发起 · 运营审核 =================
+   可申诉 = 待推送 + 待结算 + 还有计罚件数 + 本单没申诉过 + 未过申诉截止（罚款单生成时间 + N 天，生成时写入，改配置不追溯）
+   按 SKU 填申诉件数（≤ 计罚件数）；原因 + 说明 + 凭证（1~9 张）都必填；每张罚款单只能申诉 1 次
+   申诉中：本单不能推送财务，运营不能直接撤销，只能审核；审核可改小核定件数，核定 > 0 的部分自动撤销（原因「罚款减免申请通过」） */
+const FA_REASONS=['实际已送足','截单前已报缺','其他'];
+const FA_ST={pending:['平台处理中','t-b'],full:['申诉成立','t-g'],partial:['部分成立','t-y'],reject:['申诉不成立','t-gr']};
+(DB.fineOrders||[]).forEach(g=>{if(!g.apDl)g.apDl=msTs(tsMs(g.at)+(DB.replCfg.appealDays||3)*86400000);});
+window.fnAppealDl=g=>g.apDl;
+window.fnAppealExpired=g=>Date.now()>tsMs(g.apDl);
+window.fnCanAppeal=g=>g.push=='pending'&&g.status=='pending'&&!g.appeal&&g.items.some(x=>fnLiable(x)>0)&&!fnAppealExpired(g);
+window.fnAppealTag=a=>{const[t,c]=FA_ST[a.status]||['—','t-gr'];return `<span class="tag ${c}" style="font-size:10.5px"><span class="dot"></span>${t}</span>`;};
+// 列表「申诉」列：有申诉显示申诉状态；没申诉显示 可申诉 / 已过申诉期 / —（不做倒计时，截止时间在弹窗和详情里写）
+window.fnAppealCell=g=>{
+  if(g.appeal)return fnAppealTag(g.appeal);
+  if(fnCanAppeal(g))return '<span style="color:var(--g)">可申诉</span>';
+  if(g.push=='pending'&&g.status=='pending'&&fnAppealExpired(g))return '<span style="color:var(--tt)">已过申诉期</span>';
+  return '<span style="color:var(--tt)">—</span>';
+};
+const FA_PH_IC='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="m21 17-5-5-9 7"/></svg>';
+// 详情抽屉「申诉」小节（运营 / 商家共用；商家端审核人显示「平台运营」）
+window.fineAppealSec=(g,sec)=>{
+  const a=g.appeal, ops=DB.role=='shop_ops';
+  if(!a){
+    if(fnCanAppeal(g))return `<div class="ib ib-b" style="margin-bottom:16px"><span class="i">📣</span><div>${ops?'商家':'你'}可在 <b>${g.apDl}</b> 前对本单申诉（按商品填申诉件数，附说明和凭证）。${ops?'商家提交后本单进入「申诉中」，审核完才能推送财务。':'每张罚款单只能申诉 1 次；申诉期间本单暂不推送财务。'}</div></div>`;
+    return '';
+  }
+  const done=a.status!='pending', rate=g.rate||0;
+  const kv=(k,v)=>`<div style="min-width:0"><div style="font-size:12px;color:var(--ts);margin-bottom:4px">${k}</div><div style="font-size:13.5px;color:var(--tp);font-weight:500;word-break:break-word">${v||'—'}</div></div>`;
+  return `${sec('罚款申诉')}
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px 24px;margin-bottom:14px">
+      ${kv('申诉单号',`<span class="mono">${a.no}</span>`)}${kv('申诉状态',fnAppealTag(a))}
+      ${kv('申诉时间',a.at)}${kv('申诉原因',a.reason)}
+      <div style="grid-column:1/-1">${kv('申诉说明',a.note)}</div>
+      <div style="grid-column:1/-1">${kv('凭证',`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px">${Array.from({length:a.photos||0},(_,i)=>`<div title="凭证 ${i+1}" style="width:56px;height:56px;border:1px solid var(--bd);border-radius:8px;background:#F6F8F4;color:var(--tt);display:flex;align-items:center;justify-content:center">${FA_PH_IC}</div>`).join('')}</div>`)}</div>
+      ${done?kv('审核时间',a.reviewAt)+kv('审核人',ops?a.reviewBy:'平台运营')+`<div style="grid-column:1/-1">${kv('审核说明',a.reviewNote)}</div>`:''}
+    </div>
+    <div style="overflow-x:auto;margin-bottom:20px"><table>
+      <thead><tr><th>商品</th><th style="text-align:right">申诉件数</th><th style="text-align:right">核定件数</th><th style="text-align:right">减少罚款</th></tr></thead><tbody>
+      ${a.lines.map(l=>`<tr><td style="white-space:nowrap"><b>${l.name}</b></td><td style="text-align:right">${l.qty} ${l.unit}</td>
+        <td style="text-align:right">${done?l.ok+' '+l.unit:'<span style="color:var(--tt)">待审核</span>'}</td>
+        <td style="text-align:right">${done?(l.ok?money(+(l.ok*rate).toFixed(2)):`<span style="color:var(--tt)">${money(0)}</span>`):'<span style="color:var(--tt)">—</span>'}</td></tr>`).join('')}
+      </tbody></table></div>`;
+};
+
+/* —— 商家：提交申诉（按 SKU 填件数 → 原因 → 说明 + 凭证 → 提交）—— */
+let FA_NO='', FA_PHOTO=0;
+function faFind(no){return (DB.fineOrders||[]).find(x=>x.no==no);}
+window.fine_appealAsk=function(no){
+  const o=faFind(no); if(!o)return;
+  if(!fnCanAppeal(o)){toast(o.appeal?'本单已申诉过，每张罚款单只能申诉 1 次':'本单已推送财务或已过申诉期，不能申诉','err');return;}
+  FA_NO=no; FA_PHOTO=0;
+  const items=o.items.filter(x=>fnLiable(x)>0), lq=items.reduce((a,x)=>a+fnLiable(x),0);
+  modalWide(`<div class="mc-hd"><h3>罚款申诉</h3><div class="frv-meta"><span>罚款单<b class="mono">${no}</b></span><span>来源送货单<b class="mono">${o.deliveryNo}</b></span><span>罚款标准<b>${money(o.rate)}/件</b></span></div><button class="mc-x" onclick="closeModal()">×</button></div>
+  <div class="mc-bd">
+    <div class="ib ib-b" style="margin-bottom:14px"><span class="i">📣</span><div>申诉截止 <b>${o.apDl}</b>。每张罚款单<b>只能申诉 1 次</b>；申诉期间本单<b>暂不推送财务</b>，平台审核后按核定件数减少罚款。</div></div>
+    <div class="frv-st"><h4>申诉件数<span class="h">按商品填你认为不该罚的件数，最多为计罚件数</span></h4><button class="btn btn-link btn-sm" onclick="document.querySelectorAll('.fa-q').forEach(i=>i.value=i.dataset.max);fine_appealCalc()">全部申诉</button></div>
+    <div class="frv-tb"><table>
+      <thead><tr><th>商品</th><th>缺口</th><th>报缺免罚</th><th>已撤销</th><th>计罚件数</th><th style="width:210px">申诉件数</th><th style="width:130px">预计减少罚款</th></tr></thead><tbody>
+      ${items.map(x=>`<tr data-farow="${x.sku}">
+        <td style="white-space:nowrap"><b>${x.name}</b><div style="font-size:11.5px;color:var(--ts);margin-top:3px">${x.sku} · ${x.spec}</div></td>
+        <td>${x.qty}</td><td>${x.waived||'—'}</td><td>${x.revoked||'—'}</td><td>${fnLiable(x)}</td>
+        <td><div class="frv-q">
+          <div class="frv-step"><button type="button" onclick="fine_appealStep('${x.sku}',-1)">−</button><input class="fa-q" data-sku="${x.sku}" data-max="${fnLiable(x)}" type="number" min="0" max="${fnLiable(x)}" step="1" value="0" oninput="fine_appealCalc()"><button type="button" onclick="fine_appealStep('${x.sku}',1)">+</button></div>
+          <span class="frv-unit">${x.unit}</span>
+          <button type="button" class="btn btn-link frv-all" onclick="document.querySelector('.fa-q[data-sku=&quot;${x.sku}&quot;]').value='${fnLiable(x)}';fine_appealCalc()">全部</button>
+        </div></td>
+        <td><span class="frv-after" id="fa-cut-${x.sku}">${money(0)}</span></td></tr>`).join('')}
+      </tbody></table></div>
+    <div class="frv-sum">
+      <div><div class="k">申诉件数</div><div class="v" id="fa-s-n">0<small>件</small></div></div>
+      <div><div class="k">预计减少罚款</div><div class="v" id="fa-s-amt">${money(0)}</div></div>
+      <div><div class="k">申诉成立后本单罚款</div><div class="v r" id="fa-s-left">${money(+(lq*o.rate).toFixed(2))}</div></div>
+    </div>
+    <div class="fr"><label class="fl"><b>*</b>申诉原因</label><input type="hidden" id="fa-reason" value="">
+      <div class="frv-chips">${FA_REASONS.map(r=>`<span class="frv-chip fa-chip" onclick="fine_appealPick(this,'${r}')">${r}</span>`).join('')}</div></div>
+    <div class="fr"><label class="fl"><b>*</b>申诉说明</label>
+      <textarea id="fa-note" maxlength="500" rows="3" placeholder="写清楚情况，如：装车时菜心点了 15 件，司机签了交接单" oninput="document.getElementById('fa-cnt').textContent=this.value.length;fine_appealCalc()"></textarea>
+      <div class="frv-cnt"><span id="fa-cnt">0</span> / 500</div></div>
+    <div class="fr"><label class="fl"><b>*</b>凭证 <span style="font-weight:400;font-size:12px;color:var(--ts)">（至少 1 张，最多 9 张）</span></label>
+      <div class="up" id="fa-up" onclick="fine_appealPhoto(this)"><div class="uic">📷</div><div class="ut">点击上传凭证</div><div class="us">支持 jpg/png · 装车照片 / 司机交接单 / 报缺截图</div></div></div>
+  </div>
+  <div class="mc-ft"><button class="btn btn-o" onclick="closeModal()">取消</button><button class="btn btn-p" id="fa-ok" disabled onclick="fine_appealDo('${no}')">提交申诉</button></div>`);
+  fine_appealCalc();
+};
+window.fine_appealPhoto=function(el){FA_PHOTO=2;el.classList.add('done');el.querySelector('.uic').textContent='✓';el.querySelector('.ut').textContent='已上传 2 张';fine_appealCalc();};
+window.fine_appealPick=function(el,r){document.querySelectorAll('.fa-chip').forEach(c=>c.classList.toggle('on',c===el));document.getElementById('fa-reason').value=r;fine_appealCalc();};
+window.fine_appealStep=function(sku,d){const i=document.querySelector(`.fa-q[data-sku="${sku}"]`);if(!i)return;i.value=Math.min(+i.dataset.max,Math.max(0,(Math.floor(+i.value)||0)+d));fine_appealCalc();};
+// 输入即算：行底色、行减少罚款、汇总三项；件数 / 原因 / 说明 / 凭证缺一项「提交申诉」置灰
+window.fine_appealCalc=function(){
+  const o=faFind(FA_NO); if(!o)return;
+  let n=0,left=0;
+  o.items.filter(x=>fnLiable(x)>0).forEach(x=>{
+    const inp=document.querySelector(`.fa-q[data-sku="${x.sku}"]`); if(!inp)return;
+    const max=fnLiable(x); let v=Math.floor(+inp.value||0);
+    if(v>max){v=max;inp.value=max;} if(v<0){v=0;inp.value=0;}
+    n+=v; left+=max-v;
+    const tr=document.querySelector(`tr[data-farow="${x.sku}"]`); if(tr)tr.classList.toggle('on',v>0);
+    const st=inp.parentNode.querySelectorAll('button'); st[0].disabled=v<=0; st[1].disabled=v>=max;
+    const c=document.getElementById('fa-cut-'+x.sku); if(c){c.textContent=money(+(v*o.rate).toFixed(2));c.classList.toggle('zero',v==0);}
+  });
+  const set=(id,h)=>{const e=document.getElementById(id);if(e)e.innerHTML=h;};
+  set('fa-s-n',`${n}<small>件</small>`); set('fa-s-amt',money(+(n*o.rate).toFixed(2)));
+  set('fa-s-left',left>0?money(+(left*o.rate).toFixed(2)):`${money(0)}${n>0?'<span class="tag t-gr">整单免罚</span>':''}`);
+  const l=document.getElementById('fa-s-left'); if(l)l.classList.toggle('r',left>0);
+  const reason=(document.getElementById('fa-reason')||{}).value, note=((document.getElementById('fa-note')||{}).value||'').trim();
+  const ok=document.getElementById('fa-ok'); if(ok)ok.disabled=!(n>0&&reason&&note&&FA_PHOTO>0);
+};
+window.fine_appealDo=function(no){
+  const o=faFind(no);
+  if(!o||!fnCanAppeal(o)){closeModal();render();toast('本单已推送财务、已申诉或已过申诉期，请刷新后查看','err');return;}
+  const lines=[...document.querySelectorAll('.fa-q')].map(i=>({sku:i.dataset.sku,qty:Math.floor(+i.value||0)})).filter(l=>l.qty>0);
+  for(const l of lines){const x=o.items.find(i=>i.sku==l.sku); if(!x||l.qty>fnLiable(x)){toast('计罚件数已变化，已刷新为最新件数','err');fine_appealAsk(no);return;}}
+  const reason=document.getElementById('fa-reason').value, note=document.getElementById('fa-note').value.trim();
+  if(!lines.length||!reason||!note||!FA_PHOTO){toast('请填写申诉件数、原因、说明并上传凭证','err');return;}
+  o.appeal={no:'FA-'+no,at:ts(),reason,note,photos:FA_PHOTO,status:'pending',
+    lines:lines.map(l=>{const x=o.items.find(i=>i.sku==l.sku);return {sku:x.sku,name:x.name,unit:x.unit,qty:l.qty};})};
+  const fromDrawer=!!document.querySelector('#drawerc.open');
+  closeModal(); render(); if(fromDrawer)fine_detail(no);
+  toast(`已提交申诉 ${o.appeal.no}，平台审核期间本单暂不推送财务`,'ok');
+};
+
+/* —— 运营：审核申诉（核定件数默认 = 申诉件数，可改小；按核定结果自动 通过 / 部分通过 / 驳回）—— */
+let FV_NO='';
+window.fine_reviewAsk=function(no){
+  const o=faFind(no); if(!o||!fnAppealing(o)){toast('该申诉已审核，请刷新后查看','err');return;}
+  FV_NO=no; const a=o.appeal;
+  const lq=o.items.reduce((s,x)=>s+fnLiable(x),0);
+  modalWide(`<div class="mc-hd"><h3>审核罚款申诉</h3><div class="frv-meta"><span>申诉单<b class="mono">${a.no}</b></span><span>商家<b>${o.merchantName}</b></span><span>罚款标准<b>${money(o.rate)}/件</b></span><span>申诉时间<b>${a.at}</b></span></div><button class="mc-x" onclick="closeModal()">×</button></div>
+  <div class="mc-bd">
+    <div style="border:1px solid var(--bd);border-radius:12px;padding:12px 16px;margin-bottom:14px;background:#FAFCF8">
+      <div style="display:flex;gap:8px;align-items:center;font-size:13px"><span class="tag t-b" style="font-size:11px">${a.reason}</span><span style="color:var(--ts)">商家说明</span></div>
+      <div style="font-size:13.5px;margin-top:6px;line-height:1.6">${a.note}</div>
+      <div style="display:flex;gap:8px;margin-top:10px">${Array.from({length:a.photos||0},(_,i)=>`<div title="凭证 ${i+1}" style="width:56px;height:56px;border:1px solid var(--bd);border-radius:8px;background:#fff;color:var(--tt);display:flex;align-items:center;justify-content:center;cursor:zoom-in">${FA_PH_IC}</div>`).join('')}</div>
+    </div>
+    <div class="frv-st"><h4>核定件数<span class="h">默认等于申诉件数；核实后只认一部分就改小，改成 0 即不认</span></h4></div>
+    <div class="frv-tb"><table>
+      <thead><tr><th>商品</th><th>计罚件数</th><th>申诉件数</th><th style="width:210px">核定件数</th><th style="width:130px">减少罚款</th></tr></thead><tbody>
+      ${a.lines.map(l=>{const x=o.items.find(i=>i.sku==l.sku)||{},mx=Math.min(l.qty,fnLiable(x));return `<tr data-fvrow="${l.sku}">
+        <td style="white-space:nowrap"><b>${l.name}</b><div style="font-size:11.5px;color:var(--ts);margin-top:3px">${l.sku}</div></td>
+        <td>${fnLiable(x)}</td><td>${l.qty}</td>
+        <td><div class="frv-q"><div class="frv-step"><button type="button" onclick="fine_reviewStep('${l.sku}',-1)">−</button><input class="fv-q" data-sku="${l.sku}" data-ask="${l.qty}" data-max="${mx}" type="number" min="0" max="${mx}" step="1" value="${mx}" oninput="fine_reviewCalc()"><button type="button" onclick="fine_reviewStep('${l.sku}',1)">+</button></div><span class="frv-unit">${l.unit}</span></div></td>
+        <td><span class="frv-after" id="fv-cut-${l.sku}"></span></td></tr>`;}).join('')}
+      </tbody></table></div>
+    <div class="frv-sum">
+      <div><div class="k">核定件数</div><div class="v" id="fv-s-n">0<small>件</small></div></div>
+      <div><div class="k">减少罚款</div><div class="v" id="fv-s-amt">${money(0)}</div></div>
+      <div><div class="k">审核后本单罚款</div><div class="v r" id="fv-s-left">${money(+(lq*o.rate).toFixed(2))}</div></div>
+    </div>
+    <div class="fr" style="margin-bottom:14px"><label class="fl"><b id="fv-note-star" style="display:none">*</b>审核说明<span style="color:var(--tt);font-weight:400;margin-left:6px">商家可见 · 核定少于申诉时必填</span></label>
+      <textarea id="fv-note" maxlength="200" rows="2" placeholder="写给商家看的审核依据，如：调监控核对，菜心实装 13 件" oninput="document.getElementById('fv-cnt').textContent=this.value.length;fine_reviewCalc()"></textarea>
+      <div class="frv-cnt"><span id="fv-cnt">0</span> / 200</div></div>
+    <div class="frv-warn">${FRV_WARN_IC}<div>审核结果<b>不可修改</b>。核定件数自动撤销（原因「罚款减免申请通过」），罚款按剩余件数重算；审核完本单回到「待推送」（全部撤完则为「已撤销」）。</div></div>
+  </div>
+  <div class="mc-ft"><button class="btn btn-o" onclick="closeModal()">取消</button><button class="btn btn-p" id="fv-ok" onclick="fine_reviewDo('${no}')">通过申诉</button></div>`);
+  fine_reviewCalc();
+};
+window.fine_reviewStep=function(sku,d){const i=document.querySelector(`.fv-q[data-sku="${sku}"]`);if(!i)return;i.value=Math.min(+i.dataset.max,Math.max(0,(Math.floor(+i.value)||0)+d));fine_reviewCalc();};
+function fvResult(){let ok=0,ask=0;document.querySelectorAll('.fv-q').forEach(i=>{ok+=Math.floor(+i.value||0);ask+=+i.dataset.ask;});return {ok,ask,st:ok==0?'reject':ok>=ask?'full':'partial'};}
+window.fine_reviewCalc=function(){
+  const o=faFind(FV_NO); if(!o)return;
+  document.querySelectorAll('.fv-q').forEach(inp=>{
+    const max=+inp.dataset.max; let v=Math.floor(+inp.value||0); if(v>max){v=max;inp.value=max;} if(v<0){v=0;inp.value=0;}
+    const st=inp.parentNode.querySelectorAll('button'); st[0].disabled=v<=0; st[1].disabled=v>=max;
+    const tr=document.querySelector(`tr[data-fvrow="${inp.dataset.sku}"]`); if(tr)tr.classList.toggle('on',v>0);
+    const c=document.getElementById('fv-cut-'+inp.dataset.sku); if(c){c.textContent=money(+(v*o.rate).toFixed(2));c.classList.toggle('zero',v==0);}
+  });
+  const r=fvResult(), lq=o.items.reduce((s,x)=>s+fnLiable(x),0), left=lq-r.ok;
+  const set=(id,h)=>{const e=document.getElementById(id);if(e)e.innerHTML=h;};
+  set('fv-s-n',`${r.ok}<small>件</small>`); set('fv-s-amt',money(+(r.ok*o.rate).toFixed(2)));
+  set('fv-s-left',left>0?money(+(left*o.rate).toFixed(2)):`${money(0)}<span class="tag t-gr">整单撤销</span>`);
+  const l=document.getElementById('fv-s-left'); if(l)l.classList.toggle('r',left>0);
+  const need=r.st!='full', note=((document.getElementById('fv-note')||{}).value||'').trim();
+  document.getElementById('fv-note-star').style.display=need?'':'none';
+  const b=document.getElementById('fv-ok');
+  b.textContent=r.st=='full'?'通过申诉':r.st=='partial'?`部分通过（${r.ok}/${r.ask} 件）`:'驳回申诉';
+  b.classList.toggle('frv-ok',r.st=='reject');      // 驳回用危险色
+  b.disabled=need&&!note;
+};
+window.fine_reviewDo=function(no){
+  const o=faFind(no); if(!o||!fnAppealing(o)){closeModal();render();toast('该申诉已被审核，请刷新后查看','err');return;}
+  const r=fvResult(), note=document.getElementById('fv-note').value.trim();
+  if(r.st!='full'&&!note){toast('核定少于申诉件数时请填写审核说明','err');return;}
+  const a=o.appeal, now=ts();
+  a.lines.forEach(l=>{const i=document.querySelector(`.fv-q[data-sku="${l.sku}"]`);l.ok=i?Math.floor(+i.value||0):0;});
+  Object.assign(a,{status:r.st,reviewAt:now,reviewBy:'林晓',reviewNote:note});
+  if(r.ok>0){   // 核定部分走撤销：写撤销记录，计罚件数扣减，罚款重算
+    const rec={at:now,by:'林晓',reason:'罚款减免申请通过',note:note||`申诉 ${a.no} 核定通过`,lines:[],amt:+(r.ok*o.rate).toFixed(2),appealNo:a.no};
+    a.lines.filter(l=>l.ok>0).forEach(l=>{const x=o.items.find(i=>i.sku==l.sku); x.revoked=(+x.revoked||0)+l.ok; rec.lines.push({sku:x.sku,name:x.name,unit:x.unit,qty:l.ok});});
+    (o.revokes=o.revokes||[]).push(rec);
+    if(o.items.every(x=>fnLiable(x)==0))o.status='revoked';
+  }
+  const fromDrawer=!!document.querySelector('#drawerc.open');
+  closeModal(); fineSettleSync(); render(); if(fromDrawer)fine_detail(no);
+  toast(r.st=='full'?`已通过申诉 ${a.no}，撤销 ${r.ok} 件`:r.st=='partial'?`已部分通过申诉 ${a.no}，撤销 ${r.ok} 件`:`已驳回申诉 ${a.no}，罚款不变`,'ok');
+};
 PAGES['m-fine']=()=>{
   const gs=fineGroups();
   if(!gs.length) return `<div class="empty"><div class="e-ic">⚖️</div><div class="e-t">暂无罚款单</div><div class="e-s">足额送货到仓即不会产生罚款单。到仓清点少货时，按缺口件数计罚并在此生成单据。</div></div>`;
@@ -751,11 +977,11 @@ PAGES['m-fine']=()=>{
   return `<div class="ib ib-r" style="margin-bottom:12px"><span class="i">⚖️</span><div>
     <b>罚款单</b>＝你送货到仓被清点出<b>少货</b>时，按 <b>计罚件数 × 罚款标准（${money(replFineRate())}/件）</b>计罚；计罚件数 = 缺口 − 截单前报缺件数 − 平台运营撤销件数。<b>一张送货单一张罚款单</b>，同单多个 SKU 缺货合并计罚、点详情看逐个商品。罚款<b>按件计、与货值无关</b>，<b>不开发票</b>，作为独立扣减项进当期结算单。
     <br><b>罚款与平台补采互不关联</b>——只要清点出缺口就计罚；缺口是否由自营现货补齐是另一回事，<b>自营无货未补采时同样计罚</b>。
-    <br><span style="color:var(--ts)">对缺口数量有异议请线下联系运营核对，本期不设线上申诉入口。</span>
+    <br>对缺口有异议，可在<b>罚款单生成后 ${DB.replCfg.appealDays||3} 天内、推送财务前</b>在线申诉（按商品填件数，附说明和凭证）；申诉期间本单暂不推送财务，平台审核后按核定件数减少罚款。
   </div></div>
   <div class="card"><div class="card-hd"><h3>罚款单</h3><span class="sub">待结算 ${pendCnt} 单 · 共 ${gs.length} 单 / ${DB.replOrders.length} 项 · 按送货单合并</span></div>
   <div class="card-bd flush"><div style="overflow-x:auto"><table>
-    <thead><tr><th>罚款单号</th><th>事由</th><th>来源送货单</th><th>缺货商品</th><th style="text-align:right">缺口件数</th><th style="text-align:right">报缺免罚</th><th>报缺时间<span class="fn-tip" tabindex="0">i<span class="fn-tip-b">截单前报缺的件数才免罚，截单后报缺照罚</span></span></th><th style="text-align:right">撤销件数</th><th style="text-align:right">计罚件数</th><th style="text-align:right">罚款标准</th><th style="text-align:right">罚款金额</th><th>状态</th><th>操作</th></tr></thead><tbody>
+    <thead><tr><th>罚款单号</th><th>事由</th><th>来源送货单</th><th>缺货商品</th><th style="text-align:right">缺口件数</th><th style="text-align:right">报缺免罚</th><th>报缺时间<span class="fn-tip" tabindex="0">i<span class="fn-tip-b">截单前报缺的件数才免罚，截单后报缺照罚</span></span></th><th style="text-align:right">撤销件数</th><th style="text-align:right">计罚件数</th><th style="text-align:right">罚款标准</th><th style="text-align:right">罚款金额</th><th>状态</th><th>申诉</th><th>操作</th></tr></thead><tbody>
     ${gs.map(g=>`<tr>
       <td class="mono" style="white-space:nowrap">${g.no}</td>
       <td style="white-space:nowrap"><span class="tag t-r" style="font-size:10.5px"><span class="dot"></span>到仓少货</span><div style="font-size:11px;color:var(--ts);margin-top:2px">${g.at}</div></td>
@@ -769,7 +995,8 @@ PAGES['m-fine']=()=>{
       <td style="text-align:right;white-space:nowrap">${money(g.rate)} / 件</td>
       <td style="text-align:right;white-space:nowrap">${fineAmtCell(g)}</td>
       <td style="white-space:nowrap">${fnTag(g.status)}${g.billNo?`<div style="font-size:11px;color:var(--ts);margin-top:2px">${g.billNo}</div>`:''}</td>
-      <td style="white-space:nowrap"><button class="btn btn-o btn-sm" onclick="fine_detail('${g.no}')">详情</button> <button class="btn btn-o btn-sm" onclick="DB.delivTab='sign';DB.delivView='${g.deliveryNo}';nav('m-delivery')">送货单</button></td>
+      <td style="white-space:nowrap">${fnAppealCell(g)}</td>
+      <td style="white-space:nowrap"><button class="btn btn-o btn-sm" onclick="fine_detail('${g.no}')">详情</button>${fnCanAppeal(g)?` <button class="btn btn-p btn-sm" onclick="fine_appealAsk('${g.no}')">申诉</button>`:''} <button class="btn btn-o btn-sm" onclick="DB.delivTab='sign';DB.delivView='${g.deliveryNo}';nav('m-delivery')">送货单</button></td>
     </tr>`).join('')}
     </tbody></table></div>
     <div class="card-bd" style="border-top:1px solid var(--bd2);font-size:12.5px;color:var(--ts)">本期罚款事由仅「<b>到仓少货</b>」一种；罚款标准由平台统一配置，生成单据时快照，后续调整不追溯。罚款<b>不开发票</b>，作为结算扣减项在结算单中体现。</div>
@@ -783,7 +1010,7 @@ window.fine_detail=function(no){
   const sec=t=>`<div style="display:flex;align-items:center;gap:10px;margin:2px 0 14px"><span style="width:4px;height:16px;background:var(--g);border-radius:2px"></span><h3 style="font-size:14.5px;font-weight:700">${t}</h3></div>`;
   drawer(`<div class="drawer-hd"><div><h3>${g.no} · 罚款单</h3><div style="font-size:12.5px;color:var(--ts);margin-top:2px">${g.warehouse} · 共 ${g.items.length} 个 SKU 缺货 · 合计 ${g.qty} 件</div></div><span class="x" onclick="closeDrawer()">×</span></div>
   <div class="drawer-bd">
-    <div class="row" style="gap:8px;margin-bottom:14px">${fnTag(g.status)}<span class="tag t-r"><span class="dot"></span>到仓少货</span></div>
+    <div class="row" style="gap:8px;margin-bottom:14px">${fnTag(g.status)}<span class="tag t-r"><span class="dot"></span>到仓少货</span>${g.appeal?fnAppealTag(g.appeal):''}</div>
     ${fineNoteBox(g)}
 
     ${sec('单据信息')}
@@ -815,10 +1042,11 @@ window.fine_detail=function(no){
       </tr>`).join('')}
       <tr style="font-weight:700;background:var(--gl)"><td>合计</td><td style="text-align:right">—</td><td style="text-align:right">—</td><td style="text-align:right;color:var(--r)">${g.qty}</td><td style="text-align:right">${g.wq||'—'}</td><td></td><td></td><td style="text-align:right">${g.rq||'—'}</td><td style="text-align:right">${g.lq}</td><td style="text-align:right">—</td><td style="text-align:right;font-size:15px">${fineAmtCell(g)}</td></tr>
       </tbody></table></div>
+    ${fineAppealSec(g,sec)}
     ${fineRevokeSec(g,sec)}
-    <div class="ib ib-b"><span class="i">ℹ️</span>罚款标准在<b>生成单据时快照</b>，后续平台调整不追溯本单。对缺口数量有异议请<b>线下联系运营</b>核对，本期不设线上申诉入口。</div>
+    <div class="ib ib-b"><span class="i">ℹ️</span>罚款标准在<b>生成单据时快照</b>，后续平台调整不追溯本单。</div>
   </div>
-  <div class="drawer-ft"><button class="btn btn-o" onclick="closeDrawer()">关闭</button>${DB.role=='shop_ops'?(fineCanRevoke(g)?`<button class="btn btn-o" style="color:var(--r);border-color:var(--r)" onclick="fine_revokeAsk('receipt','${g.no}')">撤销罚款</button>`:''):`<button class="btn btn-p" onclick="closeDrawer();DB.delivTab='sign';DB.delivView='${g.deliveryNo}';nav('m-delivery')">查看送货单</button>`}</div>`);
+  <div class="drawer-ft"><button class="btn btn-o" onclick="closeDrawer()">关闭</button>${DB.role=='shop_ops'?(fnAppealing(g)?`<button class="btn btn-p" onclick="fine_reviewAsk('${g.no}')">审核申诉</button>`:fineCanRevoke(g)?`<button class="btn btn-o" style="color:var(--r);border-color:var(--r)" onclick="fine_revokeAsk('receipt','${g.no}')">撤销罚款</button>`:''):`<button class="btn btn-o" onclick="closeDrawer();DB.delivTab='sign';DB.delivView='${g.deliveryNo}';nav('m-delivery')">查看送货单</button>${fnCanAppeal(g)?`<button class="btn btn-p" onclick="fine_appealAsk('${g.no}')">申诉</button>`:''}`}</div>`);
 };
 // 结算联动：把罚款并入当期结算单扣减项
 window.fineSettleSync=function(){
