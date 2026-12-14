@@ -23,6 +23,13 @@ body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-s
 .t-y{background:#FFF3E0;color:#D97000}.t-g{background:#E8F8EC;color:#00872A}.t-r{background:#FEECEB;color:#D83931}.t-b{background:#E1EAFF;color:#245BDB}.t-gr{background:#F2F3F5;color:var(--ts)}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap}
 .thumb{width:72px;height:72px;border-radius:6px;background:linear-gradient(135deg,#E8F3EA,#CFE6D3);display:flex;align-items:center;justify-content:center;font-size:11px;color:#3B7A47;text-align:center;padding:4px;border:1px solid var(--bd);cursor:zoom-in}
+.skt{min-width:0;font-size:13px;border:1px solid var(--bd);border-radius:6px;overflow:hidden}
+.skt th{background:#F5F6F7;color:var(--ts);padding:7px 10px;font-weight:500}
+.skt td{padding:7px 10px;color:var(--t);border-bottom:1px solid #EFF0F1;white-space:nowrap}
+.skt td.r,.skt th.r{text-align:right}
+.skw{overflow-x:auto;grid-column:1/-1}
+.skc{border:1px solid var(--bd);border-radius:6px;padding:8px 10px;margin-bottom:8px;display:grid;grid-template-columns:84px 1fr;row-gap:4px;font-size:12.5px}
+.skc .k{color:var(--ts)}
 .thumb.d{background:linear-gradient(135deg,#EEF1F6,#DCE2EC);color:#4A5A75}
 /* 飞书 PC 审批详情 */
 .fs{display:grid;grid-template-columns:300px 1fr;background:#fff;border:1px solid var(--bd);border-radius:8px;min-height:640px;overflow:hidden}
@@ -59,7 +66,7 @@ body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-s
 .ph-bd{flex:1;overflow:auto;padding:14px 16px}
 .ph-sum{background:#F7F8FA;border-radius:8px;padding:12px;margin-bottom:12px}
 .ph-sum b{font-size:16px}
-.ph .fm{grid-template-columns:90px 1fr;row-gap:12px;font-size:13px}
+.ph .fm{grid-template-columns:108px 1fr;row-gap:12px;font-size:13px}
 .ph .thumb{width:60px;height:60px}
 .ph-ft{border-top:1px solid #EFF0F1;padding:10px 16px 18px;display:flex;gap:10px}
 .ph-ft .btn{flex:1;padding:10px;font-size:15px}
@@ -194,10 +201,10 @@ th.op{background:#F5F7FA}
 <script>
 /* 演示数据：待审商品 = 三方商家新建商品，进入人工审批后在飞书生成审批 */
 const SEED=[
-  {no:'PA2026121400031',spu:'SPU100823',merchant:'Fresh Ocean Trading',mcode:'M10086',shopCode:'S20031',shop:'Fresh Ocean 海鲜',type:'新建商品',zh:'智利三文鱼柳',en:'Chilean Salmon Fillet',cat:'海鲜水产 / 冰鲜鱼 / 三文鱼',main:['主图 1','主图 2'],detail:['详情图 1','详情图 2','详情图 3'],submit:'2026-12-14 09:12',status:'pending'},
-  {no:'PA2026121400029',spu:'SPU100819',merchant:'Lim Brothers Poultry',mcode:'M10102',shopCode:'S20044',shop:'Lim Bros 鸡肉',type:'新建商品',zh:'去骨鸡腿肉',en:'Boneless Chicken Thigh',cat:'肉禽蛋品 / 鸡肉 / 鸡腿',main:['主图 1'],detail:['详情图 1'],submit:'2026-12-14 08:47',status:'pending'},
-  {no:'PA2026121300112',spu:'SPU100802',merchant:'Green Valley Farm',mcode:'M10077',shopCode:'S20019',shop:'Green Valley 蔬菜',type:'新建商品',zh:'有机小白菜',en:'Organic Xiao Bai Cai',cat:'蔬菜 / 叶菜类 / 白菜',main:['主图 1'],detail:[],submit:'2026-12-13 16:20',status:'rejected',approver:'陈思雨',at:'2026-12-13 17:05',reasonZh:'主图是摆拍效果图，看不出实物包装，请换成实物包装正面照。',reasonEn:'The main image is a staged photo and does not show the actual packaging. Please replace it with a front photo of the real packaging.',reasonLang:'zh'},
-  {no:'PA2026121300098',spu:'SPU100797',merchant:'Fresh Ocean Trading',mcode:'M10086',shopCode:'S20031',shop:'Fresh Ocean 海鲜',type:'新建商品',zh:'冷冻虎虾 21/25',en:'Frozen Tiger Prawn 21/25',cat:'海鲜水产 / 冻虾 / 虎虾',main:['主图 1'],detail:['详情图 1'],submit:'2026-12-13 11:02',status:'approved',approver:'陈思雨',at:'2026-12-13 11:30',comment:''}
+  {no:'PA2026121400031',spu:'SPU100823',skus:[{c:'SKU200911',n:'智利三文鱼柳 1kg',spec:'1 kg',mu:'kg',net:'--',mp:'--',price:'S$ 32.00',tax:'9%'},{c:'SKU200912',n:'智利三文鱼柳 5kg',spec:'5 kg',mu:'kg',net:'--',mp:'--',price:'S$ 150.00',tax:'9%'}],merchant:'Fresh Ocean Trading',mcode:'M10086',shopCode:'S20031',shop:'Fresh Ocean 海鲜',type:'新建商品',zh:'智利三文鱼柳',en:'Chilean Salmon Fillet',cat:'海鲜水产 / 冰鲜鱼 / 三文鱼',main:['主图 1','主图 2'],detail:['详情图 1','详情图 2','详情图 3'],submit:'2026-12-14 09:12',status:'pending'},
+  {no:'PA2026121400029',spu:'SPU100819',skus:[{c:'SKU200897',n:'去骨鸡腿肉 2kg×6包/箱',spec:'1 箱',mu:'箱',net:'2 kg',mp:'6',price:'S$ 78.00',tax:'9%'},{c:'SKU200898',n:'去骨鸡腿肉 2kg/包',spec:'1 包',mu:'包',net:'2 kg',mp:'1',price:'S$ 13.50',tax:'9%'}],merchant:'Lim Brothers Poultry',mcode:'M10102',shopCode:'S20044',shop:'Lim Bros 鸡肉',type:'新建商品',zh:'去骨鸡腿肉',en:'Boneless Chicken Thigh',cat:'肉禽蛋品 / 鸡肉 / 鸡腿',main:['主图 1'],detail:['详情图 1'],submit:'2026-12-14 08:47',status:'pending'},
+  {no:'PA2026121300112',spu:'SPU100802',skus:[{c:'SKU200871',n:'有机小白菜 500g',spec:'500 g',mu:'g',net:'--',mp:'--',price:'S$ 3.20',tax:'9%'}],merchant:'Green Valley Farm',mcode:'M10077',shopCode:'S20019',shop:'Green Valley 蔬菜',type:'新建商品',zh:'有机小白菜',en:'Organic Xiao Bai Cai',cat:'蔬菜 / 叶菜类 / 白菜',main:['主图 1'],detail:[],submit:'2026-12-13 16:20',status:'rejected',approver:'陈思雨',at:'2026-12-13 17:05',reasonZh:'主图是摆拍效果图，看不出实物包装，请换成实物包装正面照。',reasonEn:'The main image is a staged photo and does not show the actual packaging. Please replace it with a front photo of the real packaging.',reasonLang:'zh'},
+  {no:'PA2026121300098',spu:'SPU100797',skus:[{c:'SKU200850',n:'冷冻虎虾 21/25 1kg×10盒/箱',spec:'1 箱',mu:'箱',net:'1 kg',mp:'10',price:'S$ 168.00',tax:'9%'}],merchant:'Fresh Ocean Trading',mcode:'M10086',shopCode:'S20031',shop:'Fresh Ocean 海鲜',type:'新建商品',zh:'冷冻虎虾 21/25',en:'Frozen Tiger Prawn 21/25',cat:'海鲜水产 / 冻虾 / 虎虾',main:['主图 1'],detail:['详情图 1'],submit:'2026-12-13 11:02',status:'approved',approver:'陈思雨',at:'2026-12-13 11:30',comment:''}
 ];
 let D, CUR=0, TAB='PENDING', LANG='zh';
 function resetAll(){D=JSON.parse(JSON.stringify(SEED));CUR=0;TAB='PENDING';renderAll();toast('已重置演示数据');}
@@ -208,7 +215,11 @@ const thumbs=(arr,cls)=>arr.length?`<div class="thumbs">${arr.map(x=>`<div class
 const stTag=s=>s=='pending'?'<span class="tag t-b">审批中</span>':s=='approved'?'<span class="tag t-g">已同意</span>':'<span class="tag t-r">已拒绝</span>';
 
 /* 飞书表单字段：已拍板 = 商家名称、提交类型、商品名称（中/英）、后台类目、主图、详情图 */
-function formHtml(x){return `
+/* SKU 明细：列与运营平台审核详情「售卖规格（SKU）」一致（规格 V2），库存列不进飞书 */
+const SKU_COLS=[['c','SKU 编码'],['n','规格名称'],['spec','售卖规格'],['mu','计量单位'],['net','净含量','r'],['mp','内含最小包装','r'],['price','未税价','r'],['tax','税率','r']];
+function skuTable(x){return `<div class="skw"><table class="skt"><thead><tr>${SKU_COLS.map(c=>`<th class="${c[2]||''}">${c[1]}</th>`).join('')}</tr></thead><tbody>${x.skus.map(r=>`<tr>${SKU_COLS.map(c=>`<td class="${c[2]||''}">${esc(r[c[0]])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
+function skuCards(x){return `<div style="grid-column:1/-1">${x.skus.map((r,i)=>`<div class="skc"><div class="k" style="grid-column:1/-1;color:var(--t);font-weight:500">规格 ${i+1}</div>${SKU_COLS.map(c=>`<div class="k">${c[1]}</div><div>${esc(r[c[0]])}</div>`).join('')}</div>`).join('')}</div>`;}
+function formHtml(x,mob){return `
   <div class="k">商家名称</div><div>${esc(x.merchant)}</div>
   <div class="k">店铺名称</div><div>${esc(x.shop)}</div>
   <div class="k">提交类型</div><div>${esc(x.type)}</div>
@@ -217,7 +228,8 @@ function formHtml(x){return `
   <div class="k">商品名称（英文）</div><div>${esc(x.en)}</div>
   <div class="k">后台类目</div><div>${esc(x.cat)}</div>
   <div class="k">主图</div><div>${thumbs(x.main)}</div>
-  <div class="k">详情图</div><div>${thumbs(x.detail,'d')}</div>`;}
+  <div class="k">详情图</div><div>${thumbs(x.detail,'d')}</div>
+  <div class="k" style="grid-column:1/-1;margin-top:4px">售卖规格（SKU）· 共 ${x.skus.length} 个</div>${mob?skuCards(x):skuTable(x)}`;}
 function timeline(x){
   const end=x.status=='pending'?`<div class="node p"><div class="n">审批人 · 审批中</div><div class="d">陈思雨、Ahmad Rizal（或签：一人处理即可）</div></div><div class="node w"><div class="n">结束</div></div>`
    :x.status=='approved'?`<div class="node"><div class="n">${esc(x.approver)} · 已同意</div><div class="d">${x.at}</div>${x.comment?`<div class="c">${esc(x.comment)}</div>`:''}</div><div class="node"><div class="n">结束 · 商品已生效</div></div>`
@@ -250,7 +262,7 @@ function doReject(i,tid,eid){const v=(document.getElementById(tid).value||'').tr
 let SHEET=false;
 function renderMob(){
   const i=D.findIndex(x=>x.status=='pending');const x=D[i>=0?i:CUR];
-  const body=x=>`<div class="ph-sum"><b>商品审核 · ${x.type}</b> ${stTag(x.status)}<div style="font-size:12px;color:var(--ts);margin-top:4px">${x.no} · ${x.submit}</div></div><div class="fm">${formHtml(x)}</div>${timeline(x)}`;
+  const body=x=>`<div class="ph-sum"><b>商品审核 · ${x.type}</b> ${stTag(x.status)}<div style="font-size:12px;color:var(--ts);margin-top:4px">${x.no} · ${x.submit}</div></div><div class="fm">${formHtml(x,true)}</div>${timeline(x)}`;
   const ft=(x,k)=>x.status=='pending'?`<div class="ph-ft"><button class="btn btn-d" onclick="openSheet(${k})">拒绝</button><button class="btn btn-p" onclick="openApprove(${k})">同意</button></div>`:`<div class="ph-ft"><span style="color:var(--ts);font-size:13px;margin:auto">已处理 · ${esc(x.approver)}</span></div>`;
   const k=D.indexOf(x);
   document.getElementById('ph1').innerHTML=`<div class="ph-bar"><span class="bk">‹</span>审批详情</div><div class="ph-bd">${body(x)}</div>${ft(x,k)}`;
@@ -274,7 +286,7 @@ function openDrawer(i){const x=D[i];
   document.getElementById('dr-bd').innerHTML=`${flow}
    <div class="sec">审批信息</div><div class="kv"><div class="k">审批编号</div><div>${x.no}</div><div class="k">提交类型</div><div>${x.type}</div><div class="k">商家店铺</div><div>${esc(x.merchant)} / ${esc(x.shop)}</div><div class="k">提交时间</div><div>${x.submit}</div><div class="k">人工审批入口</div><div>飞书审批（在飞书内直接处理）</div></div>
    <div class="sec">商品信息</div><div class="kv"><div class="k">商品编码</div><div>${x.spu}</div><div class="k">商品名称（中文）</div><div>${esc(x.zh)}</div><div class="k">商品名称（英文）</div><div>${esc(x.en)}</div><div class="k">后台类目</div><div>${esc(x.cat)}</div><div class="k">主图</div><div>${thumbs(x.main)}</div><div class="k">详情图</div><div>${thumbs(x.detail,'d')}</div></div>
-   <div style="font-size:12px;color:#909399">SKU 信息与现网一致，原型省略。</div>`;
+   <div class="sec">售卖规格（SKU）· 共 ${x.skus.length} 个</div><div class="fm">${skuTable(x)}</div>`;
   document.getElementById('dm').classList.add('on');document.getElementById('drawer').classList.add('on');}
 function closeDrawer(){document.getElementById('dm').classList.remove('on');document.getElementById('drawer').classList.remove('on');}
 
