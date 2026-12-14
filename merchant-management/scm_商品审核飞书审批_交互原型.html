@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>商品审核飞书审批</title>
+<style>
+:root{--g:#00B42A;--b:#3370FF;--r:#F54A45;--y:#FF8800;--t:#1F2329;--ts:#646A73;--tl:#8F959E;--bd:#DEE0E3;--bg:#F5F6F7;--el:#409EFF;--elbd:#EBEEF5}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;color:var(--t);background:var(--bg)}
+.top{background:#fff;border-bottom:1px solid var(--bd);padding:0 20px;display:flex;align-items:center;gap:4px;position:sticky;top:0;z-index:20;overflow-x:auto}
+.top h1{font-size:15px;margin-right:16px;white-space:nowrap}
+.tb{padding:14px 14px;cursor:pointer;color:var(--ts);border-bottom:2px solid transparent;white-space:nowrap}
+.tb.on{color:var(--b);border-bottom-color:var(--b);font-weight:600}
+.reset{margin-left:auto;font-size:12px;color:var(--ts);cursor:pointer;white-space:nowrap;padding-left:12px}
+.page{display:none;padding:20px;max-width:1280px;margin:0 auto}
+.page.on{display:block}
+.btn{border:1px solid var(--bd);background:#fff;border-radius:6px;padding:6px 16px;cursor:pointer;font-size:14px;color:var(--t)}
+.btn-p{background:var(--b);border-color:var(--b);color:#fff}
+.btn-d{color:var(--r);border-color:var(--r)}
+.btn-link{border:none;background:none;color:var(--el);cursor:pointer;padding:0;font-size:13px}
+.tag{display:inline-block;padding:1px 8px;border-radius:4px;font-size:12px;line-height:20px}
+.t-y{background:#FFF3E0;color:#D97000}.t-g{background:#E8F8EC;color:#00872A}.t-r{background:#FEECEB;color:#D83931}.t-b{background:#E1EAFF;color:#245BDB}.t-gr{background:#F2F3F5;color:var(--ts)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.thumb{width:72px;height:72px;border-radius:6px;background:linear-gradient(135deg,#E8F3EA,#CFE6D3);display:flex;align-items:center;justify-content:center;font-size:11px;color:#3B7A47;text-align:center;padding:4px;border:1px solid var(--bd);cursor:zoom-in}
+.thumb.d{background:linear-gradient(135deg,#EEF1F6,#DCE2EC);color:#4A5A75}
+/* 飞书 PC 审批详情 */
+.fs{display:grid;grid-template-columns:300px 1fr;background:#fff;border:1px solid var(--bd);border-radius:8px;min-height:640px;overflow:hidden}
+.fs-l{border-right:1px solid var(--bd);background:#FAFAFB}
+.fs-lh{padding:14px 16px;font-weight:600;border-bottom:1px solid var(--bd)}
+.fs-it{padding:12px 16px;border-bottom:1px solid #EFF0F1;cursor:pointer}
+.fs-it.on{background:#E9EFFD}
+.fs-it .a{font-weight:500;margin-bottom:4px;display:flex;justify-content:space-between;gap:6px}
+.fs-it .s{font-size:12px;color:var(--ts)}
+.fs-r{display:flex;flex-direction:column}
+.fs-hd{padding:20px 24px 12px;border-bottom:1px solid #EFF0F1}
+.fs-hd h2{font-size:18px;display:flex;align-items:center;gap:8px}
+.fs-hd .m{font-size:12px;color:var(--ts);margin-top:6px}
+.fs-bd{padding:16px 24px;flex:1;overflow:auto}
+.fm{display:grid;grid-template-columns:120px 1fr;row-gap:14px;column-gap:16px}
+.fm .k{color:var(--ts)}
+.tl{margin-top:24px;border-top:1px solid #EFF0F1;padding-top:16px}
+.tl h4{font-size:14px;margin-bottom:12px}
+.node{position:relative;padding-left:22px;padding-bottom:16px}
+.node:before{content:"";position:absolute;left:5px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--g)}
+.node.p:before{background:var(--b)}.node.r:before{background:var(--r)}.node.w:before{background:#C9CDD4}
+.node:after{content:"";position:absolute;left:9.5px;top:18px;bottom:0;width:1px;background:var(--bd)}
+.node:last-child:after{display:none}
+.node .n{font-weight:500}.node .d{font-size:12px;color:var(--ts);margin-top:3px}
+.node .c{margin-top:6px;background:var(--bg);border-radius:6px;padding:8px 10px;font-size:13px}
+.fs-ft{border-top:1px solid #EFF0F1;padding:12px 24px;display:flex;gap:10px;justify-content:flex-end;background:#fff}
+.fs-ft .btn{min-width:88px}
+.done{font-size:13px;color:var(--ts);align-self:center;margin-right:auto}
+/* 手机 */
+.phones{display:flex;gap:32px;flex-wrap:wrap;justify-content:center}
+.ph{width:360px;height:740px;border:10px solid #1F2329;border-radius:36px;background:#fff;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.ph-bar{height:44px;display:flex;align-items:center;justify-content:center;font-weight:600;border-bottom:1px solid #EFF0F1;position:relative}
+.ph-bar .bk{position:absolute;left:14px;color:var(--ts);font-weight:400}
+.ph-bd{flex:1;overflow:auto;padding:14px 16px}
+.ph-sum{background:#F7F8FA;border-radius:8px;padding:12px;margin-bottom:12px}
+.ph-sum b{font-size:16px}
+.ph .fm{grid-template-columns:90px 1fr;row-gap:12px;font-size:13px}
+.ph .thumb{width:60px;height:60px}
+.ph-ft{border-top:1px solid #EFF0F1;padding:10px 16px 18px;display:flex;gap:10px}
+.ph-ft .btn{flex:1;padding:10px;font-size:15px}
+.cap{text-align:center;font-size:12px;color:var(--ts);margin-top:8px}
+.sheet{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;z-index:5}
+.sheet-in{background:#fff;width:100%;border-radius:12px 12px 0 0;padding:16px}
+.sheet-in h4{font-size:16px;margin-bottom:10px;text-align:center}
+textarea{width:100%;border:1px solid var(--bd);border-radius:6px;padding:8px 10px;font-family:inherit;font-size:14px;min-height:90px;resize:vertical}
+textarea:focus{outline:none;border-color:var(--b)}
+.req{color:var(--r)}
+.hint{font-size:12px;color:var(--ts);margin-top:6px}
+.err{font-size:12px;color:var(--r);margin-top:6px;display:none}
+/* 弹窗 */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50}
+.mask.on{display:flex}
+.dlg{background:#fff;border-radius:8px;width:480px;max-width:calc(100vw - 32px)}
+.dlg-hd{padding:16px 20px;font-weight:600;font-size:16px}
+.dlg-bd{padding:0 20px 8px}
+.dlg-ft{padding:12px 20px 16px;display:flex;justify-content:flex-end;gap:10px}
+/* 运营平台（Element 风格） */
+.el-card{background:#fff;border-radius:4px;padding:16px 20px;margin-bottom:12px}
+.flt{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
+.flt label{color:#606266;font-size:13px;margin-right:8px}
+.flt input{border:1px solid #DCDFE6;border-radius:4px;height:32px;padding:0 10px;width:180px}
+.eb{border:1px solid #DCDFE6;background:#fff;border-radius:4px;padding:7px 15px;font-size:13px;cursor:pointer}
+.eb-p{background:var(--el);border-color:var(--el);color:#fff}
+.etabs{display:flex;border-bottom:2px solid #E4E7ED;margin-bottom:12px}
+.etab{padding:0 20px;height:40px;line-height:40px;cursor:pointer;color:#303133;font-size:14px}
+.etab.on{color:var(--el);border-bottom:2px solid var(--el);margin-bottom:-2px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:1300px}
+th{background:#F5F7FA;color:#909399;font-weight:500;text-align:left;padding:10px 12px;border-bottom:1px solid var(--elbd);white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid var(--elbd);color:#606266;vertical-align:middle}
+td.op,th.op{position:sticky;right:0;background:#fff;box-shadow:-4px 0 6px -4px rgba(0,0,0,.12)}
+th.op{background:#F5F7FA}
+.pd{display:flex;gap:10px;align-items:center}
+.pd .im{width:44px;height:44px;border-radius:4px;background:linear-gradient(135deg,#E8F3EA,#CFE6D3);flex-shrink:0}
+.pd .nm{color:#303133}.pd .cd{font-size:12px;color:#909399}
+.ell{max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drawer-mask{position:fixed;inset:0;background:rgba(0,0,0,.3);display:none;z-index:40}
+.drawer-mask.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:760px;max-width:100vw;background:#fff;z-index:41;transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column}
+.drawer.on{transform:none}
+.dr-hd{padding:16px 20px;border-bottom:1px solid var(--elbd);display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:600}
+.dr-bd{padding:16px 20px;overflow:auto;flex:1}
+.alert{border-radius:4px;padding:10px 14px;font-size:13px;margin-bottom:14px;display:flex;gap:8px;align-items:flex-start}
+.al-b{background:#ECF5FF;color:#3A6FB5}.al-r{background:#FEF0F0;color:#C45656}.al-g{background:#F0F9EB;color:#529B2E}
+.kv{display:grid;grid-template-columns:110px 1fr;row-gap:10px;column-gap:12px;font-size:13px;margin-bottom:14px}
+.kv .k{color:#909399}
+.sec{font-weight:600;margin:16px 0 10px;font-size:14px}
+/* 商家端 */
+.mrow{display:grid;grid-template-columns:1fr 360px;gap:24px;align-items:start}
+.mc{background:#fff;border-radius:8px;border:1px solid var(--bd);overflow:hidden}
+.mc-hd{padding:14px 18px;border-bottom:1px solid #EFF0F1;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.mc-bd{padding:16px 18px}
+.rj{background:#FEF0F0;border:1px solid #FBD4D2;border-radius:6px;padding:12px 14px;color:#C0392B;font-size:13px;line-height:1.7}
+.rj b{color:#A8281F}
+.lang{display:inline-flex;border:1px solid var(--bd);border-radius:6px;overflow:hidden;font-size:12px}
+.lang span{padding:3px 10px;cursor:pointer}.lang span.on{background:var(--t);color:#fff}
+.note{background:#FFFBE6;border:1px solid #FFE58F;border-radius:6px;padding:10px 14px;font-size:12.5px;color:#7A5B00;margin-bottom:16px;line-height:1.7}
+@media (max-width:900px){.fs{grid-template-columns:1fr}.fs-l{display:none}.mrow{grid-template-columns:1fr}.fm{grid-template-columns:96px 1fr}}
+@media (max-width:480px){.page{padding:12px 16px}.ph{width:100%;border-width:6px}}
+.toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:#1F2329;color:#fff;padding:8px 16px;border-radius:6px;font-size:13px;z-index:99;display:none}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>商品审核 · 飞书审批</h1>
+  <div class="tb on" data-p="pc">① 飞书审批（电脑端）</div>
+  <div class="tb" data-p="mob">② 飞书审批（手机端）</div>
+  <div class="tb" data-p="ops">③ 运营平台 · 商品审批</div>
+  <div class="tb" data-p="mer">④ 商家端 · 驳回原因</div>
+  <span class="reset" onclick="resetAll()">↺ 重置演示数据</span>
+</div>
+
+<!-- ① 飞书 PC -->
+<div class="page on" id="p-pc">
+  <div class="fs">
+    <div class="fs-l">
+      <div class="fs-lh">待我审批</div>
+      <div id="fs-list"></div>
+    </div>
+    <div class="fs-r" id="fs-detail"></div>
+  </div>
+</div>
+
+<!-- ② 飞书手机 -->
+<div class="page" id="p-mob">
+  <div class="phones">
+    <div><div class="ph" id="ph1"></div><div class="cap">审批详情 · 点「同意」或「拒绝」</div></div>
+    <div><div class="ph" id="ph2"></div><div class="cap">点「拒绝」后 · 必须填写原因</div></div>
+  </div>
+</div>
+
+<!-- ③ 运营平台 -->
+<div class="page" id="p-ops">
+  <div class="el-card">
+    <div class="flt">
+      <div><label>SPU 编码</label><input placeholder="请输入"></div>
+      <div><label>商品名称</label><input placeholder="请输入"></div>
+      <div><label>商家编码</label><input placeholder="请输入"></div>
+      <div><label>店铺编码</label><input placeholder="请输入"></div>
+      <div><label>提交时间</label><input value="2026-11-15 至 2026-12-14" style="width:220px"></div>
+      <div><button class="eb eb-p">查询</button> <button class="eb">重置</button></div>
+    </div>
+  </div>
+  <div class="el-card">
+    <div class="etabs" id="ops-tabs"></div>
+    <div class="tw"><table><thead><tr><th>商品</th><th>商家编码</th><th>店铺编码</th><th>店铺名称</th><th>后台类目</th><th>提交类型</th><th>审批状态</th><th>审批结论</th><th>驳回原因</th><th>提交时间</th><th>审核时间</th><th class="op">操作</th></tr></thead><tbody id="ops-body"></tbody></table></div>
+  </div>
+</div>
+<div class="drawer-mask" id="dm" onclick="closeDrawer()"></div>
+<div class="drawer" id="drawer"><div class="dr-hd"><span id="dr-title">审批详情</span><span style="cursor:pointer;color:#909399" onclick="closeDrawer()">✕</span></div><div class="dr-bd" id="dr-bd"></div></div>
+
+<!-- ④ 商家端 -->
+<div class="page" id="p-mer">
+  <div class="mrow">
+    <div class="mc">
+      <div class="mc-hd"><span>商家后台（电脑端）· 审核意见</span><span class="lang" id="lang-pc"><span data-l="zh" class="on">中文</span><span data-l="en">EN</span></span></div>
+      <div class="mc-bd" id="mer-pc"></div>
+    </div>
+    <div>
+      <div class="ph" style="height:600px"><div class="ph-bar"><span class="bk">‹</span>审核意见</div><div class="ph-bd" id="mer-app"></div></div>
+      <div class="cap">商家 App · 跟随 App 语言显示</div>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="mask"><div class="dlg" id="dlg"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* 演示数据：待审商品 = 三方商家新建商品，进入人工审批后在飞书生成审批 */
+const SEED=[
+  {no:'PA2026121400031',spu:'SPU100823',merchant:'Fresh Ocean Trading',mcode:'M10086',shopCode:'S20031',shop:'Fresh Ocean 海鲜',type:'新建商品',zh:'智利三文鱼柳',en:'Chilean Salmon Fillet',cat:'海鲜水产 / 冰鲜鱼 / 三文鱼',main:['主图 1','主图 2'],detail:['详情图 1','详情图 2','详情图 3'],submit:'2026-12-14 09:12',status:'pending'},
+  {no:'PA2026121400029',spu:'SPU100819',merchant:'Lim Brothers Poultry',mcode:'M10102',shopCode:'S20044',shop:'Lim Bros 鸡肉',type:'新建商品',zh:'去骨鸡腿肉',en:'Boneless Chicken Thigh',cat:'肉禽蛋品 / 鸡肉 / 鸡腿',main:['主图 1'],detail:['详情图 1'],submit:'2026-12-14 08:47',status:'pending'},
+  {no:'PA2026121300112',spu:'SPU100802',merchant:'Green Valley Farm',mcode:'M10077',shopCode:'S20019',shop:'Green Valley 蔬菜',type:'新建商品',zh:'有机小白菜',en:'Organic Xiao Bai Cai',cat:'蔬菜 / 叶菜类 / 白菜',main:['主图 1'],detail:[],submit:'2026-12-13 16:20',status:'rejected',approver:'陈思雨',at:'2026-12-13 17:05',reasonZh:'主图是摆拍效果图，看不出实物包装，请换成实物包装正面照。',reasonEn:'The main image is a staged photo and does not show the actual packaging. Please replace it with a front photo of the real packaging.',reasonLang:'zh'},
+  {no:'PA2026121300098',spu:'SPU100797',merchant:'Fresh Ocean Trading',mcode:'M10086',shopCode:'S20031',shop:'Fresh Ocean 海鲜',type:'新建商品',zh:'冷冻虎虾 21/25',en:'Frozen Tiger Prawn 21/25',cat:'海鲜水产 / 冻虾 / 虎虾',main:['主图 1'],detail:['详情图 1'],submit:'2026-12-13 11:02',status:'approved',approver:'陈思雨',at:'2026-12-13 11:30',comment:''}
+];
+let D, CUR=0, TAB='PENDING', LANG='zh';
+function resetAll(){D=JSON.parse(JSON.stringify(SEED));CUR=0;TAB='PENDING';renderAll();toast('已重置演示数据');}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2200);}
+document.querySelectorAll('.tb').forEach(b=>b.onclick=()=>{closeDrawer();closeDlg();document.querySelectorAll('.tb').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.p));});
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const thumbs=(arr,cls)=>arr.length?`<div class="thumbs">${arr.map(x=>`<div class="thumb ${cls||''}" onclick="toast('点击查看大图')">${x}</div>`).join('')}</div>`:'<span style="color:var(--tl)">未上传</span>';
+const stTag=s=>s=='pending'?'<span class="tag t-b">审批中</span>':s=='approved'?'<span class="tag t-g">已同意</span>':'<span class="tag t-r">已拒绝</span>';
+
+/* 飞书表单字段：已拍板 = 商家名称、提交类型、商品名称（中/英）、后台类目、主图、详情图 */
+function formHtml(x){return `
+  <div class="k">商家名称</div><div>${esc(x.merchant)}</div>
+  <div class="k">店铺名称</div><div>${esc(x.shop)}</div>
+  <div class="k">提交类型</div><div>${esc(x.type)}</div>
+  <div class="k">商品编码</div><div>${esc(x.spu)}</div>
+  <div class="k">商品名称（中文）</div><div>${esc(x.zh)}</div>
+  <div class="k">商品名称（英文）</div><div>${esc(x.en)}</div>
+  <div class="k">后台类目</div><div>${esc(x.cat)}</div>
+  <div class="k">主图</div><div>${thumbs(x.main)}</div>
+  <div class="k">详情图</div><div>${thumbs(x.detail,'d')}</div>`;}
+function timeline(x){
+  const end=x.status=='pending'?`<div class="node p"><div class="n">审批人 · 审批中</div><div class="d">陈思雨、Ahmad Rizal（或签：一人处理即可）</div></div><div class="node w"><div class="n">结束</div></div>`
+   :x.status=='approved'?`<div class="node"><div class="n">${esc(x.approver)} · 已同意</div><div class="d">${x.at}</div>${x.comment?`<div class="c">${esc(x.comment)}</div>`:''}</div><div class="node"><div class="n">结束 · 商品已生效</div></div>`
+   :`<div class="node r"><div class="n">${esc(x.approver)} · 已拒绝</div><div class="d">${x.at}</div><div class="c">${esc(x.reasonLang=='en'?x.reasonEn:x.reasonZh)}</div></div><div class="node"><div class="n">结束 · 已退回商家修改</div></div>`;
+  return `<div class="tl"><h4>审批进度</h4><div class="node"><div class="n">发起 · 商家提交（系统代发起）</div><div class="d">${x.submit}</div></div>${end}</div>`;}
+
+function renderPC(){
+  const pend=D.filter(x=>x.type);
+  document.getElementById('fs-list').innerHTML=pend.map((x,i)=>`<div class="fs-it ${i==CUR?'on':''}" onclick="CUR=${i};renderPC()"><div class="a"><span>商品审核 · ${x.type}</span>${stTag(x.status)}</div><div class="s">${esc(x.zh)} · ${esc(x.merchant)}</div><div class="s">${x.submit}</div></div>`).join('');
+  const x=D[CUR];
+  document.getElementById('fs-detail').innerHTML=`
+   <div class="fs-hd"><h2>商品审核 · ${x.type} ${stTag(x.status)}</h2><div class="m">审批编号 ${x.no} · 提交于 ${x.submit}</div></div>
+   <div class="fs-bd"><div class="fm">${formHtml(x)}</div>${timeline(x)}</div>
+   <div class="fs-ft">${x.status=='pending'
+     ?`<span class="done">同意后商品立即生效；拒绝须填写原因，退回商家修改</span><button class="btn btn-d" onclick="openReject(${CUR})">拒绝</button><button class="btn btn-p" onclick="openApprove(${CUR})">同意</button>`
+     :`<span class="done">${x.status=='approved'?'已处理：同意':'已处理：拒绝'} · ${esc(x.approver)} · ${x.at}</span>`}</div>`;}
+
+function openApprove(i){const x=D[i];dlg(`<div class="dlg-hd">同意</div><div class="dlg-bd"><div style="margin-bottom:8px;color:var(--ts);font-size:13px">同意「${esc(x.zh)}」的商品审核，商品立即生效。</div><textarea id="ap-c" placeholder="审批意见（选填）"></textarea></div><div class="dlg-ft"><button class="btn" onclick="closeDlg()">取消</button><button class="btn btn-p" onclick="doApprove(${i},document.getElementById('ap-c').value)">确定</button></div>`);}
+function openReject(i){const x=D[i];dlg(`<div class="dlg-hd">拒绝</div><div class="dlg-bd"><div style="margin-bottom:8px;font-size:13px"><span class="req">*</span> 拒绝原因（会发给商家）</div><textarea id="rj-c" placeholder="写清楚哪里不对、商家要怎么改，例如：主图看不出实物包装，请换成实物包装正面照" oninput="document.getElementById('rj-e').style.display='none'"></textarea><div class="err" id="rj-e">请填写拒绝原因</div><div class="hint">中文或英文都可以写，系统会自动翻译成另一种语言，商家端按商家使用的语言显示。</div></div><div class="dlg-ft"><button class="btn" onclick="closeDlg()">取消</button><button class="btn btn-d" onclick="doReject(${i},'rj-c','rj-e')">确定拒绝</button></div>`);}
+function dlg(h){document.getElementById('dlg').innerHTML=h;document.getElementById('mask').classList.add('on');}
+function closeDlg(){document.getElementById('mask').classList.remove('on');}
+function now(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `2026-12-14 ${p(d.getHours())}:${p(d.getMinutes())}`;}
+function doApprove(i,c){const x=D[i];if(x.status!='pending'){toast('该审批已被处理');closeDlg();return;}Object.assign(x,{status:'approved',approver:'陈思雨',at:now(),comment:(c||'').trim()});closeDlg();renderAll();toast('已同意，商品已生效');}
+/* 演示用的“自动翻译”：真实环境由翻译服务生成 */
+const FAKE_EN={'主图看不出实物包装，请换成实物包装正面照':'The main image does not show the actual packaging. Please replace it with a front photo of the real packaging.'};
+function fakeTranslate(s){const isEn=/^[\x00-\x7F\s]+$/.test(s);if(isEn)return {zh:'（系统翻译的中文）'+s,en:s,lang:'en'};return {zh:s,en:FAKE_EN[s.replace(/[。.]$/,'')]||'(English translation generated by system)',lang:'zh'};}
+function doReject(i,tid,eid){const v=(document.getElementById(tid).value||'').trim();if(!v){document.getElementById(eid).style.display='block';return;}const x=D[i];if(x.status!='pending'){toast('该审批已被处理');closeDlg();closeSheet();return;}const t=fakeTranslate(v);Object.assign(x,{status:'rejected',approver:'陈思雨',at:now(),reasonZh:t.zh,reasonEn:t.en,reasonLang:t.lang});closeDlg();closeSheet();renderAll();toast('已拒绝，原因已发给商家');}
+
+/* ② 手机端 */
+let SHEET=false;
+function renderMob(){
+  const i=D.findIndex(x=>x.status=='pending');const x=D[i>=0?i:CUR];
+  const body=x=>`<div class="ph-sum"><b>商品审核 · ${x.type}</b> ${stTag(x.status)}<div style="font-size:12px;color:var(--ts);margin-top:4px">${x.no} · ${x.submit}</div></div><div class="fm">${formHtml(x)}</div>${timeline(x)}`;
+  const ft=(x,k)=>x.status=='pending'?`<div class="ph-ft"><button class="btn btn-d" onclick="openSheet(${k})">拒绝</button><button class="btn btn-p" onclick="openApprove(${k})">同意</button></div>`:`<div class="ph-ft"><span style="color:var(--ts);font-size:13px;margin:auto">已处理 · ${esc(x.approver)}</span></div>`;
+  const k=D.indexOf(x);
+  document.getElementById('ph1').innerHTML=`<div class="ph-bar"><span class="bk">‹</span>审批详情</div><div class="ph-bd">${body(x)}</div>${ft(x,k)}`;
+  document.getElementById('ph2').innerHTML=`<div class="ph-bar"><span class="bk">‹</span>审批详情</div><div class="ph-bd">${body(x)}</div>${ft(x,k)}${x.status=='pending'?`<div class="sheet"><div class="sheet-in"><h4>拒绝</h4><div style="font-size:13px;margin-bottom:6px"><span class="req">*</span> 拒绝原因（会发给商家）</div><textarea id="m-rj" placeholder="写清楚哪里不对、商家要怎么改" oninput="document.getElementById('m-rj-e').style.display='none'"></textarea><div class="err" id="m-rj-e">请填写拒绝原因</div><div class="hint">中英文都可以，系统自动翻译</div><div style="display:flex;gap:10px;margin-top:12px"><button class="btn" style="flex:1;padding:10px" onclick="toast('演示：取消后回到详情')">取消</button><button class="btn btn-d" style="flex:1;padding:10px" onclick="doReject(${k},'m-rj','m-rj-e')">确定拒绝</button></div></div></div>`:''}`;}
+function openSheet(k){document.querySelector('.tb[data-p=mob]').click();const t=document.getElementById('m-rj');if(t)t.focus();}
+function closeSheet(){}
+
+/* ③ 运营平台：只看不审，操作列只保留「详情」 */
+const OPS_TABS=[['PENDING','待审核',x=>x.status=='pending'],['AUTO','审批自动通过',x=>false],['MANUAL','人工审批通过',x=>x.status=='approved'],['REJECTED','审批驳回',x=>x.status=='rejected'],['ALL','全部',x=>true]];
+function renderOps(){
+  document.getElementById('ops-tabs').innerHTML=OPS_TABS.map(([k,l,f])=>`<div class="etab ${TAB==k?'on':''}" onclick="TAB='${k}';renderOps()">${l}(${D.filter(f).length})</div>`).join('');
+  const f=OPS_TABS.find(t=>t[0]==TAB)[2];const rows=D.filter(f);
+  const st=s=>s=='pending'?'<span class="tag t-y">审核中</span>':s=='approved'?'<span class="tag t-g">已通过</span>':'<span class="tag t-r">已驳回</span>';
+  document.getElementById('ops-body').innerHTML=rows.length?rows.map(x=>{const i=D.indexOf(x);return `<tr><td><div class="pd"><div class="im"></div><div><div class="nm">${esc(x.zh)}</div><div class="cd">${x.spu}</div></div></div></td><td>${x.mcode}</td><td>${x.shopCode}</td><td>${esc(x.shop)}</td><td><div class="ell">${esc(x.cat)}</div></td><td><span class="tag t-b">${x.type}</span></td><td>${st(x.status)}</td><td>${x.status=='pending'?'--':'人工审批'}</td><td><div class="ell" title="${esc(x.reasonZh||'')}">${x.status=='rejected'?esc(x.reasonZh):'--'}</div></td><td>${x.submit}</td><td>${x.at||'--'}</td><td class="op"><button class="btn-link" onclick="openDrawer(${i})">详情</button></td></tr>`;}).join(''):`<tr><td colspan="12" style="text-align:center;color:#909399;padding:40px">暂无数据</td></tr>`;}
+function openDrawer(i){const x=D[i];
+  const flow=x.status=='pending'
+    ?`<div class="alert al-b">ℹ️ <div><b>飞书审批中</b><br>审批人在飞书里直接同意或拒绝，运营平台不能操作，只能查看。<br>当前审批人：陈思雨、Ahmad Rizal（一人处理即可） · <button class="btn-link" onclick="toast('跳转飞书审批详情')">在飞书中查看</button></div></div>`
+    :x.status=='approved'?`<div class="alert al-g">✅ <div><b>已通过</b> · ${esc(x.approver)} 在飞书同意 · ${x.at}${x.comment?`<br>审批意见：${esc(x.comment)}`:''}</div></div>`
+    :`<div class="alert al-r">⛔ <div><b>已驳回</b> · ${esc(x.approver)} 在飞书拒绝 · ${x.at}<br>驳回原因（中文）：${esc(x.reasonZh)}<br>驳回原因（English）：${esc(x.reasonEn)}</div></div>`;
+  document.getElementById('dr-title').textContent=`审批详情 · ${x.zh}`;
+  document.getElementById('dr-bd').innerHTML=`${flow}
+   <div class="sec">审批信息</div><div class="kv"><div class="k">审批编号</div><div>${x.no}</div><div class="k">提交类型</div><div>${x.type}</div><div class="k">商家店铺</div><div>${esc(x.merchant)} / ${esc(x.shop)}</div><div class="k">提交时间</div><div>${x.submit}</div><div class="k">人工审批入口</div><div>飞书审批（在飞书内直接处理）</div></div>
+   <div class="sec">商品信息</div><div class="kv"><div class="k">商品编码</div><div>${x.spu}</div><div class="k">商品名称（中文）</div><div>${esc(x.zh)}</div><div class="k">商品名称（英文）</div><div>${esc(x.en)}</div><div class="k">后台类目</div><div>${esc(x.cat)}</div><div class="k">主图</div><div>${thumbs(x.main)}</div><div class="k">详情图</div><div>${thumbs(x.detail,'d')}</div></div>
+   <div style="font-size:12px;color:#909399">SKU 信息与现网一致，原型省略。</div>`;
+  document.getElementById('dm').classList.add('on');document.getElementById('drawer').classList.add('on');}
+function closeDrawer(){document.getElementById('dm').classList.remove('on');document.getElementById('drawer').classList.remove('on');}
+
+/* ④ 商家端：驳回原因整段显示，不再按字段 */
+function renderMer(){
+  const r=D.filter(x=>x.status=='rejected');
+  const card=(x,lang)=>`<div style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:13px"><b>${esc(lang=='en'?x.en:x.zh)}</b><span style="color:var(--ts)">${x.spu}</span></div><div class="rj"><b>${lang=='en'?'Rejected':'审核驳回'}</b> · ${x.at}<br>${esc(lang=='en'?x.reasonEn:x.reasonZh)}</div><div style="margin-top:10px;text-align:right"><button class="btn btn-p" style="padding:5px 14px;font-size:13px" onclick="toast('进入编辑页，修改后重新提交')">${lang=='en'?'Edit & resubmit':'修改后重新提交'}</button></div></div>`;
+  document.getElementById('mer-pc').innerHTML=`<div class="note">驳回原因来自飞书审批人填写的一段话，不再按字段标红。中文商家看中文，英文商家看英文（另一种语言由系统自动翻译）。</div>`+(r.length?r.map(x=>card(x,LANG)).join(''):'<div style="color:var(--ts);text-align:center;padding:30px">暂无驳回商品</div>');
+  document.getElementById('mer-app').innerHTML=r.length?r.map(x=>card(x,'zh')).join(''):'<div style="color:var(--ts);text-align:center;padding:30px">暂无驳回商品</div>';}
+document.querySelectorAll('#lang-pc span').forEach(s=>s.onclick=()=>{LANG=s.dataset.l;document.querySelectorAll('#lang-pc span').forEach(x=>x.classList.toggle('on',x===s));renderMer();});
+document.getElementById('mask').onclick=e=>{if(e.target.id=='mask')closeDlg();};
+function renderAll(){renderPC();renderMob();renderOps();renderMer();}
+resetAll();
+</script>
+</body>
+</html>
