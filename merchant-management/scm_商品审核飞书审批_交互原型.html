@@ -229,7 +229,6 @@ function formHtml(x,mob){return `
   <div class="k">产地</div><div>${esc(x.origin||'--')}</div>
   <div class="k">商品描述</div><div style="white-space:pre-wrap">${esc(x.desc||'--')}</div>
   <div class="k">主图</div><div>${thumbs(x.main)}</div>
-  <div class="k">详情图</div><div>${thumbs(x.detail,'d')}</div>
   <div class="k" style="grid-column:1/-1;margin-top:4px">售卖规格（SKU）· 共 ${x.skus.length} 个</div>${mob?skuCards(x):skuTable(x)}`;}
 function timeline(x){
   const end=x.status=='pending'?`<div class="node p"><div class="n">审批人 · 审批中</div><div class="d">陈思雨、Ahmad Rizal（或签：一人处理即可）</div></div><div class="node w"><div class="n">结束</div></div>`
