@@ -255,7 +255,7 @@
     const rows=qUniverse();
     const de=rows.filter(r=>r.grade=='D'||r.grade=='E');
     const ab=rows.filter(r=>r.grade=='A'||r.grade=='B');
-    const afterSale7=DB.afterSales.reduce((s,a)=>s+(a.amt||0),0);
+    const afterSale7=DB.afterSales.filter(a=>!a.pre).reduce((s,a)=>s+(a.amt||0),0);
     const estLoss=de.reduce((s,r)=>s+r.daily*r.rate*0.9,0);
     const contDE=de.filter(r=>r.cont).length;
     const extreme=rows.filter(r=>r.grade=='E').length;
