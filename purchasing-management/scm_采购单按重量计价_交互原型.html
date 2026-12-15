@@ -234,10 +234,10 @@ table.vx th.req::before{content:"*";color:var(--danger);margin-right:3px;}
     <h4>新增字段</h4>
     <table>
       <tr><th>字段</th><th>位置</th><th>规则</th></tr>
-      <tr><td>计价方式</td><td>编辑 / 详情 明细列</td><td>下拉 按数量 / 按重量，默认按数量；货品采购分类支持按重量采购才能选按重量（BR-01/02）；非标品、包装物 "--"</td></tr>
+      <tr><td>计价方式</td><td>编辑 / 详情 明细列</td><td>下拉 按数量 / 按重量，默认按数量；货品后台类目挂了「是否支持按重量采购」字段（含继承）才能选按重量（BR-01/02）；非标品、包装物 "--"</td></tr>
       <tr><td>采购重量</td><td>编辑 / 详情 明细列</td><td>kg，3 位小数，> 0；默认 = 数量 × 净含量；重量等于估算值时跟数量联动，否则不联动并显示「按净含量估算 X kg」（BR-04）</td></tr>
       <tr><td>折合件单价</td><td>编辑 1 列（录入税态）/ 详情 2 列</td><td>= 重量单价 × 采购重量 ÷ 采购数量，4 位小数，存现有件单价字段（BR-06）</td></tr>
-      <tr><td>支持按重量采购</td><td>采购分类编辑弹窗</td><td>一级：支持 / 不支持（默认不支持）；子级：跟随上级 / 支持 / 不支持（默认跟随上级）</td></tr>
+      <tr><td>是否支持按重量采购</td><td>运营平台 › 后台类目 › 字段库（新增字段，现有能力）</td><td>挂在哪个类目，该类目及子类目下的货品可按重量；建品表单不展示该字段</td></tr>
     </table>
     <h4>计算</h4>
     <ul>
@@ -258,7 +258,7 @@ table.vx th.req::before{content:"*";color:var(--danger);margin-right:3px;}
 <div id="toast"></div>
 
 <script>
-// 示例数据（货品编码 / 名称为示例）；netW = 货品净含量折算 kg，null = 未维护或非重量单位；catOk = 采购分类是否支持按重量采购
+// 示例数据（货品编码 / 名称为示例）；netW = 货品净含量折算 kg，null = 未维护或非重量单位；catOk = 货品后台类目是否挂了「是否支持按重量采购」字段
 var ROWS = [
   {code:'item00008112', name:'冷冻鸡全翅 1kg/包', saleWay:0, cat:'冷冻禽肉/鸡翅', catOk:false, unit:'包', boxSize:10, boxUnit:'箱', netW:1,    mode:'qty', price:4.2,  qty:100, costIn:4.6542, costEx:4.27},
   {code:'item00008131', name:'冷冻挪威三文鱼整条',  saleWay:0, cat:'冷冻水产/鱼类', catOk:true,  unit:'条', boxSize:4,  boxUnit:'箱', netW:6,    mode:'wt',  price:9.8,  qty:40, wt:236.5, costIn:63.2004, costEx:57.982},
@@ -337,7 +337,7 @@ function renderEdit(){
     var mode = r.saleWay === 1 ? '--'
       : '<span class="selw" style="display:inline-block;"><select class="inp cell-sel"'+(e?'':' disabled')+' onchange="setMode('+i+',this.value)"><option value="qty"'+(w?'':' selected')+'>按数量</option>'
         + '<option value="wt"'+(w?' selected':'')+((r.catOk||w)?'':' disabled')+'>按重量</option></select></span>'
-        + (r.catOk||w ? '' : '<div class="hint" title="该货品采购分类不支持按重量采购">分类不支持按重量</div>');
+        + (r.catOk||w ? '' : '<div class="hint" title="该货品所属类目不支持按重量采购">类目不支持按重量</div>');
     var pIn;
     if (w) pIn = '<span class="'+(er==='price'?'err-cell':'')+'">'+ig(r.price, '/kg SGD', pdis+' oninput="upd('+i+',\'price\',this.value)"', 'w-kg')+'</span>';
     else {
@@ -371,7 +371,7 @@ function renderEdit(){
 function setMode(i, m){
   if (!full()) return;
   var r = ROWS[i]; if (r.mode === m) return;
-  if (m === 'wt' && !r.catOk) { toast('该货品采购分类不支持按重量采购'); renderEdit(); return; }
+  if (m === 'wt' && !r.catOk) { toast('该货品所属类目不支持按重量采购'); renderEdit(); return; }
   var a = amount(r);
   if (m === 'wt') {                                   // 按数量 → 按重量：按原金额折算
     if (r.netW) { r.wt = est(r); r.price = num(r.price) == null ? null : +(r.price / r.netW).toFixed(4); }
