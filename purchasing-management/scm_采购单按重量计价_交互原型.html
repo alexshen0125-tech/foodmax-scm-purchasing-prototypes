@@ -123,6 +123,9 @@ table.vx th.req::before{content:"*";color:var(--danger);margin-right:3px;}
 .sel-cell::after{content:"";position:absolute;right:10px;top:11px;width:5px;height:5px;border-right:1px solid var(--t4);border-bottom:1px solid var(--t4);transform:rotate(45deg);}
 .cell-sel{width:110px;appearance:none;-webkit-appearance:none;padding-right:28px;cursor:pointer;}
 .cell-sel[disabled]{background:var(--dis);border-color:var(--bd2);color:var(--t2);cursor:not-allowed;}
+.hint{font-size:12px;color:var(--t3);line-height:18px;margin-top:2px;white-space:nowrap;}
+.ig.w-kg input{width:160px;}
+.ig.w-kg span{color:var(--g);}
 .err-cell input{border-color:var(--danger)!important;}
 
 /* ===== 原型导航 / 说明抽屉（非产品内容） ===== */
@@ -227,45 +230,27 @@ table.vx th.req::before{content:"*";color:var(--danger);margin-right:3px;}
 <div class="drawer" id="dSpec">
   <div class="dh"><span>改造说明 · 标品按重量计价</span><span onclick="closeSpec()">✕</span></div>
   <div class="db">
-    <h4>字段</h4>
+    <p>完整规则见 PRD <code>采购/purchasing management/PRD/scm_采购单按重量计价_prd.md</code>，这里只列要点。</p>
+    <h4>新增字段</h4>
     <table>
-      <tr><th>字段</th><th>改动</th><th>类型</th><th>必填</th><th>默认值</th><th>规则</th></tr>
-      <tr><td>计价方式</td><td>新增 · 采购明细列</td><td>枚举：按数量 / 按重量</td><td>是（仅标品）</td><td>按数量</td><td>下拉选择；仅标品（saleWay=0）可选；非标品固定显示「按重量」不可改；包装物行显示 "--"。草稿 / 待下单 / 待发货可改，其余状态只读</td></tr>
-      <tr><td>采购单价(未税 / 含税)</td><td>改造 · 输入单位随计价方式变</td><td>数值，4 位小数</td><td>是</td><td>按数量：带出现有报价 /件；按重量：空</td><td>按数量 = 现状（/件 + /箱 两个输入框）；按重量 = 只有一个输入框 /kg，隐藏 /箱 输入框。另一税态列同步显示 /kg</td></tr>
-      <tr><td>折合件单价(未税 / 含税)</td><td>新增 · 采购明细列（只读）</td><td>数值，4 位小数</td><td>—</td><td>自动算</td><td>= 采购金额 ÷ 采购数量；仅按重量行有值，其余行显示 "--"</td></tr>
-      <tr><td>采购重量</td><td>新增 · 采购明细列</td><td>数值，3 位小数，单位 kg</td><td>按重量时必填</td><td>采购数量 × 单件净含量（货品资料净含量单位为 kg / g 时自动算，g ÷ 1000）</td><td>&gt; 0；手动改过后，再改采购数量不再自动覆盖重量；货品未维护重量类净含量时为空，需手填。按数量行显示 "--"</td></tr>
-      <tr><td>采购数量</td><td>不变</td><td>—</td><td>是</td><td>—</td><td>按重量行仍必填件数（入库按件收货、库存按件记）</td></tr>
-      <tr><td>采购金额(未税 / 含税)</td><td>改造 · 计算公式</td><td>数值</td><td>—</td><td>自动算</td><td>按数量：单价 × 采购数量（现状）；按重量：单价/kg × 采购重量。按重量行金额框只读（改金额会反算单价，与重量口径冲突）</td></tr>
+      <tr><th>字段</th><th>位置</th><th>规则</th></tr>
+      <tr><td>计价方式</td><td>编辑 / 详情 明细列</td><td>下拉 按数量 / 按重量，默认按数量；货品采购分类支持按重量采购才能选按重量（BR-01/02）；非标品、包装物 "--"</td></tr>
+      <tr><td>采购重量</td><td>编辑 / 详情 明细列</td><td>kg，3 位小数，> 0；默认 = 数量 × 净含量；重量等于估算值时跟数量联动，否则不联动并显示「按净含量估算 X kg」（BR-04）</td></tr>
+      <tr><td>折合件单价</td><td>编辑 1 列（录入税态）/ 详情 2 列</td><td>= 重量单价 × 采购重量 ÷ 采购数量，4 位小数，存现有件单价字段（BR-06）</td></tr>
+      <tr><td>支持按重量采购</td><td>采购分类编辑弹窗</td><td>一级：支持 / 不支持（默认不支持）；子级：跟随上级 / 支持 / 不支持（默认跟随上级）</td></tr>
     </table>
-    <h4>计算示例（三文鱼整条，按重量，未税）</h4>
+    <h4>计算</h4>
     <ul>
-      <li>采购数量 40 条，单件净含量 6 kg → 采购重量默认 240.000 kg；供应商实际报 236.5 kg，手改为 236.500</li>
-      <li>单价 9.80 /kg → 采购金额(未税) = 9.80 × 236.5 = 2,317.70 SGD</li>
-      <li>折合件单价(未税) = 2,317.70 ÷ 40 = 57.9425 /条（落现有 price 字段，下游库存成本 / 结算 / 开票沿用件单价，不改）</li>
+      <li>按重量行 采购金额 = 重量单价 × 采购重量（只读）；另一税态按税率算</li>
+      <li>下游按件：入库通知、收货、库存、成本取件数和折合件单价（BR-07）</li>
+      <li>结算按重量：收货回传后行金额 = 重量单价 × 采购重量 × 实收件数 ÷ 采购件数，结算取该金额（BR-08）</li>
+      <li>切换计价方式按原金额折算，只差 4 位小数舍入尾差（BR-09）</li>
+      <li>待入库 / 入库中：按重量行只能改重量单价；审批过的单不能改价（BR-10）</li>
     </ul>
-    <h4>业务规则</h4>
+    <h4>示例（三文鱼，未税）</h4>
     <ul>
-      <li><b>切换计价方式金额不变</b>：按数量 → 按重量，单价/kg = 原件单价 ÷ 单件净含量，重量 = 数量 × 单件净含量；无净含量时单价、重量清空待填。按重量 → 按数量，件单价 = 原金额 ÷ 采购数量</li>
-      <li><b>落库</b>：明细新增 计价方式、重量单价(含税 / 未税)、采购重量 3 个字段；现有 price / excludingTaxPrice 存折合件单价（4 位小数），purchaseAmount 存 重量单价 × 重量</li>
-      <li><b>保存校验</b>：按重量行 采购数量、采购重量、单价/kg 缺一拦截，提示「第 N 行：按重量计价需填写采购重量」</li>
-      <li><b>编辑态</b>：计价方式、采购重量跟随现有 isFullEditableStatus（草稿 / 待下单 / 待发货）；待入库及之后只读</li>
-      <li><b>详情页</b>：采购单价显示「9.8/kg SGD」；新增 计价方式、折合件单价(含税 / 未税)、采购重量 列，一字段一列</li>
-    </ul>
-    <h4>交互自检（7 项）</h4>
-    <ul>
-      <li>☑ 操作路径 ≤ 线下：线下 = 供应商报"每公斤多少、共多少公斤"；线上 = 计价方式选「按重量」→ 填单价/kg →（重量已预填）核对重量</li>
-      <li>☑ 输入方向 = 思维方向：供应商报 /kg 单价和总重量，就让采购录 /kg 和 kg</li>
-      <li>☑ 可预填已预填：重量 = 数量 × 货品净含量；计价方式默认按数量</li>
-      <li>☑ 无需心算：金额、折合件单价、另一税态单价全部自动算</li>
-      <li>☑ 高频有默认：计价方式默认按数量（现状）</li>
-      <li>☑ 关联字段联动：改数量 → 重量跟随（未手动改过时）→ 金额 → 折合件单价</li>
-      <li>☑ 核心操作 ≤ 3 步：计价方式下拉选按重量 → 填单价/kg → 核对重量</li>
-    </ul>
-    <h4>待确认</h4>
-    <ul>
-      <li><span class="tag">待确认</span>结算按订货重量还是实收重量：本原型假设按订货重量锁定金额，入库按件收货，结算 = 实收件数 × 折合件单价</li>
-      <li><span class="tag">待确认</span>与全链路文档 R-13（录 kg 自动换算件数、须整除）口径不同，以哪版为准</li>
-      <li><span class="tag">待确认</span>导入 / 导出采购商品模板、VMS 供应商端采购单详情、采购单打印是否同期加 计价方式 / 采购重量（本原型未画）</li>
+      <li>40 条，净含量 6 kg → 预填 240 kg，改为 236.5 kg；单价 9.80 /kg → 金额 2,317.70；折合件单价 57.9425 /条</li>
+      <li>收货 38 条 → 结算金额 9.80 × 236.5 × 38 ÷ 40 = 2,201.815</li>
     </ul>
   </div>
 </div>
@@ -273,30 +258,33 @@ table.vx th.req::before{content:"*";color:var(--danger);margin-right:3px;}
 <div id="toast"></div>
 
 <script>
-// 示例数据（货品编码 / 名称为示例）；netW = 货品资料净含量折算 kg，null = 未维护或非重量单位
+// 示例数据（货品编码 / 名称为示例）；netW = 货品净含量折算 kg，null = 未维护或非重量单位；catOk = 采购分类是否支持按重量采购
 var ROWS = [
-  {code:'item00008112', name:'冷冻鸡全翅 1kg/包', saleWay:0, cat:'冷冻禽肉/鸡翅', unit:'包', boxSize:10, boxUnit:'箱', netW:1,    mode:'qty', price:4.2,  qty:100, costIn:4.6542, costEx:4.27},
-  {code:'item00008131', name:'冷冻挪威三文鱼整条',  saleWay:0, cat:'冷冻水产/鱼类', unit:'条', boxSize:4,  boxUnit:'箱', netW:6,    mode:'wt',  price:9.8,  qty:40, wt:236.5, wtTouched:true, costIn:63.2004, costEx:57.982},
-  {code:'item00008147', name:'冷冻澳洲牛腱 整件',    saleWay:0, cat:'冷冻牛肉/牛腱', unit:'件', boxSize:1,  boxUnit:'箱', netW:null, mode:'qty', price:62,   qty:20, costIn:68.67, costEx:63},
-  {code:'item00006044', name:'小白菜',               saleWay:1, cat:'新鲜蔬菜/叶菜类', unit:'kg', netW:null, mode:'wt', price:2.4, qty:200, costIn:2.9444, costEx:2.7268}
+  {code:'item00008112', name:'冷冻鸡全翅 1kg/包', saleWay:0, cat:'冷冻禽肉/鸡翅', catOk:false, unit:'包', boxSize:10, boxUnit:'箱', netW:1,    mode:'qty', price:4.2,  qty:100, costIn:4.6542, costEx:4.27},
+  {code:'item00008131', name:'冷冻挪威三文鱼整条',  saleWay:0, cat:'冷冻水产/鱼类', catOk:true,  unit:'条', boxSize:4,  boxUnit:'箱', netW:6,    mode:'wt',  price:9.8,  qty:40, wt:236.5, costIn:63.2004, costEx:57.982},
+  {code:'item00008147', name:'冷冻澳洲牛腱 整件',    saleWay:0, cat:'冷冻牛肉/牛腱', catOk:true,  unit:'件', boxSize:1,  boxUnit:'箱', netW:null, mode:'qty', price:62,   qty:20, costIn:68.67, costEx:63},
+  {code:'item00006044', name:'小白菜',               saleWay:1, cat:'新鲜蔬菜/叶菜类', unit:'kg', netW:null, mode:'qty', price:2.4, qty:200, costIn:2.9444, costEx:2.7268}
 ];
 var TAX = 0.09;
-var ST = [{v:0,n:'草稿'},{v:5,n:'待下单'},{v:6,n:'待发货'},{v:1,n:'待入库'},{v:2,n:'已完成'}];
+var ST = [{v:0,n:'草稿'},{v:5,n:'待下单'},{v:6,n:'待发货'},{v:8,n:'被驳回'},{v:1,n:'待入库'},{v:4,n:'入库中'},{v:2,n:'已完成'}];
 var S = {page:'edit', pm:2, st:6};
+var ERR = {};
 
 function $(id){ return document.getElementById(id); }
 function trim(n, d){ if (n == null || isNaN(n)) return ''; return String(+(+n).toFixed(d)); }
 function money(n){ if (n == null) return '--'; var s = (+n.toFixed(2)).toString().split('.'); s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return s.join('.'); }
 function num(v){ return v === '' || v == null || isNaN(+v) ? null : +v; }
-function editable(){ return [0,5,6].indexOf(S.st) > -1; }   // order-edit.vue isFullEditableStatus
+function full(){ return [0,5,6,8].indexOf(S.st) > -1; }      // 全量可编辑：草稿/待下单/待发货/被驳回
+function priceOnly(){ return [1,4].indexOf(S.st) > -1; }     // 待入库/入库中：只能改单价
 function byWt(r){ return r.saleWay === 0 && r.mode === 'wt'; }
 function stName(){ return ST.filter(function(x){ return x.v === S.st; })[0].n; }
 function pmTx(){ return S.pm === 1 ? '含税' : '未税'; }
 function otTx(){ return S.pm === 1 ? '未税' : '含税'; }
 function other(v){ if (v == null) return null; return S.pm === 1 ? v / (1 + TAX) : v * (1 + TAX); }
 function priceUnit(r){ return byWt(r) || r.saleWay === 1 ? 'kg' : r.unit; }
+function est(r, q){ q = q == null ? num(r.qty) : q; return r.netW && q != null ? +(q * r.netW).toFixed(3) : null; }
 
-// 行金额（录入税态口径）
+// 行金额（录入税态口径，全额）
 function amount(r){
   var p = num(r.price); if (p == null) return null;
   if (byWt(r)) { var w = num(r.wt); return w == null ? null : p * w; }
@@ -313,17 +301,17 @@ function radio(opts, on){ return '<div style="display:flex;align-items:center;he
 
 // ---------- 编辑采购单（货品） ----------
 function renderEdit(){
-  var e = editable();
+  var e = full(), po = priceOnly();
   $('edForm').innerHTML = ''
     + fi('采购单编号：', box('PA2026121500088', true))
     + fi('采购员：', box('沈亮', true), true)
-    + fi('采购单类型：', box('正常采购单', false, true), true)
-    + fi('供应商：', box('示例冻品供应商 PTE. LTD.', false, true), true)
+    + fi('采购单类型：', box('正常采购单', !e, true), true)
+    + fi('供应商：', box('示例冻品供应商 PTE. LTD.', !e, true), true)
     + fi('货源国', box('新加坡', true))
     + fi('入库仓库：', box('新加坡-B端仓', true, true), true)
-    + fi('结算币种', box('SGD', false, true), true)
+    + fi('结算币种', box('SGD', !e, true), true)
     + fi('业务类型', box('本地采购', true, true), true)
-    + fi('结算主体：', box('10X AI TECHNOLOGY PTE. LTD.', false, true), true)
+    + fi('结算主体：', box('10X AI TECHNOLOGY PTE. LTD.', !e, true), true)
     + fi('支付方式：', box('对公支付', false, true), true)
     + fi('期望到货时间：', '<div class="ic-l"><input class="inp" value="2026-12-17 10:00"></div>', true)
     + fi('是否均摊物流费：', radio(['是','否'], '否'), true)
@@ -340,72 +328,82 @@ function renderEdit(){
   $('edHead').innerHTML = '<tr><th class="fx">货品编码</th><th>货品名称</th><th>成本均价(含税)</th><th>成本均价(未税)：</th>'
     + '<th class="nw'+(e?' req':'')+'">计价方式</th>'
     + '<th>采购单价('+pmTx()+')</th><th>采购单价('+otTx()+')</th>'
-    + '<th class="nw">折合件单价('+pmTx()+')</th><th class="nw">折合件单价('+otTx()+')</th>'
     + '<th>采购数量</th><th class="nw">采购重量</th>'
-    + '<th>采购金额('+pmTx()+')</th><th>采购金额('+otTx()+')</th><th>税率</th><th>采购金额税额</th><th>选择箱规</th><th>商品备注</th><th>操作</th></tr>';
+    + '<th>采购金额('+pmTx()+')</th><th>采购金额('+otTx()+')</th><th class="nw">折合件单价('+pmTx()+')</th><th>税率</th><th>采购金额税额</th><th>选择箱规</th><th>商品备注</th>'+(e?'<th>操作</th>':'')+'</tr>';
 
-  var dis = e ? '' : 'disabled';
+  var dis = e ? '' : 'disabled', pdis = (e || po) ? '' : 'disabled';
   $('edBody').innerHTML = ROWS.map(function(r, i){
-    var w = byWt(r), pu = priceUnit(r), a = amount(r), up = w ? unitPrice(r) : null;
-    // 计价方式
-    var mode = r.saleWay === 1 ? '<span style="color:var(--t2);">按重量</span>'
-      : '<span class="selw" style="display:inline-block;"><select class="inp cell-sel"'+(e?'':' disabled')+' onchange="setMode('+i+',this.value)"><option value="qty"'+(w?'':' selected')+'>按数量</option><option value="wt"'+(w?' selected':'')+'>按重量</option></select></span>';
-    // 采购单价（录入税态）：标品按数量 = /件 + /箱；按重量 / 非标品 = /kg
-    var pIn = ig(r.price, '/'+pu+' SGD', dis+' oninput="upd('+i+',\'price\',this.value)"');
-    if (r.saleWay === 0 && !w) pIn += ig(num(r.price)==null?'':trim(r.price*r.boxSize,4), '/'+r.boxUnit+' SGD', dis+' oninput="upd('+i+',\'boxPrice\',this.value)"');
+    var w = byWt(r), pu = priceUnit(r), a = amount(r), up = w ? unitPrice(r) : null, er = ERR[i] || '';
+    var mode = r.saleWay === 1 ? '--'
+      : '<span class="selw" style="display:inline-block;"><select class="inp cell-sel"'+(e?'':' disabled')+' onchange="setMode('+i+',this.value)"><option value="qty"'+(w?'':' selected')+'>按数量</option>'
+        + '<option value="wt"'+(w?' selected':'')+((r.catOk||w)?'':' disabled')+'>按重量</option></select></span>'
+        + (r.catOk||w ? '' : '<div class="hint" title="该货品采购分类不支持按重量采购">分类不支持按重量</div>');
+    var pIn;
+    if (w) pIn = '<span class="'+(er==='price'?'err-cell':'')+'">'+ig(r.price, '/kg SGD', pdis+' oninput="upd('+i+',\'price\',this.value)"', 'w-kg')+'</span>';
+    else {
+      pIn = ig(r.price, '/'+pu+' SGD', pdis+' oninput="upd('+i+',\'price\',this.value)"');
+      if (r.saleWay === 0) pIn += ig(num(r.price)==null?'':trim(r.price*r.boxSize,4), '/'+r.boxUnit+' SGD', pdis+' oninput="upd('+i+',\'boxPrice\',this.value)"');
+    }
     var pOt = num(r.price) == null ? '--' : trim(other(+r.price), 4)+'/'+pu+' SGD';
-    // 采购数量：标品 = 件数 + 箱数；非标品 = kg
     var q = r.saleWay === 0
       ? ig(r.qty, r.unit, dis+' oninput="upd('+i+',\'qty\',this.value)"') + ig(num(r.qty)==null?'':trim(r.qty/r.boxSize,3), r.boxUnit, dis+' oninput="upd('+i+',\'boxQty\',this.value)"')
       : ig(r.qty, 'kg', dis+' oninput="upd('+i+',\'qty\',this.value)"');
-    var wtCell = w ? '<span class="'+(r.err?'err-cell':'')+'">'+ig(r.wt, 'kg', dis+' placeholder="'+(r.netW?'':'请输入')+'" oninput="upd('+i+',\'wt\',this.value)"', 'w-wide')+'</span>' : '--';
-    var amIn = ig(a==null?'':trim(a,2), 'SGD', w ? 'disabled class="ro"' : dis);
-    var amOt = a == null ? '--' : trim(other(a),2)+' SGD';
-    var taxAmt = a == null ? '--' : trim(Math.abs(other(a) - a), 2)+' SGD';
+    var es = est(r), wtCell = '--';
+    if (w) {
+      wtCell = '<span class="'+(er==='wt'?'err-cell':'')+'">'+ig(r.wt, 'kg', dis+' placeholder="请输入" oninput="upd('+i+',\'wt\',this.value)"', 'w-wide')+'</span>';
+      if (es != null && num(r.wt) !== es) wtCell += '<div class="hint">按净含量估算 '+trim(es,3)+' kg</div>';
+    }
+    var amIn = w ? (a == null ? '--' : trim(a,4)+' SGD') : ig(a==null?'':trim(a,4), 'SGD', dis);
+    var amOt = a == null ? '--' : trim(other(a),4)+' SGD';
+    var taxAmt = a == null ? '--' : trim(Math.abs(other(a) - a), 4)+' SGD';
     var boxSel = r.saleWay === 0 ? '<span class="sel-cell">'+r.boxSize+r.unit+'/'+r.boxUnit+'</span>' : '--';
     return '<tr><td class="fx">'+r.code+'</td><td><input class="inp name-inp" value="'+r.name+'"'+(e?'':' disabled')+'></td>'
       + '<td>'+trim(r.costIn,4)+'/'+(r.saleWay?'kg':r.unit)+' SGD</td><td>'+trim(r.costEx,4)+'/'+(r.saleWay?'kg':r.unit)+' SGD</td>'
       + '<td class="nw">'+mode+'</td>'
       + '<td'+(w?' class="nw"':'')+'>'+pIn+'</td><td>'+pOt+'</td>'
-      + '<td class="nw">'+(w&&up!=null?trim(up,4)+'/'+r.unit+' SGD':'--')+'</td><td class="nw">'+(w&&up!=null?trim(other(up),4)+'/'+r.unit+' SGD':'--')+'</td>'
-      + '<td>'+q+'</td><td class="nw">'+wtCell+'</td>'
-      + '<td'+(w?' class="nw"':'')+'>'+amIn+'</td><td>'+amOt+'</td><td>9%</td><td>'+taxAmt+'</td>'
-      + '<td>'+boxSel+'</td><td><input class="inp" style="width:140px;"'+(e?'':' disabled')+'></td><td>'+(e?'<button class="lk">删除</button>':'')+'</td></tr>';
+      + '<td'+(er==='qty'?' class="err-cell"':'')+'>'+q+'</td><td class="nw">'+wtCell+'</td>'
+      + '<td'+(w?' class="nw"':'')+'>'+amIn+'</td><td>'+amOt+'</td>'
+      + '<td class="nw">'+(w&&up!=null?trim(up,4)+'/'+r.unit+' SGD':'--')+'</td><td>9%</td><td>'+taxAmt+'</td>'
+      + '<td>'+boxSel+'</td><td><input class="inp" style="width:140px;"'+(e?'':' disabled')+'></td>'+(e?'<td><button class="lk">删除</button></td>':'')+'</tr>';
   }).join('');
 }
 
 function setMode(i, m){
-  if (!editable()) return;
+  if (!full()) return;
   var r = ROWS[i]; if (r.mode === m) return;
+  if (m === 'wt' && !r.catOk) { toast('该货品采购分类不支持按重量采购'); renderEdit(); return; }
   var a = amount(r);
-  if (m === 'wt') {                                   // 按数量 → 按重量：金额不变
-    if (r.netW) { r.wt = num(r.qty) == null ? null : +(r.qty * r.netW).toFixed(3); r.price = num(r.price) == null ? null : +(r.price / r.netW).toFixed(4); }
-    else { r.wt = null; r.price = null; }
-    r.wtTouched = false;
+  if (m === 'wt') {                                   // 按数量 → 按重量：按原金额折算
+    if (r.netW) { r.wt = est(r); r.price = num(r.price) == null ? null : +(r.price / r.netW).toFixed(4); }
+    else { r.wt = null; r.price = null; toast('该货品未维护净含量，请填写 /kg 单价和采购重量'); }
   } else {                                            // 按重量 → 按数量：件单价 = 原金额 ÷ 数量
-    r.price = a != null && num(r.qty) ? +(a / r.qty).toFixed(4) : null;
+    r.price = a != null && num(r.qty) ? +(a / r.qty).toFixed(4) : null; r.wt = null;
   }
-  r.mode = m; r.err = false; renderEdit();
+  r.mode = m; delete ERR[i]; renderEdit();
 }
 
 function upd(i, f, v){
   var r = ROWS[i];
   if (f === 'price') r.price = v;
   if (f === 'boxPrice') r.price = num(v) == null ? null : +(v / r.boxSize).toFixed(4);
-  if (f === 'qty') { r.qty = v; if (byWt(r) && !r.wtTouched && r.netW) r.wt = num(v) == null ? null : +(v * r.netW).toFixed(3); }
-  if (f === 'boxQty') { r.qty = num(v) == null ? null : v * r.boxSize; if (byWt(r) && !r.wtTouched && r.netW) r.wt = r.qty == null ? null : +(r.qty * r.netW).toFixed(3); }
-  if (f === 'wt') { r.wt = v; r.wtTouched = true; r.err = false; }
+  if (f === 'qty' || f === 'boxQty') {
+    var oldEst = est(r), nq = f === 'qty' ? v : (num(v) == null ? null : v * r.boxSize);
+    if (byWt(r) && oldEst != null && num(r.wt) === oldEst) r.wt = est(r, num(nq));   // 重量 = 原估算值才联动
+    r.qty = nq;
+  }
+  if (f === 'wt') r.wt = v;
+  delete ERR[i];
   var ae = document.activeElement, idx = Array.from(document.querySelectorAll('#edBody input')).indexOf(ae), pos = ae.selectionStart;
   renderEdit();
   var n = document.querySelectorAll('#edBody input')[idx]; if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} }
 }
 
 function save(){
+  ERR = {};
   for (var i = 0; i < ROWS.length; i++) {
-    var r = ROWS[i];
-    if (byWt(r) && (num(r.wt) == null || num(r.wt) <= 0 || num(r.qty) == null || num(r.price) == null)) {
-      r.err = true; renderEdit(); toast('第 '+(i+1)+' 行：按重量计价需填写采购重量'); return;
-    }
+    var r = ROWS[i]; if (!byWt(r)) continue;
+    var k = num(r.qty) == null || num(r.qty) <= 0 ? ['qty','采购数量'] : (num(r.wt) == null || num(r.wt) <= 0 ? ['wt','采购重量'] : (num(r.price) == null ? ['price','采购单价'] : null));
+    if (k) { ERR[i] = k[0]; renderEdit(); toast('第 '+(i+1)+' 行：请填写'+k[1]); return; }
   }
   toast('保存成功', 1);
 }
@@ -432,13 +430,14 @@ function renderDetail(){
     var w = byWt(r), pu = priceUnit(r), p = num(r.price), pIn = p == null ? null : (S.pm === 1 ? p : other(p)), pEx = p == null ? null : (S.pm === 1 ? other(p) : p);
     var up = w ? unitPrice(r) : null, upIn = up == null ? null : (S.pm === 1 ? up : other(up)), upEx = up == null ? null : (S.pm === 1 ? other(up) : up);
     var aIn = inPart(r), aEx = exPart(r), qu = r.saleWay ? 'kg' : r.unit;
+    var tip = w ? ' title="'+trim(r.price,4)+' × '+trim(r.wt,3)+'（收货后 × 实收件数 ÷ 采购件数）"' : '';
     return '<tr><td>'+(i+1)+'</td><td>商品</td><td>'+r.code+'</td><td>'+r.name+'</td><td>10%</td><td></td><td>普票</td><td>9%</td><td>'+r.cat+'</td>'
-      + '<td class="nw">'+(w||r.saleWay?'按重量':'按数量')+'</td>'
+      + '<td class="nw">'+(r.saleWay===1?'--':(w?'按重量':'按数量'))+'</td>'
       + '<td>'+(pIn==null?'--':trim(pIn,4)+'/'+pu+' SGD')+'</td><td>'+(pEx==null?'--':trim(pEx,4)+'/'+pu+' SGD')+'</td>'
       + '<td class="nw">'+(upIn==null?'--':trim(upIn,4)+'/'+r.unit+' SGD')+'</td><td class="nw">'+(upEx==null?'--':trim(upEx,4)+'/'+r.unit+' SGD')+'</td>'
-      + '<td>'+(aIn==null?'--':trim(aIn-aEx,2)+' SGD')+'</td>'
+      + '<td>'+(aIn==null?'--':trim(aIn-aEx,4)+' SGD')+'</td>'
       + '<td>'+trim(r.qty,3)+qu+'</td><td class="nw">'+(w?trim(r.wt,3)+'kg':'--')+'</td><td>0'+qu+'</td>'
-      + '<td>'+(aIn==null?'--':trim(aIn,2)+' SGD')+'</td><td>'+(aEx==null?'--':trim(aEx,2)+' SGD')+'</td>'
+      + '<td'+tip+'>'+(aIn==null?'--':trim(aIn,4)+' SGD')+'</td><td'+tip+'>'+(aEx==null?'--':trim(aEx,4)+' SGD')+'</td>'
       + '<td>'+(r.saleWay===0?r.boxSize+r.unit+'/'+r.boxUnit:'')+'</td><td></td></tr>';
   }).join('');
 }
@@ -454,8 +453,8 @@ function render(){
   if (S.page === 'edit') renderEdit(); else renderDetail();
 }
 function go(p){ S.page = p; render(); }
-function setPm(v){ S.pm = v; render(); }
-function setSt(v){ S.st = v; render(); }
+function setPm(v){ S.pm = v; ROWS.forEach(function(r){ if (byWt(r)) r.price = num(r.price) == null ? null : +(S.pm === 1 ? r.price * (1 + TAX) : r.price / (1 + TAX)).toFixed(4); else if (num(r.price) != null) r.price = +(S.pm === 1 ? r.price * (1 + TAX) : r.price / (1 + TAX)).toFixed(4); }); render(); }
+function setSt(v){ S.st = v; ERR = {}; render(); }
 function openSpec(){ $('dMask').classList.add('on'); $('dSpec').classList.add('on'); }
 function closeSpec(){ $('dMask').classList.remove('on'); $('dSpec').classList.remove('on'); }
 var tt;
