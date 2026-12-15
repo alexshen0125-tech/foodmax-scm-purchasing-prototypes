@@ -217,8 +217,11 @@ const stTag=s=>s=='pending'?'<span class="tag t-b">审批中</span>':s=='approve
 /* 飞书表单字段：已拍板 = 商家名称、提交类型、商品名称（中/英）、后台类目、主图、详情图 */
 /* SKU 明细：列与运营平台审核详情「售卖规格（SKU）」一致（规格 V2），库存列不进飞书 */
 const SKU_COLS=[['c','SKU 编码'],['n','规格名称'],['spec','售卖规格'],['mu','计量单位'],['net','净含量','r'],['mp','内含最小包装','r'],['price','未税价','r'],['tax','税率','r']];
-function skuTable(x){return `<div class="skw"><table class="skt"><thead><tr>${SKU_COLS.map(c=>`<th class="${c[2]||''}">${c[1]}</th>`).join('')}</tr></thead><tbody>${x.skus.map(r=>`<tr>${SKU_COLS.map(c=>`<td class="${c[2]||''}">${esc(r[c[0]])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
-function skuCards(x){return `<div style="grid-column:1/-1">${x.skus.map((r,i)=>`<div class="skc"><div class="k" style="grid-column:1/-1;color:var(--t);font-weight:500">规格 ${i+1}</div>${SKU_COLS.map(c=>`<div class="k">${c[1]}</div><div>${esc(r[c[0]])}</div>`).join('')}</div>`).join('')}</div>`;}
+/* 飞书审批单价格只展示未税价 + 含税价（含税价 = 未税价 × (1 + 税率)，四舍五入到分）；运营平台详情保持线上的未税价 + 税率 */
+const FS_COLS=[...SKU_COLS.filter(c=>c[0]!='tax'),['priceTax','含税价','r']];
+function withTax(r){const n=parseFloat(String(r.price).replace(/[^\d.]/g,'')),t=parseFloat(r.tax)/100;return {...r,priceTax:isNaN(n)?'--':'S$ '+(Math.round(n*(1+t)*100)/100).toFixed(2)};}
+function skuTable(x,cols){cols=cols||SKU_COLS;const rows=cols===FS_COLS?x.skus.map(withTax):x.skus;return `<div class="skw"><table class="skt"><thead><tr>${cols.map(c=>`<th class="${c[2]||''}">${c[1]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td class="${c[2]||''}">${esc(r[c[0]])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
+function skuCards(x){return `<div style="grid-column:1/-1">${x.skus.map(withTax).map((r,i)=>`<div class="skc"><div class="k" style="grid-column:1/-1;color:var(--t);font-weight:500">规格 ${i+1}</div>${FS_COLS.map(c=>`<div class="k">${c[1]}</div><div>${esc(r[c[0]])}</div>`).join('')}</div>`).join('')}</div>`;}
 function formHtml(x,mob){return `
   <div class="k">商家名称</div><div>${esc(x.merchant)}</div>
   <div class="k">店铺名称</div><div>${esc(x.shop)}</div>
@@ -228,7 +231,7 @@ function formHtml(x,mob){return `
   <div class="k">品牌</div><div>${esc(x.brand||'--')}</div>
   <div class="k">商品描述</div><div style="white-space:pre-wrap">${esc(x.desc||'--')}</div>
   <div class="k">主图</div><div>${thumbs(x.main)}</div>
-  <div class="k" style="grid-column:1/-1;margin-top:4px">售卖规格（SKU）· 共 ${x.skus.length} 个</div>${mob?skuCards(x):skuTable(x)}`;}
+  <div class="k" style="grid-column:1/-1;margin-top:4px">售卖规格（SKU）· 共 ${x.skus.length} 个</div>${mob?skuCards(x):skuTable(x,FS_COLS)}`;}
 function timeline(x){
   const end=x.status=='pending'?`<div class="node p"><div class="n">审批人 · 审批中</div><div class="d">陈思雨、Ahmad Rizal（或签：一人处理即可）</div></div><div class="node w"><div class="n">结束</div></div>`
    :x.status=='approved'?`<div class="node"><div class="n">${esc(x.approver)} · 已同意</div><div class="d">${x.at}</div>${x.comment?`<div class="c">${esc(x.comment)}</div>`:''}</div><div class="node"><div class="n">结束 · 商品已生效</div></div>`
