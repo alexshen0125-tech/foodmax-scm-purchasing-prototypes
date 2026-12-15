@@ -1012,14 +1012,35 @@ function retKbox(g,st){
 const raBtn=no=>`<span data-ra="${no}" style="min-height:44px;min-width:88px;padding:0 14px;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--emerald);color:var(--emerald-2);border-radius:999px;font-weight:700;font-size:13.5px;cursor:pointer">退货申诉</span>`;
 // 12-14 退货类型：售后退货 = 客户签收后售后退货退款（现有）；售前退货 = 商家结单后、波次生成前订单取消，货已送到仓，退回商家
 function retKind(g){return g.pre?'售前退货':'售后退货';}
+/* 12-15 按线上 apps/mobile ReturnOrderListScreen 卡片还原：单号 + 工单号 / 状态；首件 ×数量 等N件；退回 / 取回 / 退货金额；差异 / 赔付；客户 / 关联订单；提货提示 + 出示提货码；申诉行
+   售前退货：工单号位置换成「售前退货」描边标签，客户 / 关联订单后多「送货单」 */
+const RET_CUSTS=['金****','鼎****','聚****','小****','翠****','南****','食****','新****'];
+function retCust(g){if(g.client)return g.client;let h=0;for(const c of g.no)h=(h*31+c.charCodeAt(0))>>>0;return RET_CUSTS[h%RET_CUSTS.length];}
+function retSuit(g){return g.pre?'':(g.suit||'AS-'+g.no.slice(-8));}
+const RET_BADGE={'待仓库入库':['#EFEAFB','#6B4FB8'],'待提货':['#E1EBFF','#2563EB'],'部分提货':['var(--amber-soft)','#B45309'],'已提货':['var(--mint-soft)','var(--emerald-2)'],'无法取回':['var(--red-soft)','var(--red)'],'逾期未提':['var(--muted)','var(--sub)'],'已取消':['var(--muted)','var(--sub)']};
+function retBadge(t,c){c=c||['var(--muted)','var(--sub)'];return `<span style="display:inline-block;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:${c[0]};color:${c[1]};white-space:nowrap">${t}</span>`;}
+const RET_PRE_TAG='<span style="display:inline-block;font-size:10.5px;font-weight:700;color:var(--emerald-2);border:1px solid var(--emerald);padding:0 6px;border-radius:4px;line-height:16px">售前退货</span>';
+function retFirstItem(g){const f=g.items[0];if(!f)return '—';return `${f.name} ×${f.retQty}${g.items.length>1?` 等${g.items.length}件`:''}`;}
+const retCompHtml=g=>compsOf(g).length?fmtS(compTotal(g)):'—';
+function retCardQty(l,v,danger){return `<div style="flex:1;text-align:center;min-width:0"><div style="font-size:12px;color:var(--sub)">${l}</div><div style="margin-top:2px;font-size:17px;font-weight:700;${danger?'color:var(--red)':'color:#0F172A'}">${v}</div></div>`;}
 function returnCard(g){
-  return `<div class="dl-rcard" data-rno="${g.no}" style="cursor:pointer">
-    <div class="r1"><span class="no">${g.no}</span>${g.pre?'<span style="font-size:10.5px;font-weight:700;color:var(--emerald-2);border:1px solid var(--emerald);padding:1px 7px;border-radius:20px;margin-left:6px">售前退货</span>':'<span class="lbl">客退退货单</span>'}${g.items.some(x=>x.gift)?'<span style="font-size:10.5px;font-weight:700;color:#6B4FB8;background:#EFEAFB;padding:1px 7px;border-radius:20px;margin-left:6px">含赠品</span>':''}<span class="st">${g.st}</span></div>
-    <div class="r2"><span class="ware">${g.ware}<span class="dot"></span></span></div>
-    ${retKbox(g,'margin-top:10px;padding:10px 0')}
-    <div class="info">${g.pre?`送货单号：${g.dnNo}<br>`:''}${g.arrive?`到仓时间：${g.arrive}`:g.pre?`${g.cancelAt} 订单取消`:`${g.order} 下单`}<br><span class="dl-deadline">${g.st==='待提货'?`已到仓，凭提货码到仓提货 · <b style="color:#B45309">剩 ${remainTxt(pickDeadline(g)-Date.now())}</b>`:g.st==='逾期未提'?'<span style="color:var(--red)">超过提货期限没来提，逾期未提不赔付</span>':g.st==='待仓库入库'?'待仓库确认到货':g.st==='无法取回'?(g.pickup?'货没能取回，已整单直接赔付':'大仓超时未入库，已整单直接赔付'):isDone(g)?`已于 ${g.pickup} 提货`:'—'}</span>${compsOf(g).length?`<br><span style="color:var(--emerald-2);font-weight:700">赔付金额 ${fmtS(compTotal(g))}</span>`:''}</div>
-    ${g.st==='待提货'?`<div style="display:flex;justify-content:flex-end;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><span data-code="${g.no}" style="min-height:44px;padding:0 18px;display:flex;align-items:center;background:var(--emerald);color:#fff;border-radius:999px;font-weight:700;font-size:13.5px;cursor:pointer">出示提货码</span></div>`:''}
-    ${raLine(g)?`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:12.5px"><span>${raLine(g)}</span>${raOpen(g)?raBtn(g.no):''}</div>`:''}
+  const sum=(l,v,mono)=>`<div style="flex:1;min-width:0"><div style="font-size:12px;color:var(--sub)">${l}</div><div style="margin-top:2px;font-size:13px;color:#1E293B;${mono?'font-family:monospace;':''}overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${v}</div></div>`;
+  const diffDanger=isDone(g)&&g.items.some(x=>diffOf(x)>0);
+  return `<div data-rno="${g.no}" style="margin:0 16px 12px;background:#fff;border-radius:14px;padding:16px;cursor:pointer">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+      <div style="min-width:0;flex:1"><div style="font-family:monospace;font-size:14px;font-weight:600;color:#1E293B;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${g.no}</div>
+        <div style="margin-top:4px;font-family:monospace;font-size:12px;color:#94A3B8">${g.pre?RET_PRE_TAG:retSuit(g)}</div></div>
+      ${retBadge(g.st,RET_BADGE[g.st])}
+    </div>
+    <div style="margin-top:12px;background:#F4FAF7;border-radius:12px;padding:12px;font-size:14px;font-weight:600;color:#064E3B;display:flex;align-items:center;gap:8px">${retFirstItem(g)}${g.items.some(x=>x.gift)?'<span style="font-size:10px;color:#7E3AF2;border:1px solid #7E3AF2;border-radius:4px;padding:0 4px;font-weight:400">含赠品</span>':''}</div>
+    <div style="margin-top:12px;background:#F4FAF7;border-radius:12px;padding:8px 0;display:flex">${retCardQty('退回数量',retQtyHtml(g))}${retCardQty('取回数量',pickQtyHtml(g))}${retCardQty('退货金额',g.items.some(x=>x.price==null)?'—':fmtS(retAmt(g)))}</div>
+    <div style="margin-top:8px;background:#F4FAF7;border-radius:12px;padding:8px 0;display:flex">${retCardQty('差异数量',diffQtyHtml(g),diffDanger)}${retCardQty('赔付金额',retCompHtml(g))}</div>
+    <div style="margin-top:12px;display:flex;gap:16px">${sum('客户',retCust(g))}${sum('关联订单',g.orderNo||'—',true)}${g.pre?sum('送货单',g.dnNo,true):''}</div>
+    <div style="margin-top:12px;padding-top:12px;border-top:1px solid #F1F5F9;display:flex;align-items:center;justify-content:space-between;gap:8px">
+      ${g.st==='待提货'?`<div style="flex:1;min-width:0"><div style="font-size:12px;color:var(--sub)">已到仓，凭提货码到仓提货</div><div style="margin-top:4px;font-size:12px;font-weight:600;color:#D97706">提货截止 剩 ${remainTxt(pickDeadline(g)-Date.now())}</div></div><span data-code="${g.no}" style="border:1px solid var(--emerald);color:var(--emerald-2);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer">出示提货码</span>`:'<div style="flex:1"></div>'}
+      <span style="color:#64748B">›</span>
+    </div>
+    ${raLine(g)?`<div style="margin-top:12px;padding-top:12px;border-top:1px solid #F1F5F9;display:flex;align-items:center;justify-content:space-between;font-size:12px"><span>${raLine(g)}</span>${raOpen(g)?`<span data-ra="${g.no}" style="border:1px solid var(--emerald);color:var(--emerald-2);border-radius:8px;padding:6px 12px;font-weight:600;cursor:pointer">退货申诉</span>`:''}</div>`:''}
   </div>`;
 }
 // 退货明细单行（分区块与逐行两种排法共用）
@@ -1031,17 +1052,34 @@ function openReturnDetail(no){
   const kv=(k,v)=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;font-size:13px;border-bottom:1px solid rgba(0,0,0,.05)"><span style="color:var(--sub);flex-shrink:0">${k}</span><span style="text-align:right;font-weight:500;word-break:break-all">${v||'—'}</span></div>`;
   const sec=t=>`<div style="margin:16px 16px 6px;font-weight:700;font-size:14px">${t}</div>`;
   const box=i=>`<div style="margin:0 16px;background:#fff;border:1px solid rgba(0,0,0,.05);border-radius:12px;padding:2px 14px">${i}</div>`;
+  const mono=v=>`<span style="font-family:monospace">${v||'—'}</span>`;
+  const pd=g.st==='待提货'&&pickDeadline(g)?`剩 ${remainTxt(pickDeadline(g)-Date.now())}`:'';
+  const amt=g.items.some(x=>x.price==null)?'—':fmtS(retAmt(g));
+  /* 线上：工单信息 = 工单号 / 关联正向订单 / 客户 / 类型 / 原因 / 金额 / 赔付金额 / 判责 / 退货状态 / 存放仓库 / 提货截止；售前退货改「取消信息」 */
+  const info=g.pre
+    ?sec('取消信息')+box(kv('关联正向订单',mono(g.orderNo))+kv('送货单号',mono(g.dnNo))+kv('客户',retCust(g))+kv('取消时间',g.cancelAt)+kv('取消原因',g.cancelReason||'—')+kv('金额',amt)+kv('赔付金额',retCompHtml(g))+kv('退货状态',g.st)+kv('存放仓库',g.ware)+(pd?kv('提货截止',pd):''))
+    :sec('工单信息')+box(kv('工单号',mono(retSuit(g)))+kv('关联正向订单',mono(g.orderNo))+kv('客户',retCust(g))+kv('类型','退货退款')+kv('原因',g.reason||'—')+kv('金额',amt)+kv('赔付金额',retCompHtml(g))+kv('判责',g.liable||'商家责任')+kv('退货状态',g.st)+kv('存放仓库',g.ware)+(pd?kv('提货截止',pd):''));
+  const itemRow=x=>`<div style="padding:11px 0;border-bottom:1px solid rgba(0,0,0,.05)">
+      <div><b style="font-size:14px">${x.name}</b>${x.gift?'<span style="font-size:10px;color:#7E3AF2;background:#E9DFFC;border-radius:4px;padding:0 4px;margin-left:6px">赠品</span>':''}</div>
+      <div style="font-size:12px;color:var(--sub);margin-top:3px">${x.sku}</div>
+      <div style="display:flex;gap:12px;margin-top:8px;font-size:12px;color:var(--sub)"><span>正向订单号 <span style="font-family:monospace;color:#334155">${g.orderNo||'—'}</span></span><span>结算单价 <span style="color:#334155">${x.price==null?'—':fmtS(x.price)}</span></span><span>退货金额 <span style="color:#334155">${x.price==null?'—':fmtS(Math.round(x.retQty*x.price*100)/100)}</span></span></div>
+      <div style="display:flex;gap:16px;margin-top:6px;font-size:12px;color:var(--sub)"><span>退回数量 <b style="color:#334155">${x.retQty} ${retUnit(x)}</b></span><span>取回数量 <b style="color:#334155">${pickVal(g,x)==null?'—':pickOf(g,x)+' '+retUnit(x)}</b></span>${isDone(g)?`<span>差异数量 <b style="color:${diffOf(x)>0?'var(--red)':'#334155'}">${diffOf(x)} ${retUnit(x)}</b></span>`:''}</div>
+    </div>`;
+  const flowRow=x=>`<div style="padding:11px 0;border-bottom:1px solid rgba(0,0,0,.05);font-size:12px;color:var(--sub)"><div style="display:flex;justify-content:space-between"><b style="font-size:14px;color:#1E293B">${x.name}</b><span>${g.st}</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:6px"><span>退回仓库 ${g.ware}</span><span>退回数量 ${x.retQty} ${retUnit(x)}</span><span>退回时间 ${g.arrive||'—'}</span><span>取回数量 ${pickVal(g,x)==null?'—':pickOf(g,x)+' '+retUnit(x)}</span><span>取回时间 ${isDone(g)&&g.pickup?g.pickup:'—'}</span></div></div>`;
   pushPage({title:'退货单详情',navbar:true,body:`
-    ${retKbox(g,'margin:12px 16px 0;background:#fff;box-shadow:var(--sh-sm)')}
-    ${g.pre?sec('取消信息')+box(kv('取消时间',g.cancelAt)+kv('取消原因',g.cancelReason||'—')):''}
-    ${sec('单据信息')}
-    ${box(kv('退货单号',`<span style="font-family:monospace">${g.no}</span>`)+kv('退货类型',retKind(g))+kv('正向订单号',`<span style="font-family:monospace">${g.orderNo||'—'}</span>`)+(g.pre?kv('送货单号',`<span style="font-family:monospace">${g.dnNo}</span>`):'')+kv('存放仓库',g.ware)+kv('退货金额',g.items.some(x=>x.price==null)?'—':fmtS(retAmt(g)))+kv('到仓时间',g.arrive)+kv('提货截止',g.st==='待提货'&&pickDeadline(g)?`${msTs(pickDeadline(g))} · 剩 ${remainTxt(pickDeadline(g)-Date.now())}`:'—')+kv('提货时间',isDone(g)&&!g.closed?g.pickup:'—')+kv('申诉截止',raOpen(g)&&!g._whr?`${msTs(raDeadline(g))} · 剩 ${remainTxt(raDeadline(g)-Date.now())}`:'—'))}
+    <div style="background:#C9F5DF;padding:12px 16px 20px">
+      <div style="font-size:12px;font-weight:600;color:#065F46">退货单</div>
+      <div style="margin-top:4px;font-family:monospace;font-size:18px;font-weight:600;color:#16332E">${g.no}</div>
+      <div style="margin-top:4px;font-size:14px;color:#31524C">${retCust(g)}</div>
+      <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px">${retBadge(g.st,RET_BADGE[g.st])}${g.pre?retBadge('售前退货',['#fff','var(--emerald-2)']):retBadge('退货退款',['#E1EBFF','#2563EB'])+retBadge(g.liable||'商家责任',['var(--amber-soft)','#B45309'])}</div>
+    </div>
+    <div style="margin:-10px 16px 0;background:#fff;border-radius:12px;box-shadow:var(--sh-sm);display:flex;padding:10px 0">${retCardQty('退回数量',retQtyHtml(g))}${retCardQty('取回数量',pickQtyHtml(g))}</div>
+    ${info}
     ${sec('退货明细')}
-    ${g.items.some(x=>x.gift)?`<div style="margin:0 16px;background:#fff;border:1px solid rgba(0,0,0,.05);border-radius:12px;overflow:hidden">${giftBlockHtml(g.items,x=>x.retQty,(k,x)=>{if(k==='hd')return GB_HD(x);if(k==='other')return GB_OTHER;if(k==='ref')return `<div style="padding:10px 14px;font-size:12.5px;color:var(--sub)">${x.name} ${x.retQty}${x.unit} · 同时计入本活动门槛，已在上方列出</div>`;return `<div style="padding:11px 14px;border-top:1px solid rgba(0,0,0,.05)">${retItemHtml(g,x)}</div>`;})}</div>`:box(g.items.map(x=>`<div style="padding:11px 0;border-bottom:1px solid rgba(0,0,0,.05)">
-      ${retItemHtml(g,x)}
-    </div>`).join(''))}
-    ${g.items.some(x=>x.gift)?`<div style="margin:8px 16px 0;font-size:12px;color:var(--sub);line-height:1.6">标「赠品」的是满赠送出的赠品，跟着退货一起退回，提货时一并提走；赠品结算单价为 0，不产生退货金额。</div>`:''}
-    ${diffDetail(g,sec,box,kv)}
+    ${box(g.items.map(itemRow).join(''))}
+    ${g.items.some(x=>x.gift)?`<div style="margin:8px 16px 0;font-size:12px;color:var(--sub);line-height:1.6">标「赠品」的是满赠送出的赠品，跟着退货一起退回，提货时一并提走；赠品结算单价为 0</div>`:''}
+    ${g.arrive?sec('退货流水')+box(g.items.map(flowRow).join('')):''}
     ${handoverDetail(g,sec,box,kv)}
     ${raDetail(g,sec,box,kv)}
     ${compList(g,sec)}
@@ -1368,8 +1406,8 @@ function openReturn(todo){
       <span class="s" data-s="po" style="flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;font-size:14.5px;font-weight:700;color:var(--sub);border-radius:11px;cursor:pointer">退供</span>
     </div>
     <div id="rt-cust">
-    <div id="rt-kind" style="display:flex;gap:8px;padding:10px 16px 0">${['售前退货','售后退货'].map(k=>`<span data-k="${k}" style="min-height:36px;padding:0 14px;display:flex;align-items:center;border-radius:999px;font-size:13px;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--sub);cursor:pointer">${k}</span>`).join('')}</div>
-    <div class="dl-tabs" id="dl-rtab" style="overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none"></div>
+    <div id="rt-panel" style="margin:8px 16px 0;background:#fff;border-radius:10px;padding:12px"><div id="dl-rtab" style="display:flex;gap:8px;overflow-x:auto;scrollbar-width:none"></div></div>
+    <div id="rt-total" style="padding:8px 16px;font-size:12px;color:var(--sub)"></div>
     <div class="dl-list" id="dl-rtl"></div></div>
     <div id="rt-whr" style="display:none"></div>
     <div id="rt-po" style="display:none"></div>`,
@@ -1424,11 +1462,17 @@ function openReturn(todo){
       const RT_DESC={'待仓库入库':'货正在送往平台仓或等仓库清点放好，仓库确认后变为待提货。','待提货':'货已到仓，请在提货截止前凭提货码到仓提货；超过截止没来提会变为逾期未提（只适用于去仓库取货的商家，司机送货上门的没有提货截止）。',
         '部分提货':`已提货但少拿了一部分，少拿的部分已按原订单你应得的钱直接赔付；取回的货有问题可在提货后 ${raDays()} 天内申诉。`,'已提货':`应取回的货已全部拿走；取回的货有问题可在提货后 ${raDays()} 天内申诉。`,
         '无法取回':'货没能取回，已按应取回数量整单直接赔付，不需要申诉。','逾期未提':'超过提货截止没来提货，责任在你，不赔付、不能申诉。','已取消':'客户退款被驳回，退货单作废，不需要提货。'};
-      let kind='';const RK=()=>RETURN.filter(g=>!kind||retKind(g)===kind);
+      /* 12-15 按线上 ReturnOrderListScreen：状态 chip + 「可申诉」开关 chip；本期加「售前退货」「售后退货」互斥 chip（再点取消 = 全部） */
+      let kind='',ap=false;const RK=()=>RETURN.filter(g=>!kind||retKind(g)===kind);
+      const chip=(on,txt,attr)=>`<span ${attr} style="flex-shrink:0;height:32px;display:flex;align-items:center;padding:0 14px;border-radius:999px;border:1px solid ${on?'#059669':'#E2E8F0'};background:${on?'#ECFDF5':'#fff'};color:${on?'#047857':'#475569'};font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer">${txt}</span>`;
       const drawTabs=()=>{retSweep();const box=p.querySelector('#dl-rtab');
-        box.innerHTML=RT.map(k=>{const n=k==='all'?RK().length:RK().filter(g=>g.st===k).length;return `<span class="t${cur===k?' on':''}" data-t="${k}" style="white-space:nowrap;flex-shrink:0">${k==='all'?'全部':k}${n?` ${n}`:''}</span>`;}).join('');
-        box.querySelectorAll('.t').forEach(t=>t.onclick=()=>{cur=t.dataset.t;drawTabs();draw(cur);});
-        let tip=p.querySelector('#dl-rtip');if(!tip){tip=document.createElement('div');tip.id='dl-rtip';box.after(tip);}
+        if(cur==='appeal'){ap=true;cur='all';}
+        box.innerHTML=RT.map(k=>{const n=k==='all'?RK().length:RK().filter(g=>g.st===k).length;return chip(cur===k,`${k==='all'?'全部':k}${n?` ${n}`:''}`,`data-t="${k}"`);}).join('')
+          +chip(ap,'可申诉','data-ap="1"')+['售前退货','售后退货'].map(k=>chip(kind===k,k,`data-k="${k}"`)).join('');
+        box.querySelectorAll('[data-t]').forEach(t=>t.onclick=()=>{cur=t.dataset.t;drawTabs();draw(cur);});
+        box.querySelector('[data-ap]').onclick=()=>{ap=!ap;drawTabs();draw(cur);};
+        box.querySelectorAll('[data-k]').forEach(c=>c.onclick=()=>{kind=kind===c.dataset.k?'':c.dataset.k;drawTabs();draw(cur);});
+        let tip=p.querySelector('#dl-rtip');if(!tip){tip=document.createElement('div');tip.id='dl-rtip';p.querySelector('#rt-panel').after(tip);}
         // 状态说明块：底色随状态色（与 PC .ib 同口径），线性图标 + 状态名加粗
         const TONE={'待仓库入库':['var(--muted)','var(--sub)'],'待提货':['#E1EBFF','#2563EB'],'部分提货':['var(--amber-soft)','#B45309'],'已提货':['var(--mint-soft)','var(--emerald-2)'],'无法取回':['var(--red-soft)','var(--red)'],'逾期未提':['var(--muted)','var(--sub)'],'已取消':['var(--muted)','var(--sub)']};
         const IC={'待仓库入库':'<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/>','待提货':'<path d="M4 8l8-4 8 4v8l-8 4-8-4V8Z"/><path d="M4 8l8 4 8-4M12 20v-8"/>','部分提货':'<path d="M4 8l8-4 8 4v8l-8 4-8-4V8Z"/><path d="M9 13h6"/>','已提货':'<circle cx="12" cy="12" r="8"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/>','无法取回':'<path d="M12 4l9 16H3L12 4Z"/><path d="M12 10v4M12 17h.01"/>','逾期未提':'<circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 1.8"/>','已取消':'<circle cx="12" cy="12" r="8"/><path d="M9 9l6 6M15 9l-6 6"/>'};
@@ -1442,7 +1486,8 @@ function openReturn(todo){
       const draw=(t)=>{
         list.innerHTML=skel(2);
         setTimeout(()=>{
-          retSweep();const data=t==='all'?RK():t==='appeal'?RK().filter(raOpen):RK().filter(g=>g.st===t);   /* appeal：工作台「今日待办」进来只看可申诉 */
+          retSweep();const data=(t==='all'?RK():RK().filter(g=>g.st===t)).filter(g=>!ap||raOpen(g));   /* ap：「可申诉」chip，工作台「今日待办」进来默认打开 */
+          const tot=p.querySelector('#rt-total');if(tot)tot.textContent=`共 ${data.length} 条退货单`;
           if(!data.length){list.innerHTML=`<div class="empty"><div class="ei">${svg('refund')}</div><h4>暂无${t==='all'?'':t}${kind||'退货单'}</h4><p>售后退货判责后、售前取消的货到仓后，会在此展示到仓提货进度</p></div>`;return;}
           list.innerHTML=data.map(returnCard).join('');
           list.querySelectorAll('[data-rno]').forEach(e=>e.onclick=()=>openReturnDetail(e.dataset.rno));
@@ -1456,10 +1501,7 @@ function openReturn(todo){
       if(todo==='po'){const w=p.querySelector('#rt-seg [data-s="po"]');if(w)w.click();}
       if(todo==='whr'||(typeof todo==='string'&&todo.indexOf('whr:')===0)){const w=p.querySelector('#rt-seg [data-s="whr"]');if(w)w.click();}
       drawTabs();
-      /* 退货类型 chip：两个互斥，再点已选中的取消 = 全部 */
-      p.querySelectorAll('#rt-kind [data-k]').forEach(c=>c.onclick=()=>{kind=kind===c.dataset.k?'':c.dataset.k;
-        p.querySelectorAll('#rt-kind [data-k]').forEach(x=>{const on=x.dataset.k===kind;x.style.background=on?'var(--mint-soft)':'#fff';x.style.color=on?'var(--emerald-2)':'var(--sub)';x.style.borderColor=on?'var(--emerald)':'var(--line)';});
-        drawTabs();draw(cur);});
+
     }});
 }
 // 预约提货 / 新建退货单 已按 2026-07-21 会议移除：提货确认统一由仓库操作、商家端只读；三方退款须基于已判责售后工单，商家不可自建退货单。
