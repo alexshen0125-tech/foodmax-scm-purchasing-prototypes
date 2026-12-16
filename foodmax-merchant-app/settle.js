@@ -101,7 +101,8 @@ const CUR={period:'2026年6月',no:'ST202606-M0815',range:'2026-06-01 ~ 06-30',g
 const HIST=[
   {period:'2026年5月',no:'ST202605-M0815-R2',range:'2026-05-01 ~ 05-31',genDate:'2026-06-01',status:'paid',updatedAt:'2026-06-02 16:20',
    // 结算单重出（BR-15）：旧版本不进列表，只在详情「历史版本」可查；对商家不出现「作废」字样（与 PC prev[] 同）
-   prev:[{no:'ST202605-M0815',genAt:'2026-06-01 09:00',updatedAt:'2026-06-02 16:20',reason:'缺货罚款单 FN20260515003（2 件 S$80.00）经核实撤销，平台重新出单',net:41478.00}],
+   prev:[{no:'ST202605-M0815-R1',genAt:'2026-06-01 18:00',updatedAt:'2026-06-02 16:20',reason:'缺货罚款单 FN20260515003（2 件 S$80.00）经核实撤销，平台重新出单',net:41478.00},
+         {no:'ST202605-M0815',genAt:'2026-06-01 09:00',updatedAt:'2026-06-01 18:00',reason:'业务调整单 ADJ-SG-20260520-001（S$80.00）漏归本期，平台重新出单',net:41398.00}],
    
    gross:44180.00,reverse:210.00,feeSvc:1104.50,feeLogi:662.70,repl:118.60,replCnt:2,fine:560.00,fineCnt:2,fill:55.20,fillCnt:1,net:41558.00,
    adjust:[{no:'ADJ-SG-20260520-001',type:'错账补回',dir:1,amt:80.00,ded:'账扣',biz:'#SG20260512033',at:'2026-05-20 11:02'}],
@@ -255,18 +256,6 @@ function openDetail(b){
         </tbody></table></div>
     </div>
 
-    ${(()=>{const R=(window.FM_MOD.billInvoices?FM_MOD.billInvoices(b.no,(b.adjust||[]).map(a=>a.no)):[]);
-      const lg=window.FM_MOD.pickfeeInv&&FM_MOD.pickfeeInv(b.no);
-      if(lg)R.splice(R.filter(r=>r.dir=='fwd').length,0,{dir:'fwd',kind:'物流服务费发票',no:lg.invNo,ref:'',date:(lg.at||'').slice(0,10),total:lg.amt,open:null});
-      const fwd=R.filter(r=>r.dir=='fwd'),cn=R.filter(r=>r.dir=='cn');
-      b._inv=R;
-      const row=(r,i)=>`<div class="se-row" style="align-items:flex-start"><span class="k">${r.no}<br><span style="font-size:11.5px;color:var(--sub);font-weight:500">${r.kind}${r.dir=='cn'?' · 冲 '+r.against+'<br>'+r.src:''}${r.ref?' · '+r.ref:''} · ${r.date}</span></span><span class="v ${r.dir=='cn'?'neg':''}">${money(r.total)}<span class="eq" data-sinv="${R.indexOf(r)}" style="color:var(--emerald-2);font-weight:700;cursor:pointer">预览 ›</span></span></div>`;
-      return `<div class="se-card"><div class="se-ct">本单发票<span class="desc">平台开给你 · 正向 ${fwd.length} 张${cn.length?' · 冲抵 '+cn.length+' 张':''} · 只读</span></div>
-      ${R.length?`<div style="font-size:12.5px;font-weight:700;color:var(--sub);padding:6px 0 2px">正向发票</div>${fwd.length?fwd.map(row).join(''):'<div class="se-tip">无正向发票</div>'}
-      <div style="font-size:12.5px;font-weight:700;color:var(--sub);padding:10px 0 2px">冲抵 Credit Note</div>${cn.length?cn.map(row).join(''):'<div class="se-tip">无冲抵单</div>'}
-      ${cn.length?'<div class="se-tip">冲抵单为负数，冲减原发票。本单业务调整「票扣」对往期发票开的冲抵单也列在此（冲的是往期发票，扣款计入本单）；原发票所在结算单同样会列出这张冲抵单。</div>':''}`
-      :`<div class="se-tip">${b.status=='generated'?'认可账单后平台开具服务费发票，开票后显示在此。':'本单无平台开具的发票。'}</div>`}</div>`;})()}
-
     <div class="se-card">
       <div class="se-ct">清分进度<span class="desc">与你相关的 ${(b.pick||0)>0?3:2} 部分 · 只读</span></div>
       <div class="se-leg">
@@ -308,7 +297,6 @@ function openDetail(b){
       const pf=p.querySelector('#se-pf-lk');if(pf)pf.onclick=()=>{if(window.FM_MOD&&FM_MOD.pickfee)FM_MOD.pickfee();};
       const lk=p.querySelector('#se-repl-lk');
       if(lk)lk.onclick=()=>{window.FM_MOD&&window.FM_MOD.replen?window.FM_MOD.replen():toast('平台补采模块加载中');};
-      p.querySelectorAll('[data-sinv]').forEach(el=>el.onclick=()=>{const r=(b._inv||[])[+el.dataset.sinv];if(!r)return;r.open?r.open():toast('预览 '+r.no);});
       const lk3=p.querySelector('#se-inv-lk');
       if(lk3)lk3.onclick=()=>{window.FM_MOD&&window.FM_MOD.invoice?window.FM_MOD.invoice():toast('发票模块加载中');};
       const lk2=p.querySelector('#se-fill-lk');
@@ -319,14 +307,15 @@ function openDetail(b){
 // ── 3. 历史版本（BR-15）：详情页顶部「历史版本 ›」弹窗展示；只读，仅供追溯；不出现「作废」字样 ──
 function openHistory(b){
   const m=document.createElement('div');m.className='modal-mask';
-  const row=(no,gen,vd,net,cur)=>`<div class="se-row" style="align-items:flex-start"><span class="k" ${cur?'':'style="color:var(--sub)"'}>${no}${cur?' <span class="se-chip se-c-green">当前</span>':''}<br><span style="font-size:11.5px;color:var(--sub)">创建 ${gen}${vd?' · 作废 '+vd:''}</span><br><span class="se-dl" data-no="${no}" style="font-size:12px;font-weight:600;color:var(--emerald-2);cursor:pointer">下载</span></span><span class="v" ${cur?'':'style="color:var(--sub)"'}>${money(net)}</span></div>`;
+  const row=(no,gen,vd,net,cur)=>`<div class="se-row" style="align-items:flex-start"><span class="k" ${cur?'':'style="color:var(--sub)"'}>${no}${cur?' <span class="se-chip se-c-green">当前</span>':''}<br><span style="font-size:11.5px;color:var(--sub)">创建 ${gen}${vd?' · 作废 '+vd:''}</span>${(()=>{const v=window.FM_MOD.billSvcInv&&FM_MOD.billSvcInv(no);return v?`<br><span style="font-size:11.5px;color:var(--sub)">服务费发票 <span class="se-iv" data-no="${no}" data-k="inv" style="color:var(--emerald-2);font-weight:600;cursor:pointer">${v.inv}</span>${v.cn?` · 冲抵单 <span class="se-iv" data-no="${no}" data-k="cn" style="color:var(--red);font-weight:600;cursor:pointer">${v.cn}</span>`:''}</span>`:'';})()}<br><span class="se-dl" data-no="${no}" style="font-size:12px;font-weight:600;color:var(--emerald-2);cursor:pointer">下载</span></span><span class="v" ${cur?'':'style="color:var(--sub)"'}>${money(net)}</span></div>`;
   m.innerHTML=`<div class="modal"><div class="mt">历史版本</div><div class="mb" style="text-align:left">
       ${row(b.no,b.updatedAt||b.genDate,'',b.net,true)}
       ${b.prev.map(v=>row(v.no,v.genAt,v.updatedAt,v.net,false)).join('')}
-      <div style="font-size:11.5px;color:var(--sub);margin-top:8px">以当前单号为准认可、付款和开票；历史版本只读，可下载留存。</div></div>
+      <div style="font-size:11.5px;color:var(--sub);margin-top:8px">以当前单号为准认可、付款和开票；历史版本只读，可下载留存。每作废一次，原单服务费发票全额开冲抵单冲回，新单认可后再开正向发票。</div></div>
     <div class="mf"><div class="mbn ok" data-x="1">关闭</div></div></div>`;
   m.querySelector('[data-x]').onclick=()=>m.remove();
   m.querySelectorAll('.se-dl').forEach(e=>e.onclick=()=>toast('已下载 '+e.dataset.no+' 结算单'));
+  m.querySelectorAll('.se-iv').forEach(e=>e.onclick=()=>{const v=FM_MOD.billSvcInv(e.dataset.no);if(!v)return;m.remove();e.dataset.k=='cn'?v.openCn():v.openInv();});
   document.querySelector('.phone').appendChild(m);
   m.onclick=e=>{if(e.target===m)m.remove();};
 }

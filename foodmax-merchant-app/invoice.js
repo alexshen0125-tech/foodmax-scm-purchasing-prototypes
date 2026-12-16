@@ -90,9 +90,12 @@ const CUST=[
 const TSTAT={issued:'已开具',credited:'已冲抵'};
 // ② 服务费发票·平台开具(与 PC 端 DB.svcInvoices 对齐)
 const SVC=[
-  // cns：该票的冲抵 Credit Note（负数，冲原票），来源 ① 业务调整「票扣」负向 ② 结算单跨税期作废重出；与 PC svcInvoices[].cns 同源
-  {no:'SVC-INV-2026-702',billNo:'ST202605-M0815-R2',range:'2026-05-01 ~ 05-31',fee:'1104.50',gst:'99.41',total:'1203.91',date:'2026-06-06',
-    cns:[{no:'SVC-CN-2026-0012',fee:-275.23,gst:-24.77,total:-300.00,date:'2026-06-25',reason:'业务调整 · 佣金差额调整',ref:'ADJ-SG-20260625-001'}]},
+  {no:'SVC-INV-2026-702',billNo:'ST202605-M0815-R2',range:'2026-05-01 ~ 05-31',fee:'1104.50',gst:'99.41',total:'1203.91',date:'2026-06-06'},
+  // 结算单每作废一次：原单服务费发票开冲抵单全额冲回（cns），新单认可后再开正向票；与 PC svcInvoices 同源
+  {no:'SVC-INV-2026-695',billNo:'ST202605-M0815-R1',range:'2026-05-01 ~ 05-31',fee:'1104.50',gst:'99.41',total:'1203.91',date:'2026-06-02',
+    cns:[{no:'SVC-CN-2026-0010',fee:-1104.50,gst:-99.41,total:-1203.91,date:'2026-06-02',reason:'结算单作废重出',ref:'ST202605-M0815-R2'}]},
+  {no:'SVC-INV-2026-690',billNo:'ST202605-M0815',range:'2026-05-01 ~ 05-31',fee:'1104.50',gst:'99.41',total:'1203.91',date:'2026-06-01',
+    cns:[{no:'SVC-CN-2026-0008',fee:-1104.50,gst:-99.41,total:-1203.91,date:'2026-06-01',reason:'结算单作废重出',ref:'ST202605-M0815-R1'}]},
   {no:'SVC-INV-2026-701',billNo:'ST202604-M0815',range:'2026-04-01 ~ 04-30',fee:'991.25',gst:'89.21',total:'1080.46',date:'2026-05-08'},
 ];
 
@@ -207,7 +210,7 @@ function previewSvcCn(s,c){
       <div class="r"><span>GST 9%</span><span style="color:#C0392B">${money(c.gst)}</span></div>
       <div class="r big"><span>冲抵合计 Total</span><span style="color:#C0392B">${money(c.total)}</span></div>
     </div>
-    <div class="note">平台调减原服务费发票 ${s.no} 的服务佣金，对原票开具冲抵单，GST 同比例冲回。</div>
+    <div class="note">${c.reason}：平台对原服务费发票 ${s.no} 开具冲抵单冲回，GST 同比例冲回。</div>
   </div>`,c.no);
 }
 
@@ -323,7 +326,7 @@ function render(page){
     head=`<div class="iv-tip cust">客户销售发票由<b>平台代你开具</b>（按订单，GST 9%），你<b>无需开具或上传</b>；此处仅展示<b>已开具</b>的发票，供预览与下载。</div>
       <div class="iv-stat"><span>${custOrders().length} 个订单 · 正向 <b>${CUST.filter(c=>c.type!='cn').length}</b> 张 · 冲抵 <b>${CUST.filter(c=>c.type=='cn').length}</b> 张 · 金额为你在该订单下的口径，正逆向进详情看</span></div>`;
   }else if(st.seg==='svc'){
-    head=`<div class="iv-tip fm">服务费发票由平台在你<b>认可账单后自动开具</b>并推送（就该期平台服务佣金，GST 9%），<b>无需你申请</b>；佣金后续被调减时平台对原票开<b>冲抵单</b>（负数），挂在原票下。此处仅供查看与下载。</div>
+    head=`<div class="iv-tip fm">服务费发票由平台在你<b>认可账单后自动开具</b>并推送（就该期平台服务佣金，GST 9%），<b>无需你申请</b>；结算单作废重出时，原单发票开<b>冲抵单</b>（负数）全额冲回，挂在原票下。此处仅供查看与下载。</div>
       <div class="iv-stat"><span>平台开具 · 共 <b>${SVC.length}</b> 张${SVC.some(x=>(x.cns||[]).length)?` · 冲抵 <b>${SVC.reduce((n,x)=>n+(x.cns||[]).length,0)}</b> 张`:''}</span></div>`;
   }else if(st.seg==='logi'){
     head=`<div class="iv-stat"><span>平台开具 · 一张结算单一张 · 共 <b>${(FM_MOD.pickfeeInvList?FM_MOD.pickfeeInvList():[]).length}</b> 张</span></div>`;
@@ -368,14 +371,9 @@ function open(){
 
 window.FM_MOD=window.FM_MOD||{};
 window.FM_MOD.invoice=open;
-/* 结算单详情「本单发票」用（与 PC billInvoices 同口径）：按结算单号取平台开给商家的正向发票 + 冲抵单。
-   冲抵单两种归属：原票属于本单；或本单业务调整「票扣」（adjNos 命中 ref）对往期发票开的。 */
-window.FM_MOD.billInvoices=function(billNo,adjNos){
-  const out=[];adjNos=adjNos||[];
-  SVC.filter(s=>s.billNo===billNo).forEach(s=>out.push({dir:'fwd',kind:'服务费发票',no:s.no,ref:'',date:s.date,total:+s.total,open:()=>previewSvc(s)}));
-  RPL.filter(r=>r.billNo===billNo).forEach(r=>out.push({dir:'fwd',kind:'平台补采发票',no:r.no,ref:r.repl,date:r.date,total:+r.total,open:()=>previewRpl(r)}));
-  SVC.forEach(s=>(s.cns||[]).forEach(c=>{if(s.billNo===billNo||adjNos.includes(c.ref))
-    out.push({dir:'cn',kind:'服务费冲抵单',no:c.no,against:s.no,src:c.reason,ref:c.ref||'',date:c.date,total:c.total,open:()=>previewSvcCn(s,c)});}));
-  return out;
+// 结算单「历史版本」用：该版本的服务费发票与冲抵单（作废时冲回原票），点单号预览
+window.FM_MOD.billSvcInv=function(billNo){
+  const s=SVC.find(x=>x.billNo===billNo);if(!s)return null;const c=(s.cns||[])[0];
+  return {inv:s.no,cn:c?c.no:'',openInv:()=>previewSvc(s),openCn:c?()=>previewSvcCn(s,c):null};
 };
 })();
