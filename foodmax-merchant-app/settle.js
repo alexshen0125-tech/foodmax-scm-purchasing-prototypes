@@ -99,9 +99,9 @@ const CUR={period:'2026年6月',no:'ST202606-M0815',range:'2026-06-01 ~ 06-30',g
   comp:[{no:'RC-20260618-317',amt:18.00,biz:'TKD2026061808190012',at:'2026-06-18 15:20'}],
   items:[['订单货款（含历史）',94,47530.00],['逆向扣减（售后判商家责）',3,-314.40],['平台抽佣·服务佣金（按品类佣金率）',92,-1188.25],['物流抽佣·物流佣金（按品类佣金率）',92,-712.95],['平台补采扣款（含税）',3,-44.60],['缺货罚款',3,-720.00],['售后补货扣款（含税）',2,-98.40],['业务调整 · 平台补款',1,120.00],['业务调整 · 平台扣款',2,-364.00],['退货赔付',1,18.00]]};
 const HIST=[
-  {period:'2026年5月',no:'ST202605-M0815-R2',range:'2026-05-01 ~ 05-31',genDate:'2026-06-01',status:'paid',updatedAt:'2026-06-02 16:20',
+  {period:'2026年5月',no:'ST202605-M0815-R3',range:'2026-05-01 ~ 05-31',genDate:'2026-06-01',status:'paid',updatedAt:'2026-06-02 16:20',
    // 结算单重出（BR-15）：旧版本不进列表，只在详情「历史版本」可查；对商家不出现「作废」字样（与 PC prev[] 同）
-   prev:[{no:'ST202605-M0815-R1',genAt:'2026-06-01 18:00',updatedAt:'2026-06-02 16:20',reason:'缺货罚款单 FN20260515003（2 件 S$80.00）经核实撤销，平台重新出单',net:41478.00},
+   prev:[{no:'ST202605-M0815-R2',genAt:'2026-06-01 18:00',updatedAt:'2026-06-02 16:20',reason:'缺货罚款单 FN20260515003（2 件 S$80.00）经核实撤销，平台重新出单',net:41478.00},
          {no:'ST202605-M0815',genAt:'2026-06-01 09:00',updatedAt:'2026-06-01 18:00',reason:'业务调整单 ADJ-SG-20260520-001（S$80.00）漏归本期，平台重新出单',net:41398.00}],
    
    gross:44180.00,reverse:210.00,feeSvc:1104.50,feeLogi:662.70,repl:118.60,replCnt:2,fine:560.00,fineCnt:2,fill:55.20,fillCnt:1,net:41558.00,
@@ -307,15 +307,17 @@ function openDetail(b){
 // ── 3. 历史版本（BR-15）：详情页顶部「历史版本 ›」弹窗展示；只读，仅供追溯；不出现「作废」字样 ──
 function openHistory(b){
   const m=document.createElement('div');m.className='modal-mask';
-  const row=(no,gen,vd,net,cur)=>`<div class="se-row" style="align-items:flex-start"><span class="k" ${cur?'':'style="color:var(--sub)"'}>${no}${cur?' <span class="se-chip se-c-green">当前</span>':''}<br><span style="font-size:11.5px;color:var(--sub)">创建 ${gen}${vd?' · 作废 '+vd:''}</span>${(()=>{const v=window.FM_MOD.billSvcInv&&FM_MOD.billSvcInv(no);return v?`<br><span style="font-size:11.5px;color:var(--sub)">服务费发票 <span class="se-iv" data-no="${no}" data-k="inv" style="color:var(--emerald-2);font-weight:600;cursor:pointer">${v.inv}</span>${v.cn?` · 冲抵单 <span class="se-iv" data-no="${no}" data-k="cn" style="color:var(--red);font-weight:600;cursor:pointer">${v.cn}</span>`:''}</span>`:'';})()}<br><span class="se-dl" data-no="${no}" style="font-size:12px;font-weight:600;color:var(--emerald-2);cursor:pointer">下载</span></span><span class="v" ${cur?'':'style="color:var(--sub)"'}>${money(net)}</span></div>`;
+  const row=(no,gen,vd,net,cur)=>`<div class="se-row" style="align-items:flex-start"><span class="k" ${cur?'':'style="color:var(--sub)"'}>${no}${cur?' <span class="se-chip se-c-green">当前</span>':''}<br><span style="font-size:11.5px;color:var(--sub)">创建 ${gen}${vd?' · 作废时间 '+vd:''}</span>${(()=>{const v=window.FM_MOD.billSvcInv&&FM_MOD.billSvcInv(no);return `<br><span style="font-size:11.5px;color:var(--sub)">服务费发票 ${v?`<span class="se-iv" data-no="${no}" data-k="inv" style="color:var(--emerald-2);font-weight:600;cursor:pointer">${v.inv}</span>`:'—'} · 冲抵单 ${v&&v.cn?`<span class="se-iv" data-no="${no}" data-k="cn" style="color:var(--red);font-weight:600;cursor:pointer">${v.cn}</span>`:'—'}</span>`;})()}<br><span class="se-dl" data-no="${no}" style="font-size:12px;font-weight:600;color:var(--emerald-2);cursor:pointer">下载</span></span><span class="v" ${cur?'':'style="color:var(--sub)"'}>${money(net)}</span></div>`;
   m.innerHTML=`<div class="modal"><div class="mt">历史版本</div><div class="mb" style="text-align:left">
       ${row(b.no,b.updatedAt||b.genDate,'',b.net,true)}
       ${b.prev.map(v=>row(v.no,v.genAt,v.updatedAt,v.net,false)).join('')}
-      <div style="font-size:11.5px;color:var(--sub);margin-top:8px">以当前单号为准认可、付款和开票；历史版本只读，可下载留存。每作废一次，原单服务费发票全额开冲抵单冲回，新单认可后再开正向发票。</div></div>
+      <div style="font-size:11.5px;color:var(--sub);margin-top:8px">以当前单号为准认可、付款和开票；历史版本只读，可下载留存。结算单每更新一次，原单的服务费发票会开一张等额负数的冲抵单抵掉，新单认可后再开新的正向发票。</div></div>
     <div class="mf"><div class="mbn ok" data-x="1">关闭</div></div></div>`;
   m.querySelector('[data-x]').onclick=()=>m.remove();
   m.querySelectorAll('.se-dl').forEach(e=>e.onclick=()=>toast('已下载 '+e.dataset.no+' 结算单'));
-  m.querySelectorAll('.se-iv').forEach(e=>e.onclick=()=>{const v=FM_MOD.billSvcInv(e.dataset.no);if(!v)return;m.remove();e.dataset.k=='cn'?v.openCn():v.openInv();});
+  // 从历史版本点号码预览：返回时重开历史版本弹窗
+  m.querySelectorAll('.se-iv').forEach(e=>e.onclick=()=>{const v=FM_MOD.billSvcInv(e.dataset.no);if(!v)return;m.remove();e.dataset.k=='cn'?v.openCn():v.openInv();
+    const pg=[...document.querySelectorAll('.page')].pop(),bk=pg&&pg.querySelector('.back');if(bk)bk.onclick=()=>{window.FM.popPage();openHistory(b);};});
   document.querySelector('.phone').appendChild(m);
   m.onclick=e=>{if(e.target===m)m.remove();};
 }

@@ -90,19 +90,19 @@ const CUST=[
 const TSTAT={issued:'已开具',credited:'已冲抵'};
 // ② 服务费发票·平台开具(与 PC 端 DB.svcInvoices 对齐)
 const SVC=[
-  {no:'SVC-INV-2026-702',billNo:'ST202605-M0815-R2',range:'2026-05-01 ~ 05-31',fee:'1104.50',gst:'99.41',total:'1203.91',date:'2026-06-06'},
-  // 结算单每作废一次：原单服务费发票开冲抵单全额冲回（cns），新单认可后再开正向票；与 PC svcInvoices 同源
-  {no:'SVC-INV-2026-695',billNo:'ST202605-M0815-R1',range:'2026-05-01 ~ 05-31',fee:'1104.50',gst:'99.41',total:'1203.91',date:'2026-06-02',
-    cns:[{no:'SVC-CN-2026-0010',fee:-1104.50,gst:-99.41,total:-1203.91,date:'2026-06-02',reason:'结算单作废重出',ref:'ST202605-M0815-R2'}]},
+  {no:'SVC-INV-2026-702',billNo:'ST202605-M0815-R3',range:'2026-05-01 ~ 05-31',fee:'1104.50',gst:'99.41',total:'1203.91',date:'2026-06-06'},
+  // 结算单每作废重出一次（商家端文案称「更新」，BR-15）：原单服务费发票开冲抵单全额冲回（cns），新单认可后再开正向票；与 PC svcInvoices 同源
+  {no:'SVC-INV-2026-695',billNo:'ST202605-M0815-R2',range:'2026-05-01 ~ 05-31',fee:'1104.50',gst:'99.41',total:'1203.91',date:'2026-06-02',
+    cns:[{no:'SVC-CN-2026-0010',fee:-1104.50,gst:-99.41,total:-1203.91,date:'2026-06-02',reason:'结算单已更新',ref:'ST202605-M0815-R3'}]},
   {no:'SVC-INV-2026-690',billNo:'ST202605-M0815',range:'2026-05-01 ~ 05-31',fee:'1104.50',gst:'99.41',total:'1203.91',date:'2026-06-01',
-    cns:[{no:'SVC-CN-2026-0008',fee:-1104.50,gst:-99.41,total:-1203.91,date:'2026-06-01',reason:'结算单作废重出',ref:'ST202605-M0815-R1'}]},
+    cns:[{no:'SVC-CN-2026-0008',fee:-1104.50,gst:-99.41,total:-1203.91,date:'2026-06-01',reason:'结算单已更新',ref:'ST202605-M0815-R2'}]},
   {no:'SVC-INV-2026-701',billNo:'ST202604-M0815',range:'2026-04-01 ~ 04-30',fee:'991.25',gst:'89.21',total:'1080.46',date:'2026-05-08'},
 ];
 
 // ③ 补采发票·平台开具(与 PC DB.replInvoices 对齐；平台就平台补采的缺口向商家开销售发票)
 const RPL=[
-  {no:'RPL-INV-2026-302',repl:'RPL-20260522-002',billNo:'ST202605-M0815-R2',item:'菠菜 × 2 件',net:'9.06',gst:'0.82',total:'9.88',date:'2026-06-06'},
-  {no:'RPL-INV-2026-301',repl:'RPL-20260518-001',billNo:'ST202605-M0815-R2',item:'鲜鸡蛋 × 12 盘',net:'120.22',gst:'10.82',total:'131.04',date:'2026-06-06'},
+  {no:'RPL-INV-2026-302',repl:'RPL-20260522-002',billNo:'ST202605-M0815-R3',item:'菠菜 × 2 件',net:'9.06',gst:'0.82',total:'9.88',date:'2026-06-06'},
+  {no:'RPL-INV-2026-301',repl:'RPL-20260518-001',billNo:'ST202605-M0815-R3',item:'鲜鸡蛋 × 12 盘',net:'120.22',gst:'10.82',total:'131.04',date:'2026-06-06'},
 ];
 
 // 客户信息脱敏工具（与 PC maskClient 一致）。
@@ -175,42 +175,44 @@ function svcCard(s,i){
   </div>`;
 }
 function svcDetail(s){
-  const cns=s.cns||[], cn=svcCnAmt(s);
-  const row=(no,sub,date,amt,fee,gst,rev,k)=>`<div class="ivd-row"><div class="ivd-l"><b>${no}</b>${sub?`<small>${sub}</small>`:''}<small>${date}</small></div>
-    <div class="ivd-r"><b ${rev?'style="color:#C0392B"':''}>${money(amt)}</b><small>未税 ${money(fee)} · GST ${money(gst)}</small>
-    <span class="ivd-a"><button data-svp="${k}">预览</button><button data-svd="${no}">下载</button></span></div></div>`;
+  const cns=s.cns||[], cn=svcCnAmt(s), rc=cns.length?'style="color:#C0392B"':'';
+  const row=(no,sub,date,k)=>`<div class="ivd-row"><div class="ivd-l"><b>${no}</b>${sub?`<small>${sub}</small>`:''}<small>${date}</small></div>
+    <div class="ivd-r"><span class="ivd-a"><button data-svp="${k}">预览</button><button data-svd="${no}">下载</button></span></div></div>`;
   return `<div class="ivp">
-    <div class="th"><div class="co">${s.no}<small>结算单 ${s.billNo}</small></div><div class="ti">冲抵后净额<small>${money(Number(s.total)+cn)}</small></div></div>
+    <div class="th"><div class="co">${s.no}<small>结算单 ${s.billNo}</small></div></div>
     <div class="tot">
       <div class="r"><span>原发票 1 张</span><span>${money(s.total)}</span></div>
-      <div class="r"><span style="color:#C0392B">冲抵 ${cns.length} 张</span><span style="color:#C0392B">${money(cn)}</span></div>
+      <div class="r"><span ${rc}>冲抵 ${cns.length} 张</span><span ${rc}>${money(cn)}</span></div>
       <div class="r big"><span>冲抵后净额</span><span>${money(Number(s.total)+cn)}</span></div>
     </div>
-    <div class="ivd-h">原发票</div>${row(s.no,'',s.date,s.total,s.fee,s.gst,false,'')}
-    <div class="ivd-h">冲抵 Credit Note</div>${cns.length?cns.map(c=>row(c.no,c.reason+(c.ref?' · '+c.ref:''),c.date,c.total,c.fee,c.gst,true,c.no)).join(''):'<div class="ivd-e">无冲抵单</div>'}
+    <div class="ivd-h">原发票</div>${row(s.no,'',s.date,'')}
+    <div class="ivd-h">冲抵 Credit Note</div>${cns.length?cns.map(c=>row(c.no,c.reason+(c.ref?' · '+c.ref:''),c.date,c.no)).join(''):'<div class="ivd-e">无冲抵单</div>'}
   </div>`;
 }
 function openSvc(s){
-  previewPage('服务费发票详情',svcDetail(s),s.no);
-  setTimeout(()=>{
-    document.querySelectorAll('[data-svp]').forEach(b=>{const k=b.dataset.svp;b.onclick=()=>k?previewSvcCn(s,(s.cns||[]).find(c=>c.no===k)):previewSvc(s);});
-    document.querySelectorAll('[data-svd]').forEach(b=>{b.onclick=()=>toast('发票 '+b.dataset.svd+' 已下载 (PDF)');});
-  },0);
+  const n=1+(s.cns||[]).length;
+  pushPage({title:'服务费发票详情',body:svcDetail(s),footer:`<button class="iv-dl" id="ivdl">下载全部（${n} 张）</button>`,
+    mount:(pg)=>{
+      pg.querySelector('#ivdl').onclick=()=>toast(n>1?'已下载 '+n+' 个 PDF':'发票 '+s.no+' 已下载 (PDF)');
+      pg.querySelectorAll('[data-svp]').forEach(b=>{const k=b.dataset.svp;b.onclick=()=>k?previewSvcCn(s,(s.cns||[]).find(c=>c.no===k)):previewSvc(s);});
+      pg.querySelectorAll('[data-svd]').forEach(b=>{b.onclick=()=>toast('发票 '+b.dataset.svd+' 已下载 (PDF)');});
+    }});
 }
 function previewSvcCn(s,c){
   previewPage('服务费冲抵单',`<div class="doc">
-    <div class="th"><div class="co">Food Max Platform Pte Ltd<small>平台服务佣金冲抵</small></div><div class="ti">CREDIT NOTE<small>Against ${s.no}</small></div></div>
+    <div class="th"><div class="co">10X AI Technology Pte Ltd<small>GST Reg 202412345K</small></div><div class="ti">CREDIT NOTE<small>Against ${s.no}</small></div></div>
     <div class="kv"><span class="k">冲抵单号</span><span class="v">${c.no}</span></div>
     <div class="kv"><span class="k">冲抵日期</span><span class="v">${c.date}</span></div>
     <div class="kv"><span class="k">冲抵原发票</span><span class="v">${s.no}（${s.date}）</span></div>
     <div class="kv"><span class="k">冲抵原因</span><span class="v">${c.reason}</span></div>
-    <div class="kv"><span class="k">关联单据</span><span class="v">${c.ref||'—'}</span></div>
+    <div class="kv"><span class="k">原结算单</span><span class="v">${s.billNo}</span></div>
+    <div class="kv"><span class="k">开票方</span><span class="v">10X AI Technology Pte Ltd</span></div>
+    <div class="kv"><span class="k">收票方</span><span class="v">绿鲜源蔬果 Green Fresh Produce Pte Ltd</span></div>
     <div class="tot">
       <div class="r"><span>服务费（不含税 / Subtotal）</span><span style="color:#C0392B">${money(c.fee)}</span></div>
       <div class="r"><span>GST 9%</span><span style="color:#C0392B">${money(c.gst)}</span></div>
       <div class="r big"><span>冲抵合计 Total</span><span style="color:#C0392B">${money(c.total)}</span></div>
     </div>
-    <div class="note">${c.reason}：平台对原服务费发票 ${s.no} 开具冲抵单冲回，GST 同比例冲回。</div>
   </div>`,c.no);
 }
 
@@ -306,7 +308,7 @@ function bindCards(listEl,kind){
     const pv=el.querySelector('[data-prev]'), dl=el.querySelector('[data-dl]');
     if(pv)pv.onclick=()=>kind==='svc'?openSvc(item):previewRpl(item);
     const n=kind==='svc'?(item.cns||[]).length:0;
-    if(dl)dl.onclick=()=>toast(n?'发票 '+item.no+' 已打包下载（原票 1 + 冲抵 '+n+'）':'发票 '+item.no+' 已下载 (PDF)');
+    if(dl)dl.onclick=()=>toast(n?'已下载 '+(1+n)+' 个 PDF（原票 + 冲抵单）':'发票 '+item.no+' 已下载 (PDF)');
   });
 }
 // 订单详情页：列出本商家在该单下的正向与逆向单据，逐张可预览/下载
@@ -326,7 +328,7 @@ function render(page){
     head=`<div class="iv-tip cust">客户销售发票由<b>平台代你开具</b>（按订单，GST 9%），你<b>无需开具或上传</b>；此处仅展示<b>已开具</b>的发票，供预览与下载。</div>
       <div class="iv-stat"><span>${custOrders().length} 个订单 · 正向 <b>${CUST.filter(c=>c.type!='cn').length}</b> 张 · 冲抵 <b>${CUST.filter(c=>c.type=='cn').length}</b> 张 · 金额为你在该订单下的口径，正逆向进详情看</span></div>`;
   }else if(st.seg==='svc'){
-    head=`<div class="iv-tip fm">服务费发票由平台在你<b>认可账单后自动开具</b>并推送（就该期平台服务佣金，GST 9%），<b>无需你申请</b>；结算单作废重出时，原单发票开<b>冲抵单</b>（负数）全额冲回，挂在原票下。此处仅供查看与下载。</div>
+    head=`<div class="iv-tip fm">服务费发票由平台在你<b>认可账单后自动开具</b>并推送（就该期平台服务佣金，GST 9%），<b>无需你申请</b>；结算单更新时，原单发票会开一张等额负数的<b>冲抵单</b>抵掉，挂在原票下。此处仅供查看与下载。</div>
       <div class="iv-stat"><span>平台开具 · 共 <b>${SVC.length}</b> 张${SVC.some(x=>(x.cns||[]).length)?` · 冲抵 <b>${SVC.reduce((n,x)=>n+(x.cns||[]).length,0)}</b> 张`:''}</span></div>`;
   }else if(st.seg==='logi'){
     head=`<div class="iv-stat"><span>平台开具 · 一张结算单一张 · 共 <b>${(FM_MOD.pickfeeInvList?FM_MOD.pickfeeInvList():[]).length}</b> 张</span></div>`;
@@ -371,7 +373,7 @@ function open(){
 
 window.FM_MOD=window.FM_MOD||{};
 window.FM_MOD.invoice=open;
-// 结算单「历史版本」用：该版本的服务费发票与冲抵单（作废时冲回原票），点单号预览
+// 结算单「历史版本」用：该版本的服务费发票与冲抵单（版本被替换时冲回原票），点单号预览
 window.FM_MOD.billSvcInv=function(billNo){
   const s=SVC.find(x=>x.billNo===billNo);if(!s)return null;const c=(s.cns||[])[0];
   return {inv:s.no,cn:c?c.no:'',openInv:()=>previewSvc(s),openCn:c?()=>previewSvcCn(s,c):null};
