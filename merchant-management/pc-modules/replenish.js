@@ -365,6 +365,11 @@ window.replInvoiceContent=function(){
     :`<div class="empty" style="padding:20px"><div class="e-ic">🧾</div><div class="e-t">暂无自营补采发票</div><div class="e-s">产生平台补采且结算完成后，平台会开具补货销售发票并显示在此。</div></div>`}
   </div></div>`;
 };
+// 结算单详情「本单发票」用：本结算单抵扣的补采单已开的补采发票（结算单 ↔ 补采单 billNo ↔ 发票 repl）
+window.replInvOfBill=function(billNo){
+  return (DB.replInvoices||[]).map(iv=>({iv,r:rOf(iv.repl)})).filter(x=>x.r&&x.r.billNo==billNo)
+    .map(({iv,r})=>({no:iv.no,date:iv.date,net:rNet(r),gst:rGst(r),total:rAmt(r),src:'平台补采',ref:r.no,pv:`repl_invPreview('${iv.no}')`}));
+};
 window.repl_invDownload=function(no){toast('发票 '+no+' 已下载 (PDF)','ok');};
 window.repl_invPreview=function(no){
   const iv=(DB.replInvoices||[]).find(x=>x.no==no); if(!iv) return;

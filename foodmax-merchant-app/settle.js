@@ -255,6 +255,18 @@ function openDetail(b){
         </tbody></table></div>
     </div>
 
+    ${(()=>{const R=(window.FM_MOD.billInvoices?FM_MOD.billInvoices(b.no,(b.adjust||[]).map(a=>a.no)):[]);
+      const lg=window.FM_MOD.pickfeeInv&&FM_MOD.pickfeeInv(b.no);
+      if(lg)R.splice(R.filter(r=>r.dir=='fwd').length,0,{dir:'fwd',kind:'物流服务费发票',no:lg.invNo,ref:'',date:(lg.at||'').slice(0,10),total:lg.amt,open:null});
+      const fwd=R.filter(r=>r.dir=='fwd'),cn=R.filter(r=>r.dir=='cn');
+      b._inv=R;
+      const row=(r,i)=>`<div class="se-row" style="align-items:flex-start"><span class="k">${r.no}<br><span style="font-size:11.5px;color:var(--sub);font-weight:500">${r.kind}${r.dir=='cn'?' · 冲 '+r.against+'<br>'+r.src:''}${r.ref?' · '+r.ref:''} · ${r.date}</span></span><span class="v ${r.dir=='cn'?'neg':''}">${money(r.total)}<span class="eq" data-sinv="${R.indexOf(r)}" style="color:var(--emerald-2);font-weight:700;cursor:pointer">预览 ›</span></span></div>`;
+      return `<div class="se-card"><div class="se-ct">本单发票<span class="desc">平台开给你 · 正向 ${fwd.length} 张${cn.length?' · 冲抵 '+cn.length+' 张':''} · 只读</span></div>
+      ${R.length?`<div style="font-size:12.5px;font-weight:700;color:var(--sub);padding:6px 0 2px">正向发票</div>${fwd.length?fwd.map(row).join(''):'<div class="se-tip">无正向发票</div>'}
+      <div style="font-size:12.5px;font-weight:700;color:var(--sub);padding:10px 0 2px">冲抵 Credit Note</div>${cn.length?cn.map(row).join(''):'<div class="se-tip">无冲抵单</div>'}
+      ${cn.length?'<div class="se-tip">冲抵单为负数，冲减原发票。本单业务调整「票扣」对往期发票开的冲抵单也列在此（冲的是往期发票，扣款计入本单）；原发票所在结算单同样会列出这张冲抵单。</div>':''}`
+      :`<div class="se-tip">${b.status=='generated'?'认可账单后平台开具服务费发票，开票后显示在此。':'本单无平台开具的发票。'}</div>`}</div>`;})()}
+
     <div class="se-card">
       <div class="se-ct">清分进度<span class="desc">与你相关的 ${(b.pick||0)>0?3:2} 部分 · 只读</span></div>
       <div class="se-leg">
@@ -296,6 +308,7 @@ function openDetail(b){
       const pf=p.querySelector('#se-pf-lk');if(pf)pf.onclick=()=>{if(window.FM_MOD&&FM_MOD.pickfee)FM_MOD.pickfee();};
       const lk=p.querySelector('#se-repl-lk');
       if(lk)lk.onclick=()=>{window.FM_MOD&&window.FM_MOD.replen?window.FM_MOD.replen():toast('平台补采模块加载中');};
+      p.querySelectorAll('[data-sinv]').forEach(el=>el.onclick=()=>{const r=(b._inv||[])[+el.dataset.sinv];if(!r)return;r.open?r.open():toast('预览 '+r.no);});
       const lk3=p.querySelector('#se-inv-lk');
       if(lk3)lk3.onclick=()=>{window.FM_MOD&&window.FM_MOD.invoice?window.FM_MOD.invoice():toast('发票模块加载中');};
       const lk2=p.querySelector('#se-fill-lk');

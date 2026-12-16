@@ -479,6 +479,11 @@ window.sgDownloadInv=function(no){
   toast(`已下载 ${o.invNo}.pdf`,'ok');
 };
 
+// 结算单详情「本单发票」用：本结算单扣款的耗材订单已开的耗材发票（耗材订单 billNo ↔ 发票 order）
+window.supInvOfBill=function(billNo){
+  return DB.supplyInvoices.filter(v=>(DB.supplyOrders.find(o=>o.no==v.order)||{}).billNo==billNo)
+    .map(v=>({no:v.no,date:v.date,net:v.net,gst:v.gst,total:v.total,src:'耗材采购',ref:v.order,pv:`toast('预览 ${v.no}','info')`}));
+};
 /* ================= 商家端 · 耗材发票（发票管理 ③ Tab 内容） ================= */
 window.supplyInvoiceContent=function(){
   const rows=DB.supplyInvoices;

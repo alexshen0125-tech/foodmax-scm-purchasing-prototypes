@@ -368,4 +368,14 @@ function open(){
 
 window.FM_MOD=window.FM_MOD||{};
 window.FM_MOD.invoice=open;
+/* 结算单详情「本单发票」用（与 PC billInvoices 同口径）：按结算单号取平台开给商家的正向发票 + 冲抵单。
+   冲抵单两种归属：原票属于本单；或本单业务调整「票扣」（adjNos 命中 ref）对往期发票开的。 */
+window.FM_MOD.billInvoices=function(billNo,adjNos){
+  const out=[];adjNos=adjNos||[];
+  SVC.filter(s=>s.billNo===billNo).forEach(s=>out.push({dir:'fwd',kind:'服务费发票',no:s.no,ref:'',date:s.date,total:+s.total,open:()=>previewSvc(s)}));
+  RPL.filter(r=>r.billNo===billNo).forEach(r=>out.push({dir:'fwd',kind:'平台补采发票',no:r.no,ref:r.repl,date:r.date,total:+r.total,open:()=>previewRpl(r)}));
+  SVC.forEach(s=>(s.cns||[]).forEach(c=>{if(s.billNo===billNo||adjNos.includes(c.ref))
+    out.push({dir:'cn',kind:'服务费冲抵单',no:c.no,against:s.no,src:c.reason,ref:c.ref||'',date:c.date,total:c.total,open:()=>previewSvcCn(s,c)});}));
+  return out;
+};
 })();

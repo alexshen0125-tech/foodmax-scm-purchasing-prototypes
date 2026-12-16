@@ -6654,6 +6654,36 @@ function act_genBill(){
 // 业务调整按方向汇总：d=1 平台补款合计、d=-1 平台扣款合计（均为正数）
 // 退货申诉赔付单合计（加款，计入应结金额）
 function billComp(b){return +((b.comp||[]).reduce((s,a)=>s+a.amt,0)).toFixed(2);}
+/* 结算单「本单发票」：该结算单相关的平台开给商家的正向发票 + 逆向冲抵单，历史结算单同样可看。
+   正向：服务费 / 物流服务费 / 平台补采 / 耗材（按 billNo 关联）。
+   冲抵：① 本单正向票后来被冲抵的 CN（冲抵原因写明由哪张调整单 / 哪次重出引起）② 本单业务调整「票扣」负向对往期发票开的 CN（冲的是往期票，但扣款落在本单） */
+function billInvoices(b){
+  const rows=[];
+  DB.svcInvoices.filter(s=>s.billNo==b.no).forEach(s=>rows.push({dir:'fwd',kind:'服务费发票',no:s.no,date:s.issueDate,net:s.fee,gst:s.gst,total:s.total,src:'本单服务佣金',ref:'',pv:`act_svcInvPreview('${s.no}')`}));
+  const lg=window.pfStInv&&pfStInv(b.no);
+  if(lg)rows.push({dir:'fwd',kind:'物流服务费发票',no:lg.invNo,date:(lg.at||'').slice(0,10),net:lg.net,gst:lg.gst,total:lg.amt,src:'本单取货运费',ref:'',pv:`toast('预览 ${lg.invNo}','info')`});
+  (window.replInvOfBill?replInvOfBill(b.no):[]).forEach(x=>rows.push(Object.assign({dir:'fwd',kind:'平台补采发票'},x)));
+  (window.supInvOfBill?supInvOfBill(b.no):[]).forEach(x=>rows.push(Object.assign({dir:'fwd',kind:'耗材发票'},x)));
+  const adjNos=(b.adjust||[]).map(a=>a.no), seen=new Set();
+  DB.svcInvoices.forEach(s=>(s.cns||[]).forEach(c=>{
+    const own=s.billNo==b.no, byAdj=adjNos.includes(c.ref);
+    if(!(own||byAdj)||seen.has(c.no))return;seen.add(c.no);
+    rows.push({dir:'cn',kind:'服务费冲抵单',no:c.no,against:s.no,date:c.issueDate,net:c.fee,gst:c.gst,total:c.total,
+      src:c.reason,ref:c.ref||'',pv:`act_svcInvPreview('${s.no}','${c.no}')`});
+  }));
+  return rows;
+}
+function billInvSection(b,isCur){
+  const rows=billInvoices(b), fwd=rows.filter(r=>r.dir=='fwd'), cn=rows.filter(r=>r.dir=='cn');
+  const head=`<div style="font-weight:600;font-size:13px;margin:16px 2px 6px">本单发票 <span style="font-weight:400;color:var(--ts);font-size:12px">平台开给你 · 正向 ${fwd.length} 张${cn.length?` · 冲抵 ${cn.length} 张`:''} · 只读</span></div>`;
+  if(!rows.length)return head+`<div style="font-size:12.5px;color:var(--ts);padding:4px 2px 6px">${isCur&&b.status=='generated'?'认可账单后平台开具服务费发票，开票后显示在此。':'本单无平台开具的发票。'}</div>`;
+  const nw='white-space:nowrap', op=r=>`<td style="${nw}"><button class="btn btn-link" onclick="${r.pv}">预览</button> <button class="btn btn-link" onclick="toast('发票 ${r.no} 已下载 (PDF)','ok')">下载</button></td>`;
+  return head+`<div class="sec-t" style="font-size:12.5px">正向发票</div>${fwd.length?`<table style="font-size:12.5px"><thead><tr><th>票种</th><th>发票号</th><th>关联单据</th><th>开票日期</th><th style="text-align:right">价税合计</th><th>操作</th></tr></thead><tbody>
+    ${fwd.map(r=>`<tr><td style="${nw}">${r.kind}</td><td class="mono" style="${nw}">${r.no}</td><td class="mono" style="${nw}">${r.ref||'—'}</td><td style="${nw}">${r.date||'—'}</td><td style="text-align:right">${money(r.total)}</td>${op(r)}</tr>`).join('')}</tbody></table>`:`<div style="font-size:12.5px;color:var(--ts);padding:4px 2px 6px">无正向发票</div>`}
+    <div class="sec-t" style="font-size:12.5px">冲抵 Credit Note</div>${cn.length?`<table style="font-size:12.5px"><thead><tr><th>冲抵单号</th><th>冲抵原发票</th><th>冲抵原因</th><th>关联单据</th><th>冲抵日期</th><th style="text-align:right">冲抵金额</th><th>操作</th></tr></thead><tbody>
+    ${cn.map(r=>`<tr><td class="mono" style="${nw}">${r.no}</td><td class="mono" style="${nw}">${r.against}</td><td>${r.src}</td><td class="mono" style="${nw}">${r.ref||'—'}</td><td style="${nw}">${r.date||'—'}</td><td style="text-align:right;color:var(--r)">${money(r.total)}</td>${op(r)}</tr>`).join('')}</tbody></table>
+    <div style="font-size:11.5px;color:var(--ts);margin-top:6px">冲抵单为负数，冲减原发票。本单业务调整「票扣」对往期发票开的冲抵单也列在此（冲的是往期发票，扣款计入本单）；原发票所在结算单同样会列出这张冲抵单。</div>`:`<div style="font-size:12.5px;color:var(--ts);padding:4px 2px 6px">无冲抵单</div>`}`;
+}
 function billAdj(b,d){return +((b.adjust||[]).filter(a=>a.dir==d).reduce((s,a)=>s+a.amt,0)).toFixed(2);}
 function act_billDetail(key){
   const cur=DB.bill;
@@ -6704,6 +6734,7 @@ function act_billDetail(key){
       ${sel.items.map(it=>`<tr><td>${it[0]}</td><td>${it[1]}</td><td style="${it[2]<0?'color:var(--r)':''}">${it[2]<0?'-':''}${money(Math.abs(it[2]))}</td></tr>`).join('')}
       <tr style="font-weight:700;background:var(--gl)"><td>应清算给供应商</td><td>—</td><td style="color:var(--gd)">${money(sel.net)}</td></tr>
     </tbody></table>
+    ${billInvSection(sel,isCur)}
     <div style="font-weight:600;font-size:13px;margin:16px 2px 6px">清分进度 <span style="font-weight:400;color:var(--ts);font-size:12px">与你相关的 ${(sel.pick||0)>0?3:2} 部分 · 只读</span></div>
     <table><thead><tr><th>清分类型</th><th>金额</th><th>收款方</th><th>清分 / 到账</th></tr></thead><tbody>
       <tr><td>商户结算清分</td><td style="color:var(--gd);font-weight:600">${money(sel.net)}</td><td>绿鲜源蔬果 Pte Ltd · DBS ****8821</td><td>${payoutTag}</td></tr>
