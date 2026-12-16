@@ -93,7 +93,7 @@
     </div>`)};
   window.sim_specOk=function(id){confirmBox(`确认同品组 ${id} 的规格分组？`,()=>{grp(id).spec='done';log(id,'确认规格组','—');sim_detail(id);render();toast('已确认规格组','ok')})};
 
-  PAGES['p-sameitem']=()=>{
+  const samePage=()=>{
     DB.simTab=DB.simTab||'pending';DB.simF=DB.simF||{};const f=DB.simF,t=DB.simTab,mcSt=f.mcSt===undefined?'on':f.mcSt;
     const v=visible(),sel=new Set(DB.simSel||[]),pendKeys=v.flatMap(x=>x.rows.filter(m=>m.rel=='pending').map(m=>x.g.id+'|'+m.code));
     const allOn=pendKeys.length&&pendKeys.every(k=>sel.has(k)),selN=pendKeys.filter(k=>sel.has(k)).length;
@@ -129,6 +129,13 @@
     <div class="card-bd flush"><div style="overflow-x:auto"><table style="white-space:nowrap"><thead>${head}</thead>
       <tbody>${body||`<tr><td colspan="${cols}"><div class="empty"><div class="e-ic">📭</div><div class="e-t">${t=='pending'?'暂无待审核的同品关系':t=='confirmed'?'暂无符合条件的已确认同品':'暂无已标记为非同品的商品'}</div><div class="e-s">调整筛选条件或切换 Tab 试试。</div></div></td></tr>`}</tbody></table></div>
       <div style="padding:12px 18px;font-size:12.5px;color:var(--ts);border-top:1px solid var(--bd2)">共 <b>${v.length}</b> 个同品组 / <b>${v.reduce((n,x)=>n+x.rows.length-1,0)}</b> 条关系</div></div></div></div>`;
+  };
+  /* 一个菜单两个 Tab：同品管理 / 虚拟品管理（虚拟品页由 pc-modules/virtual.js 定义为 PAGES['p-virtual']） */
+  PAGES['p-sameitem']=()=>{
+    DB.simTop=DB.simTop||'same';const n1=simPendingCount(),n2=typeof vpPendingCount=='function'?vpPendingCount():0;
+    const badge=n=>n?`<span style="display:inline-block;margin-left:6px;min-width:18px;padding:0 6px;border-radius:9px;background:var(--goldl);color:var(--gold);font-size:11.5px;line-height:18px;text-align:center">${n}</span>`:'';
+    const top=`<div class="tabs" style="margin-bottom:14px">${[['same','同品管理',n1],['virtual','虚拟品管理',n2]].map(([k,nm,n])=>`<div class="tab ${DB.simTop==k?'active':''}" onclick="DB.simTop='${k}';render()">${nm}${badge(n)}</div>`).join('')}</div>`;
+    return top+(DB.simTop=='virtual'&&PAGES['p-virtual']?PAGES['p-virtual']():samePage());
   };
   window.sim_query=function(){const g=k=>(document.getElementById('simf-'+k)||{}).value;DB.simF={gid:(g('gid')||'').trim(),code:(g('code')||'').trim(),name:(g('name')||'').trim(),mc:(g('mc')||'').trim(),mcSt:g('mcSt')};DB.simSel=[];render()};
 })();

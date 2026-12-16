@@ -1350,8 +1350,7 @@ const NAV={
     {sec:'商品'},
     {id:'p-category',ic:'🗂️',t:'后台类目',p1:1},
     {id:'p-frontcat',ic:'🧭',t:'前台类目',p1:1},   // 11-23：末级类目加「是否同品展示」开关（pc-modules/frontcat.js）
-    {id:'p-sameitem',ic:'🔗',t:'同品管理',p1:1,badge:()=>typeof simPendingCount=='function'?simPendingCount():0,by:'y'},   // 12-16 同品沟通会：同品管理（pc-modules/sameitem.js），角标=合作中商家的待审核候选数
-    {id:'p-virtual',ic:'🧩',t:'虚拟品管理',p1:1,badge:()=>typeof vpPendingCount=='function'?vpPendingCount():0,by:'y'},   // 12-16 同品沟通会：虚拟品管理（pc-modules/virtual.js），角标=同品新增待绑定数
+    {id:'p-sameitem',ic:'🔗',t:'同品管理',p1:1,badge:()=>(typeof simPendingCount=='function'?simPendingCount():0)+(typeof vpPendingCount=='function'?vpPendingCount():0),by:'y'},   // 12-16 同品沟通会：一个菜单两个 Tab——同品管理（pc-modules/sameitem.js）/ 虚拟品管理（pc-modules/virtual.js）；角标=待审核候选+待绑定
     {sec:'审核'},
     {id:'p-prodaudit',ic:'🔍',t:'商品审核',p1:1,badge:()=>DB.products.filter(p=>p.status=='reviewing').length},
     {id:'p-auditcfg',ic:'⚙️',t:'审核配置',p1:1},
@@ -7086,7 +7085,7 @@ goHome();
 <script src="pc-modules/shortage.js?v=20261209x"></script>
 <script src="pc-modules/retcomp.js?v=20261116f"></script>
 <script src="pc-modules/frontcat.js?v=20261124d"></script>
-<script src="pc-modules/sameitem.js?v=20261217a"></script>
-<script src="pc-modules/virtual.js?v=20261217b"></script>
+<script src="pc-modules/sameitem.js?v=20261217b"></script>
+<script src="pc-modules/virtual.js?v=20261217c"></script>
 </body>
 </html>
