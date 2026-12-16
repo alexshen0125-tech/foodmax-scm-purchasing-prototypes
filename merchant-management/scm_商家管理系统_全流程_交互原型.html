@@ -1350,6 +1350,7 @@ const NAV={
     {sec:'商品'},
     {id:'p-category',ic:'🗂️',t:'后台类目',p1:1},
     {id:'p-frontcat',ic:'🧭',t:'前台类目',p1:1},   // 11-23：末级类目加「是否同品展示」开关（pc-modules/frontcat.js）
+    {id:'p-sameitem',ic:'🔗',t:'同品管理',p1:1,badge:()=>typeof simPendingCount=='function'?simPendingCount():0,by:'y'},   // 12-16 同品沟通会：同品管理（pc-modules/sameitem.js），角标=合作中商家的待审核候选数
     {id:'p-virtual',ic:'🧩',t:'虚拟品管理',p1:1,badge:()=>typeof vpPendingCount=='function'?vpPendingCount():0,by:'y'},   // 12-16 同品沟通会：虚拟品管理（pc-modules/virtual.js），角标=同品新增待绑定数
     {sec:'审核'},
     {id:'p-prodaudit',ic:'🔍',t:'商品审核',p1:1,badge:()=>DB.products.filter(p=>p.status=='reviewing').length},
@@ -1438,6 +1439,7 @@ const ROLE_META={
 };
 /* 侧栏线性 SVG 图标（emoji→SVG 映射，渲染时替换；未映射回退 emoji） */
 const ICON={
+  '🔗':'<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>',   /* 同品管理 */
   '🧩':'<rect x="3" y="3" width="8" height="8" rx="2" stroke-dasharray="2.4 2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4M17 13V9a2 2 0 0 0-2-2h-4"/>',   /* 虚拟品管理：虚线框=虚拟品，实线框=实物，连线=绑定 */
   '🏠':'<path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1v-8Z"/>',
   '🏪':'<path d="M5 9h14l-1-4H6L5 9Zm0 0v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M9 13h6"/>',
@@ -7084,6 +7086,7 @@ goHome();
 <script src="pc-modules/shortage.js?v=20261209x"></script>
 <script src="pc-modules/retcomp.js?v=20261116f"></script>
 <script src="pc-modules/frontcat.js?v=20261124d"></script>
-<script src="pc-modules/virtual.js?v=20261217a"></script>
+<script src="pc-modules/sameitem.js?v=20261217a"></script>
+<script src="pc-modules/virtual.js?v=20261217b"></script>
 </body>
 </html>
