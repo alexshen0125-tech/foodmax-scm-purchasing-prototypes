@@ -299,7 +299,14 @@ header .creation-flow-entry{border:1px solid #d9363e;background:#d9363e;color:#f
 @media(max-width:600px){header:has(.creation-flow-entry){gap:12px;flex-wrap:wrap;height:auto;min-height:48px;padding:8px 12px}header:has(.creation-flow-entry) .rt{flex-wrap:wrap;gap:8px}.creation-flow-head,.creation-flow-actions{padding:12px;flex-wrap:wrap}.creation-flow-canvas{padding:8px}body:has(#creationFlowPage:not([hidden])) aside{display:none}body:has(#creationFlowPage:not([hidden])) main{padding:12px}}
 #ivTable th,#ivTable td{white-space:nowrap}
 .hide3{display:none!important}
-</style></head>
+</style>
+<style>/* 嵌入模式（?embed=1）：挂在商家管理系统原型「店铺运营平台 › 商品」下时，隐藏自身外框（Logo/侧栏/账号信息），只留岗位切换与建品逻辑入口 */
+html.embed header{background:#fff;color:#303133;border-bottom:1px solid var(--bd2);height:44px;gap:16px}
+html.embed header .logo,html.embed header .sys,html.embed header .rt>span:not(:first-child),html.embed aside{display:none}
+html.embed header .rt{margin-left:0;order:-1}html.embed header #roleSel{border:1px solid var(--bd)!important}
+html.embed .dw:not(.on),html.embed #dwSpec:not(.on){box-shadow:none}html.embed main .crumb{display:none}html.embed .wrap{min-height:calc(100vh - 44px)}html.embed main{padding:12px 0 40px}
+</style>
+<script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')</script></head>
 <body>
 <header><span class="logo">Foodmax</span><span class="sys">运营平台</span><button type="button" class="creation-flow-entry" onclick="openCreationFlow()">建品逻辑</button><div class="rt"><span>岗位 <select id="roleSel" onchange="ROLE=this.value;renderList();if($('dwDetail').classList.contains('on'))openDetail(dCur)" style="width:auto;height:24px;padding:0 6px;border:none;border-radius:3px;font-size:12.5px"><option>商品运营</option><option>采购</option><option>仓库</option></select></span><span>小满新加坡(SG Xiaoman) ⌄</span><span>简体中文 ⌄</span><span>货币：SGD</span></div></header>
 <div class="wrap">
