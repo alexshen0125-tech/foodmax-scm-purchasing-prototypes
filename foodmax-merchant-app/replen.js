@@ -127,7 +127,7 @@ const FINES=[
           {sku:'SKU8805',name:'菜心',spec:'1kg/件',unit:'件',should:15,received:12,qty:3,revoked:1}],
    appeal:{no:'FA-FN20260628004',at:'2026-06-28 09:40',reason:'实际已送足',note:'装车时菜心点了 15 件，附装车视频截图和司机交接单',photos:3,
      lines:[{sku:'SKU8805',name:'菜心',unit:'件',qty:2,ok:1}],status:'partial',reviewAt:'2026-06-28 15:20',reviewNote:'调监控核对，菜心实装 13 件，仓库少记 1 件；另 1 件确实少送'},
-   revokes:[{at:'2026-06-28 15:20',reason:'罚款减免申请通过',note:'商家提供装车视频，菜心实装 13 件，仓库少记 1 件',lines:[{name:'菜心',unit:'件',qty:1}],amt:40}]},
+   revokes:[{at:'2026-06-28 15:20',reason:'罚款减免申请通过',note:'商家提供装车视频，菜心实装 13 件，仓库少记 1 件',lines:[{name:'菜心',unit:'件',qty:1}],amt:40,appealNo:'FA-FN20260628004'}]},
   {no:'FN20260629005',deliveryNo:'SH20260629005',warehouse:'兀兰DC',at:'2026-06-29 03:24',rate:40,status:'pending',billNo:'',
    items:[{sku:'SKU8804',name:'空心菜',spec:'1kg/件',unit:'件',should:30,received:22,qty:8,waived:5,reportedAt:'2026-06-28 15:12'}],   // 部分免罚：截单前报缺 5 件
    apDl:fnRel(30),appeal:{no:'FA-FN20260629005',at:fnRel(-20),reason:'截单前已报缺',note:'28 号下午 3 点在 App 报缺 7 件，系统只免了 5 件',photos:2,lines:[{sku:'SKU8804',name:'空心菜',unit:'件',qty:2}],status:'pending'}},
@@ -147,7 +147,7 @@ const FINES=[
    items:[{sku:'SKU8811',name:'鲜鸡蛋',spec:'30枚/盘',unit:'盘',should:60,received:48,qty:12}]},
 ];
 const fnQty=g=>g.items.reduce((a,x)=>a+x.qty,0);                       // 缺口件数
-const fnLiable=x=>Math.max(0,x.qty-(x.waived||0)-(x.revoked||0));         // 计罚件数 = 缺口 − 截单前报缺免罚 − 平台运营撤销件数
+const fnLiable=x=>Math.max(0,Math.round((x.qty-(x.waived||0)-(x.revoked||0))*1e4)/1e4);         // 计罚件数 = 缺口 − 截单前报缺免罚 − 平台运营撤销件数
 const fnWq=g=>g.items.reduce((a,x)=>a+(x.waived||0),0);                    // 免罚件数
 const fnRq=g=>g.items.reduce((a,x)=>a+(x.revoked||0),0);
 const fnLq=g=>fnQty(g)-fnWq(g)-fnRq(g);                                    // 计罚件数（单头）
@@ -161,6 +161,40 @@ const fnCanAppeal=g=>g.status==='pending'&&!g.appeal&&g.items.some(x=>fnLiable(x
 const FA_ST={pending:['平台处理中','#E1EBFF','#2563EB'],full:['申诉成立','var(--mint-soft)','var(--emerald-2)'],partial:['部分成立','var(--amber-soft)','#B45309'],reject:['申诉不成立','#EEF2F0','#64748B']};
 const faChip=a=>{const[t,bg,c]=FA_ST[a.status];return pill(t,bg,c);};
 const pill=(t,bg,c)=>`<span style="font-size:11px;font-weight:700;padding:2px 9px;border-radius:8px;background:${bg};color:${c};white-space:nowrap">${t}</span>`;
+// 申诉「申诉」小标签（同 PC fnAppealCell）：已申诉→申诉状态；可申诉→可申诉；待结算且已过截止→已过申诉期；其他不显示
+const fnAppealMark=g=>g.appeal?faChip(g.appeal):fnCanAppeal(g)?pill('可申诉','var(--mint-soft)','var(--emerald-2)'):g.status==='pending'&&fnExpired(g)?pill('已过申诉期','#EEF2F0','#64748B'):'';
+/* 申诉凭证：缩略图 + 全屏预览（深色遮罩、凭证 i / n、左右切换、点遮罩或 × 关闭） */
+(function(){if(document.getElementById('fa-app-css'))return;const st=document.createElement('style');st.id='fa-app-css';st.textContent=`
+.fa-grid{display:flex;flex-wrap:wrap;gap:10px;padding-top:6px}
+.fa-th{position:relative;width:64px;height:64px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#8A9A90;font-size:10.5px;cursor:zoom-in;flex:none}
+.fa-th svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6}
+.fa-th.up{background:#F1F5F2;cursor:default}
+.fa-th .x{position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:rgba(15,23,42,.72);color:#fff;font-size:13px;line-height:20px;text-align:center}
+.fa-add{width:64px;height:64px;border:1.5px dashed var(--line);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--sub);font-size:11px;flex:none;cursor:pointer}
+.fa-add b{font-size:22px;line-height:1;font-weight:400}
+.fa-spin{width:14px;height:14px;border:2px solid rgba(16,128,90,.25);border-top-color:var(--emerald-2);border-radius:50%;animation:spin .7s linear infinite}
+.fa-pv{position:absolute;inset:0;z-index:160;background:rgba(8,12,18,.92);display:flex;align-items:center;justify-content:center;animation:fade .2s}
+.fa-pv .tp{position:absolute;top:52px;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:0 18px;color:#fff;font-size:14px;font-weight:600}
+.fa-pv .cx{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:22px;line-height:36px;text-align:center;cursor:pointer}
+.fa-pv .im{width:300px;height:380px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#6B7C72;font-size:14px}
+.fa-pv .im svg{width:56px;height:56px;stroke:currentColor;fill:none;stroke-width:1.4}
+.fa-pv .nv{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:24px;line-height:40px;text-align:center;cursor:pointer}
+.fa-pv .nv.l{left:8px}.fa-pv .nv.r{right:8px}.fa-pv .nv.off{opacity:.25;pointer-events:none}
+`;document.head.appendChild(st);})();
+const FA_BG=['#E8F1EA','#FDF1E1','#E6EEF9','#F5E9EE','#EEF0E2','#E5F3F3','#F1ECF8','#FBEFE6','#E9EFE4'];
+const faBg=seed=>FA_BG[(seed-1)%FA_BG.length];
+const faThumbs=n=>`<div class="fa-grid" data-pv="${n||0}">${Array.from({length:n||0},(_,i)=>`<div class="fa-th" data-i="${i}" style="background:${faBg(i+1)}" onclick="fnPreview(${n||0},${i})">${svg('box')}</div>`).join('')}</div>`;
+window.fnPreview=function(n,i,seeds){
+  if(!n||i<0)return;seeds=seeds||Array.from({length:n},(_,k)=>k+1);
+  const ph=document.querySelector('.phone'),m=document.createElement('div');m.className='fa-pv';
+  const draw=()=>{m.innerHTML=`<div class="tp"><span>凭证 ${i+1} / ${n}</span><span class="cx" data-k="x">×</span></div>
+    <span class="nv l ${i<=0?'off':''}" data-k="l">‹</span>
+    <div class="im" style="background:${faBg(seeds[i])}">${svg('box')}<div>凭证 ${i+1}</div></div>
+    <span class="nv r ${i>=n-1?'off':''}" data-k="r">›</span>`;};
+  m.onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;
+    if(e.target===m||k==='x')m.remove();else if(k==='l'&&i>0){i--;draw();}else if(k==='r'&&i<n-1){i++;draw();}};
+  draw();ph.appendChild(m);
+};
 const fnChip=st=>st==='pending'?pill('待结算','var(--amber-soft)','#B45309'):st==='revoked'?pill('已撤销','#EEF2F0','#64748B'):st==='waived'?pill('已免罚','#EEF2F0','#64748B'):pill('已结算','#E1EBFF','#2563EB');
 // 罚款 = 计罚件数 × 标准；全部撤销后为 0，弱色（同 PC fineAmtCell）
 const fnAmtTxt=g=>fnAmt(g)>0?`-${money(fnAmt(g))}`:`<span style="color:var(--sub);font-weight:400">${money(0)}</span>`;
@@ -173,7 +207,7 @@ function fnNote(g){const q=fnQty(g),w=fnWq(g),r=fnRq(g),l=fnLq(g),a=money(fnAmt(
   return `本单到仓少货 <b>${q}</b> 件：截单前报缺免罚 <b>${w}</b> 件，其余 <b>${r}</b> 件已由平台运营撤销，罚款为 0，<b>不扣款</b>。`;}
 function fineCard(g){
   return `<div class="rp-card" data-fine="${g.no}">
-    <div class="r1"><span class="no">${g.no}</span>${fnChip(g.status)}${pill('到仓少货','var(--red-soft)','var(--red)')}${g.appeal?faChip(g.appeal):''}</div>
+    <div class="r1"><span class="no">${g.no}</span>${fnChip(g.status)}${fnAppealMark(g)}${pill('到仓少货','var(--red-soft)','var(--red)')}</div>
     <div class="sub" style="font-family:monospace">${g.deliveryNo}</div>
     <div class="sub">${g.warehouse} · 收货清点 ${g.at}</div>
     <div class="goods"><span class="nm">${g.items.map(x=>x.name).join('、')}</span><span class="sk">共 ${g.items.length} 个 SKU</span></div>
@@ -187,7 +221,7 @@ function fineCard(g){
       <div class="q"><div class="v">${fnRq(g)||'—'}</div><div class="l">撤销件数</div></div>
       <div class="q"><div class="v">${fnWq(g)||'—'}</div><div class="l">报缺免罚</div></div>
     </div>
-    <div class="r2"><span>${fnCanAppeal(g)?'<b style="color:var(--emerald-2)">可申诉</b> · ':''}${g.status==='waived'?'已免罚 · 不扣款':g.status==='revoked'?'已撤销 · 不扣款':`${fnLq(g)} 件 × ${money(g.rate)}/件 = <b style="color:var(--red)">-${money(fnAmt(g))}</b>`}</span></div>
+    <div class="r2"><span>${g.status==='waived'?'已免罚 · 不扣款':g.status==='revoked'?'已撤销 · 不扣款':`${fnLq(g)} 件 × ${money(g.rate)}/件 = <b style="color:var(--red)">-${money(fnAmt(g))}</b>`}</span></div>
   </div>`;
 }
 /* ── 客诉罚款 / 客诉考核（与 PC pc-modules/cpfine.js 同口径）──────────────
@@ -302,7 +336,7 @@ function openFineDetail(no){
   const g=FINES.find(x=>x.no===no); if(!g)return;
   pushPage({title:'罚款单详情',navbar:true,body:`
     <div class="rp-card2">
-      <div class="rp-ct">${g.no} <span class="desc">${fnChip(g.status)} ${pill('到仓少货','var(--red-soft)','var(--red)')}${g.appeal?' '+faChip(g.appeal):''}</span></div>
+      <div class="rp-ct">${g.no} <span class="desc">${fnChip(g.status)} ${pill('到仓少货','var(--red-soft)','var(--red)')}</span></div>
       ${fnLq(g)>0?`<div class="rp-note" style="background:var(--red-soft);color:var(--red)">${fnNote(g)}${g.noRepl?'<br>本单缺口未由自营补采（自营无货），但缺货照常计罚——罚款与补采互不关联。':''}</div>`:`<div class="rp-note" style="background:#EEF2F0;color:#46604F">${fnNote(g)}</div>`}
     </div>
     <div class="rp-card2">
@@ -329,7 +363,7 @@ function openFineDetail(no){
       ${g.revokes.map(r=>`<div class="rp-row" style="display:block">
         <div style="display:flex;justify-content:space-between;font-size:12.5px"><b>${r.reason}</b><span style="color:var(--sub)">平台运营 · ${r.at}</span></div>
         <div style="margin-top:6px;font-size:12.5px;color:#46604F">${r.lines.map(l=>`${l.name} 撤销 <b>${l.qty}</b>${l.unit}`).join('、')}<span style="float:right">撤销 ${money(r.amt)}</span></div>
-        ${r.note?`<div style="margin-top:4px;font-size:12px;color:var(--sub)">${r.note}</div>`:''}
+        ${r.note||r.appealNo?`<div style="margin-top:4px;font-size:12px;color:var(--sub)">${r.note||''}${r.appealNo?`（申诉 ${r.appealNo}）`:''}</div>`:''}
       </div>`).join('')}
     </div>`:''}
     ${fnAppealCard(g)}
@@ -343,20 +377,28 @@ function openFineDetail(no){
 function fnAppealCard(g){
   const a=g.appeal,row=(k,v)=>`<div class="rp-row"><span class="k">${k}</span><span class="v">${v}</span></div>`;
   if(!a)return fnCanAppeal(g)?`<div style="margin:12px 16px 0;background:var(--mint-soft);color:var(--emerald-2);font-size:12.5px;line-height:1.6;padding:11px 14px;border-radius:12px">对缺口有异议可在 <b>${g.apDl}</b> 前申诉；每张罚款单只能申诉 1 次，申诉期间本单暂不推送财务。</div>`:'';
-  const done=a.status!=='pending';
+  const done=a.status!=='pending',cell=(k,v)=>`<div><div style="font-size:11.5px;color:var(--sub)">${k}</div><div style="margin-top:3px;font-size:13px;font-weight:700;color:#27433A">${v}</div></div>`;
   return `<div class="rp-card2">
     <div class="rp-ct">罚款申诉 <span class="desc">${faChip(a)}</span></div>
     ${row('申诉单号',a.no)}${row('申诉时间',a.at)}${row('申诉原因',a.reason)}
     <div class="rp-row" style="display:block"><span class="k">申诉说明</span><div style="margin-top:4px;font-size:13px;color:#27433A;line-height:1.6">${a.note}</div></div>
-    <div class="rp-row" style="display:block"><span class="k">凭证</span><div style="display:flex;gap:8px;margin-top:6px">${Array.from({length:a.photos||0},()=>`<div style="width:56px;height:56px;border-radius:10px;background:#F1F5F2;display:flex;align-items:center;justify-content:center;color:var(--sub)">${svg('box')}</div>`).join('')}</div></div>
-    ${a.lines.map(l=>`<div class="rp-row"><span class="k">${l.name}</span><span class="v">申诉 ${l.qty}${l.unit}${done?` · 核定 <b>${l.ok}</b>${l.unit}`:' · 待审核'}</span></div>`).join('')}
+    <div class="rp-row" style="display:block"><span class="k">凭证</span>${faThumbs(a.photos)}</div>
+    ${a.lines.map(l=>`<div class="rp-row" style="display:block"><b style="font-size:14px">${l.name}</b>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px">
+        ${cell('申诉件数',`${l.qty} ${l.unit}`)}
+        ${cell('核定件数',done?`${l.ok} ${l.unit}`:'<span style="color:var(--sub);font-weight:400">待审核</span>')}
+        ${cell('减少罚款',done?(l.ok?money(+(l.ok*g.rate).toFixed(2)):`<span style="color:var(--sub);font-weight:400">${money(0)}</span>`):'<span style="color:var(--sub);font-weight:400">—</span>')}
+      </div></div>`).join('')}
     ${done?row('审核时间',a.reviewAt)+row('审核人','平台运营')+`<div class="rp-row" style="display:block"><span class="k">审核说明</span><div style="margin-top:4px;font-size:13px;color:#27433A;line-height:1.6">${a.reviewNote||'—'}</div></div>`:''}
   </div>`;
 }
-/* 罚款申诉表单（同 PC fine_appealAsk）：按商品填申诉件数（≤ 计罚件数）→ 原因 → 说明 → 凭证 → 提交 */
+/* 罚款申诉表单（同 PC fine_appealAsk）：按商品填申诉件数（≤ 计罚件数）→ 原因 → 说明 → 凭证 → 提交
+   件数：缺口为整数只收整数，缺口含小数可输最多 4 位小数；只有 1 个可申诉 SKU 时默认填满 */
 function openFineAppeal(g,onDone){
-  if(!fnCanAppeal(g))return toast(g.appeal?'每张罚款单只能申诉 1 次':'已过申诉期，不能申诉');
-  const items=g.items.filter(x=>fnLiable(x)>0);let photo=0,reason='',dirty=false;
+  if(!fnCanAppeal(g))return toast(g.appeal?'每张罚款单只能申诉 1 次':'本单已不能申诉，请刷新后查看');
+  const items=g.items.filter(x=>fnLiable(x)>0);let reason='',phs=[],seq=0;
+  const def=x=>items.length===1?fnLiable(x):0, dec=x=>!Number.isInteger(+x.qty);
+  const sumBox=(k,id,v,c)=>`<div style="flex:1;min-width:0"><div style="font-size:11.5px;color:var(--sub)">${k}</div><div id="${id}" style="margin-top:3px;font-size:15px;font-weight:700;color:${c};display:flex;align-items:center;gap:6px;flex-wrap:wrap">${v}</div></div>`;
   pushPage({title:'罚款申诉',body:`
     <div style="margin:13px 16px 0;background:var(--mint-soft);color:var(--emerald-2);font-size:12.5px;line-height:1.6;padding:11px 14px;border-radius:12px">申诉截止 <b>${g.apDl}</b>。每张罚款单<b>只能申诉 1 次</b>；申诉期间本单<b>暂不推送财务</b>，平台审核后按核定件数减少罚款。</div>
     <div class="as-dblock" style="margin-top:13px"><div class="bt"><span>申诉件数</span><span style="font-size:12px;color:var(--sub);font-weight:400">最多为计罚件数</span></div>
@@ -364,44 +406,67 @@ function openFineAppeal(g,onDone){
         <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">${x.name}</b><span style="font-size:12px;color:var(--sub)">计罚 ${fnLiable(x)} ${x.unit}</span></div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px">
           <div style="display:flex;align-items:center;border:1.5px solid var(--line);border-radius:12px;overflow:hidden">
-            <button data-st="${x.sku}" data-d="-1" style="width:44px;height:44px;border:none;background:#F4F7F5;font-size:20px;color:#27433A">−</button>
-            <input class="fa-q" data-sku="${x.sku}" data-max="${fnLiable(x)}" type="number" inputmode="numeric" min="0" max="${fnLiable(x)}" value="0" style="width:60px;height:44px;border:none;text-align:center;font-size:16px;font-family:inherit">
-            <button data-st="${x.sku}" data-d="1" style="width:44px;height:44px;border:none;background:#F4F7F5;font-size:20px;color:#27433A">+</button></div>
+            <button class="fa-stp" data-st="${x.sku}" data-d="-1" style="width:44px;height:44px;border:none;background:#F4F7F5;font-size:20px;color:#27433A">−</button>
+            <input class="fa-q" data-sku="${x.sku}" data-max="${fnLiable(x)}" data-def="${def(x)}" data-dec="${dec(x)?1:0}" type="number" inputmode="${dec(x)?'decimal':'numeric'}" step="${dec(x)?'any':'1'}" min="0" max="${fnLiable(x)}" value="${def(x)}" style="width:64px;height:44px;border:none;text-align:center;font-size:16px;font-family:inherit">
+            <button class="fa-stp" data-st="${x.sku}" data-d="1" style="width:44px;height:44px;border:none;background:#F4F7F5;font-size:20px;color:#27433A">+</button></div>
           <span data-fall="${x.sku}" style="min-height:44px;display:flex;align-items:center;padding:0 6px;color:var(--emerald-2);font-weight:700;font-size:13px">全部</span>
           <span style="font-size:13px;color:var(--sub)">减 <b id="fa-cut-${x.sku}" style="color:#27433A">${money(0)}</b></span>
         </div></div>`).join('')}
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:13px"><span style="color:var(--sub)">预计减少罚款</span><b id="fa-total" style="font-size:17px;color:var(--emerald-2)">${money(0)}</b></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-size:12.5px"><span style="color:var(--sub)">申诉成立后本单罚款</span><b id="fa-left" style="color:var(--red)">${money(fnAmt(g))}</b></div></div>
+      <div style="display:flex;gap:10px;margin-top:12px;padding:12px;border-radius:12px;background:#F6F9F7">
+        ${sumBox('申诉件数','fa-n','0','#27433A')}${sumBox('预计减少罚款','fa-total',money(0),'var(--emerald-2)')}${sumBox('申诉成立后本单罚款','fa-left',money(fnAmt(g)),'var(--red)')}
+      </div></div>
     <div class="as-dblock"><div class="bt"><span>申诉原因</span><span style="font-size:12px;color:var(--red);font-weight:400">必选</span></div>
       <div style="display:flex;gap:8px">${['实际已送足','截单前已报缺','其他'].map(t=>`<span data-rs="${t}" style="flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer;border:1.5px solid var(--line);background:#fff;color:#27433A">${t}</span>`).join('')}</div></div>
     <div class="as-dblock"><div class="bt"><span>申诉说明</span><span style="font-size:12px;color:var(--red);font-weight:400">必填，最多 500 字</span></div>
       <textarea id="fa-note" maxlength="500" placeholder="例：装车时菜心点了 15 件，司机签了交接单" style="width:100%;min-height:80px;border:1.5px solid var(--line);border-radius:12px;padding:11px;font-size:16px;font-family:inherit;outline:none;resize:none"></textarea></div>
     <div class="as-dblock"><div class="bt"><span>凭证</span><span style="font-size:12px;color:var(--red);font-weight:400">必传，1~9 张</span></div>
-      <div class="as-imgs"><div class="im" id="fa-ph" style="width:72px;height:72px;cursor:pointer;display:flex;align-items:center;justify-content:center">${svg('box')}</div></div>
-      <div style="font-size:12px;color:var(--sub);margin-top:6px">装车照片 / 司机交接单 / 报缺截图</div></div>
+      <div class="fa-grid" id="fa-ph"></div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-top:8px"><span>装车照片 / 司机交接单 / 报缺截图</span><span id="fa-ph-cnt">0 / 9</span></div></div>
     <div style="height:6px"></div>`,
     footer:`<button class="btn primary" id="fa-sub" disabled>提交申诉</button>`,
     mount:(p)=>{
       const q=sel=>p.querySelector(sel);
-      const back=p.querySelector('.back');if(back)back.onclick=()=>{if(!dirty)return popPage();confirmDialog({title:'放弃填写？',body:'已填写的内容不会保存。',okText:'放弃',onOk:popPage});};
+      const r4=v=>Math.round(v*1e4)/1e4;
+      const norm=(raw,el)=>{let v=+raw;if(!isFinite(v)||v<0)v=0;v=el.dataset.dec==='1'?r4(v):Math.floor(v);return Math.min(v,+el.dataset.max);};
+      const dirty=()=>[...p.querySelectorAll('.fa-q')].some(el=>norm(el.value,el)!==+el.dataset.def)||!!reason||!!q('#fa-note').value.trim()||phs.length>0;
+      const back=p.querySelector('.back');if(back)back.onclick=()=>{if(!dirty())return popPage();confirmDialog({title:'放弃填写？',body:'已填写的内容不会保存。',okText:'放弃',onOk:popPage});};
+      const okN=()=>phs.filter(x=>x.st==='ok').length;
+      // 凭证宫格：每点一次上传框新增 1 张，先「上传中」约 600ms 再成功；右上角 × 删除；满 9 张隐藏上传框
+      const drawPh=()=>{let k=0;
+        q('#fa-ph').innerHTML=phs.map(x=>x.st==='up'
+          ?`<div class="fa-th up"><span class="fa-spin"></span><span>上传中</span><span class="x" data-del="${x.id}">×</span></div>`
+          :(k++,`<div class="fa-th" data-view="${x.id}" style="background:${faBg(x.id)}">${svg('box')}<span class="x" data-del="${x.id}">×</span></div>`)).join('')
+          +(phs.length<9?`<div class="fa-add" id="fa-add"><b>+</b><span>上传</span></div>`:'');
+        q('#fa-ph-cnt').textContent=`${phs.length} / 9`;
+        const add=q('#fa-add');if(add)add.onclick=()=>{if(phs.length>=9)return;const x={id:++seq,st:'up'};phs.push(x);drawPh();calc();
+          setTimeout(()=>{if(!phs.includes(x))return;x.st='ok';drawPh();calc();},600);};
+        p.querySelectorAll('[data-del]').forEach(b=>b.onclick=e=>{e.stopPropagation();phs=phs.filter(x=>x.id!==+b.dataset.del);drawPh();calc();});
+        p.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{const ok=phs.filter(x=>x.st==='ok');fnPreview(ok.length,ok.findIndex(x=>x.id===+b.dataset.view),ok.map(x=>x.id));});
+      };
       const calc=()=>{let n=0,left=0;
-        items.forEach(x=>{const el=q(`.fa-q[data-sku="${x.sku}"]`),mx=fnLiable(x);let v=Math.floor(+el.value||0);if(v>mx){v=mx;el.value=mx;}if(v<0){v=0;el.value=0;}
-          n+=v;left+=mx-v;q('#fa-cut-'+x.sku).textContent=money(v*g.rate);});
-        q('#fa-total').textContent=money(n*g.rate);q('#fa-left').textContent=money(left*g.rate);
-        q('#fa-sub').disabled=!(n>0&&reason&&q('#fa-note').value.trim()&&photo);return n;};
-      p.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{const el=q(`.fa-q[data-sku="${b.dataset.st}"]`);el.value=Math.max(0,(Math.floor(+el.value)||0)+(+b.dataset.d));dirty=true;calc();});
-      p.querySelectorAll('[data-fall]').forEach(b=>b.onclick=()=>{const el=q(`.fa-q[data-sku="${b.dataset.fall}"]`);el.value=el.dataset.max;dirty=true;calc();});
-      p.querySelectorAll('.fa-q').forEach(el=>el.oninput=()=>{dirty=true;calc();});
-      p.querySelectorAll('[data-rs]').forEach(el=>el.onclick=()=>{reason=el.dataset.rs;dirty=true;
+        items.forEach(x=>{const el=q(`.fa-q[data-sku="${x.sku}"]`),mx=fnLiable(x),raw=el.value,v=norm(raw,el);if(raw!==''&&+raw!==v)el.value=v;
+          n+=v;left+=mx-v;q('#fa-cut-'+x.sku).textContent=money(+(v*g.rate).toFixed(2));
+          p.querySelectorAll(`.fa-stp[data-st="${x.sku}"]`).forEach(b=>{const off=+b.dataset.d<0?v<=0:v>=mx;b.disabled=off;b.style.opacity=off?.35:1;});});
+        n=r4(n);left=r4(left);
+        q('#fa-n').textContent=n+' 件';q('#fa-total').textContent=money(+(n*g.rate).toFixed(2));
+        q('#fa-left').innerHTML=left>0?money(+(left*g.rate).toFixed(2)):`${money(0)}${n>0?pill('整单免罚','#EEF2F0','#64748B'):''}`;
+        q('#fa-left').style.color=left>0?'var(--red)':'#27433A';
+        q('#fa-sub').disabled=!(n>0&&reason&&q('#fa-note').value.trim()&&okN()>0&&!phs.some(x=>x.st==='up'));return n;};
+      p.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{const el=q(`.fa-q[data-sku="${b.dataset.st}"]`);el.value=norm(r4((+el.value||0)+(+b.dataset.d)),el);calc();});
+      p.querySelectorAll('[data-fall]').forEach(b=>b.onclick=()=>{const el=q(`.fa-q[data-sku="${b.dataset.fall}"]`);el.value=el.dataset.max;calc();});
+      p.querySelectorAll('.fa-q').forEach(el=>el.oninput=calc);
+      p.querySelectorAll('[data-rs]').forEach(el=>el.onclick=()=>{reason=el.dataset.rs;
         p.querySelectorAll('[data-rs]').forEach(e=>{const on=e===el;e.style.borderColor=on?'var(--emerald)':'var(--line)';e.style.background=on?'var(--mint-soft)':'#fff';e.style.color=on?'var(--emerald-2)':'#27433A';});calc();});
-      q('#fa-note').oninput=()=>{dirty=true;calc();};
-      q('#fa-ph').onclick=()=>{photo=2;dirty=true;q('#fa-ph').innerHTML='<span style="font-size:12px;color:var(--emerald-2);font-weight:700">已传 2 张</span>';calc();};
-      calc();
-      q('#fa-sub').onclick=()=>{const b=q('#fa-sub');if(b.disabled||b.classList.contains('loading'))return;b.classList.add('loading');
+      q('#fa-note').oninput=calc;
+      drawPh();calc();
+      q('#fa-sub').onclick=()=>{const b=q('#fa-sub');if(b.disabled||b.classList.contains('loading'))return;
+        if(!fnCanAppeal(g))return toast('本单已不能申诉，请刷新后查看');
+        b.classList.add('loading');
         setTimeout(()=>{b.classList.remove('loading');
-          g.appeal={no:'FA-'+g.no,at:fnRel(0),reason,note:q('#fa-note').value.trim(),photos:photo,status:'pending',
-            lines:items.map(x=>({sku:x.sku,name:x.name,unit:x.unit,qty:Math.floor(+q(`.fa-q[data-sku="${x.sku}"]`).value||0)})).filter(l=>l.qty>0)};
-          toast('已提交申诉，平台审核期间本单暂不推送财务');
+          if(!fnCanAppeal(g))return toast('本单已不能申诉，请刷新后查看');
+          g.appeal={no:'FA-'+g.no,at:fnRel(0),reason,note:q('#fa-note').value.trim(),photos:okN(),status:'pending',
+            lines:items.map(x=>{const el=q(`.fa-q[data-sku="${x.sku}"]`);return {sku:x.sku,name:x.name,unit:x.unit,qty:norm(el.value,el)};}).filter(l=>l.qty>0)};
+          toast(`已提交申诉 ${g.appeal.no}，平台审核期间本单暂不推送财务`);
           setTimeout(()=>{popPage();if(onDone)onDone();},600);},600);};
     }});
 }
