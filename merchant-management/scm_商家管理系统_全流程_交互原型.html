@@ -1361,6 +1361,7 @@ const NAV={
     {id:'p-sameitem',ic:'🔗',t:'同品管理',p1:1,badge:()=>(typeof simPendingCount=='function'?simPendingCount():0)+(typeof vpPendingCount=='function'?vpPendingCount():0),by:'y'},   // 12-16 同品沟通会：一个菜单两个 Tab——虚拟品管理（第一个、默认，pc-modules/virtual.js）/ 同品管理（pc-modules/sameitem.js）；角标=待审核候选+待绑定
     {sec:'库存管理'},
     {id:'p-goods-inv',ic:'📊',t:'库存列表'},   // 12-17：从商品下独立成一级「库存管理」，即统一建品原型的商货品库存列表
+    {id:'p-raw-share',ic:'🔗',t:'不逆向共享原料'},   // 12-17：名单内原料只单向共享给成品，成品不回原料池（统一建品原型 #raw-share-list）
     {sec:'审核'},
     {id:'p-prodaudit',ic:'🔍',t:'商品审核',p1:1,badge:()=>DB.products.filter(p=>p.status=='reviewing').length},
     {id:'p-auditcfg',ic:'⚙️',t:'审核配置',p1:1},
@@ -7154,6 +7155,6 @@ goHome();
 <script src="pc-modules/frontcat.js?v=20261124d"></script>
 <script src="pc-modules/sameitem.js?v=20261217e"></script>
 <script src="pc-modules/virtual.js?v=20261217d"></script>
-<script src="pc-modules/goodsunify.js?v=20261217a"></script>
+<script src="pc-modules/goodsunify.js?v=20261217b"></script>
 </body>
 </html>

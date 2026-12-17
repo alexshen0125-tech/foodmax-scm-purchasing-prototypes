@@ -150,6 +150,7 @@ tbody tr:hover>td{background:#f5f9f5}
 .thumb .ops span:hover{text-decoration:underline}
 .thumb.over{outline:2px dashed var(--p);outline-offset:2px}
 .up span{margin-top:4px}
+#dwRsl{width:760px;max-width:100vw}
 #dwSpec{width:560px;max-width:100vw;z-index:70;box-shadow:-10px 0 30px rgba(0,0,0,.18)}
 .thumb[draggable=true]{cursor:grab}
 .thumb.first{outline:2px solid var(--p);outline-offset:-2px}
@@ -314,7 +315,7 @@ html.embed .dw:not(.on),html.embed #dwSpec:not(.on){box-shadow:none}html.embed m
   <div class="grp">数据看板</div><a>店铺经营指标</a>
   <div class="grp">店铺</div><a>店铺管理</a>
   <div class="grp">订单</div><a>商家订单</a>
-  <div class="grp">商品</div><a>同品管理</a><a id="productListNav" class="on" href="#product-list" style="cursor:pointer">商品列表</a><a id="invNav" href="#item-inventory" style="cursor:pointer">商货品库存列表</a><a>商品审批</a><a>后台类目</a><a>前台类目</a>
+  <div class="grp">商品</div><a>同品管理</a><a id="productListNav" class="on" href="#product-list" style="cursor:pointer">商品列表</a><a id="invNav" href="#item-inventory" style="cursor:pointer">商货品库存列表</a><a id="rslNav" href="#raw-share-list" style="cursor:pointer">不逆向共享原料</a><a>商品审批</a><a>后台类目</a><a>前台类目</a>
   <div class="grp">商家</div><a>商家管理</a>
 </aside>
 <main><div id="productListPage">
@@ -398,11 +399,23 @@ html.embed .dw:not(.on),html.embed #dwSpec:not(.on){box-shadow:none}html.embed m
     <div class="fi" style="width:180px"><label>货品 / SKU 编码</label><input id="ivItem" placeholder="原料、成品、SKU 编码都能搜"></div>
     <div class="fi" style="width:140px"><label>可售</label><select id="ivStock"><option value="">全部</option><option value="gt">大于 0</option><option value="eq">等于 0</option><option value="lt">小于 0</option></select></div>
     <div class="fi" style="width:150px"><label>售卖方式</label><select id="ivMode"><option value="">全部</option><option value="phys">实物库存</option><option value="virt">虚拟库存</option><option value="over">虚拟超实物</option></select></div>
+    <div class="fi" style="width:150px"><label>成品共享方式</label><select id="ivShare"><option value="">全部</option><option value="all">全共享</option><option value="one">不逆向共享</option></select></div>
     <div class="fi" style="flex-direction:row;gap:8px"><button class="btn pr" onclick="renderInv()">查询</button><button class="btn" onclick="resetInv()">重置</button></div>
   </div></div>
   <div class="panel">
     <div class="toolbar" style="align-items:center"><span id="ivSum" style="color:var(--ts);margin-right:auto"></span><button class="lk" id="ivExp" onclick="ivExpandAll()">全部展开</button>&nbsp;&nbsp;<button class="btn" onclick="toast('（原型）导出：勾选时导出勾选项，否则按筛选条件全部导出')">导出</button></div>
     <div style="overflow-x:auto"><table id="ivTable"></table></div>
+  </div>
+</section><section id="rawSharePage" hidden>
+  <div class="crumb">库存管理 / 不逆向共享原料</div>
+  <div class="panel"><div class="filters">
+    <div class="fi" style="width:200px"><label>原料名称 / 编码</label><input id="rsQ" placeholder="模糊匹配"></div>
+    <div class="fi" style="width:200px"><label>类目</label><select id="rsCat"><option value="">全部</option></select></div>
+    <div class="fi" style="flex-direction:row;gap:8px"><button class="btn pr" onclick="renderRsl()">查询</button><button class="btn" onclick="$('rsQ').value='';$('rsCat').value='';renderRsl()">重置</button></div>
+  </div></div>
+  <div class="panel">
+    <div class="toolbar" style="align-items:center"><span id="rsSum" style="color:var(--ts);margin-right:auto"></span><button class="btn" id="rsBatchDel" onclick="rslAskRemove()">批量移除</button><button class="btn pr" onclick="openRslAdd()">＋ 添加原料</button></div>
+    <div style="overflow-x:auto"><table id="rsTable"></table></div>
   </div>
 </section></main>
 </div>
@@ -424,6 +437,17 @@ html.embed .dw:not(.on),html.embed #dwSpec:not(.on){box-shadow:none}html.embed m
   <div class="dw-ft" id="dFt"></div>
 </div>
 <div class="mask" id="mask2" style="z-index:65;background:rgba(0,0,0,.25)" onclick="closeSpec()"></div>
+<div class="dw" id="dwRsl">
+  <div class="dw-hd"><span>添加原料</span><span class="x" onclick="closeRslAdd()">×</span></div>
+  <div class="dw-bd"><div class="filters" style="margin-bottom:12px"><div class="fi" style="width:240px"><label>原料名称 / 编码</label><input id="rsAddQ" placeholder="模糊匹配" oninput="renderRslAdd()"></div></div><div id="rsAddBody"></div></div>
+  <div class="dw-ft"><span id="rsAddSum" style="margin-right:auto;color:var(--ts)"></span><button class="btn" onclick="closeRslAdd()">取消</button><button class="btn pr" id="rsAddOk" onclick="rslAddConfirm()">确认添加</button></div>
+</div>
+<div class="mask" id="rsMask" style="z-index:90" onclick="rslCloseDlg()"></div>
+<div id="rsDlg" style="display:none;position:fixed;z-index:91;left:50%;top:30%;transform:translateX(-50%);width:440px;background:#fff;border-radius:4px;box-shadow:0 8px 30px rgba(0,0,0,.18)">
+  <div class="dw-hd" style="height:48px;font-size:15px">移除原料</div>
+  <div id="rsDlgBody" style="padding:16px 22px;line-height:1.8"></div>
+  <div class="dw-ft"><button class="btn" onclick="rslCloseDlg()">取消</button><button class="btn pr" onclick="rslRemoveConfirm()">确认移除</button></div>
+</div>
 <div class="dw" id="dwSpec">
   <div class="dw-hd"><span id="spTitle">规格图</span><span class="x" onclick="closeSpec()">×</span></div>
   <div class="dw-bd" id="spBody"></div>
@@ -666,7 +690,7 @@ function openEdit(i){const s=SPUS[i];F=blank();showErr=false;F.mode='edit';F.idx
   $('fTitle').textContent='编辑商品 · '+s.name;$('btnSubmit').textContent='保存';$('btnSubmit').disabled=false;$('steps').innerHTML='';renderForm();showForm()}
 function showForm(){$('mask').classList.add('on');$('dwForm').classList.add('on')}
 function closeForm(){closeSpec();$('dwForm').classList.remove('on');if(!$('dwDetail').classList.contains('on'))$('mask').classList.remove('on');$('errbar').classList.remove('on')}
-function maskClick(){if($('dwBatch').classList.contains('on'))return;if($('dwInv').classList.contains('on'))return closeInv();if($('dwDetail').classList.contains('on'))closeDetail()}
+function maskClick(){if($('dwRsl').classList.contains('on'))return closeRslAdd();if($('dwBatch').classList.contains('on'))return;if($('dwInv').classList.contains('on'))return closeInv();if($('dwDetail').classList.contains('on'))closeDetail()}
 function set(k,v){F[k]=v;afterSet(k);renderForm()}
 function afterSet(k){
   if(k==='cat'){if(!PARTS[F.cat]||!PARTS[F.cat].includes(F.part))F.part='';if(!BCRS_CATS.includes(F.cat))F.bcrs='否'}
@@ -1611,6 +1635,12 @@ window.addEventListener('hashchange',renderCreationRoute);renderCreationRoute();
    虚拟库存：SKU 绑了货品时按「货品 × 仓」设置（/admin/inventory/item/setInventoryWay 传 itemCode），同一货品下所有规格共用；虚拟可售 = 虚拟库存 − 订单占用，单位 = 货品库存单位
    设置时虚拟库存 ≤ 实物合计；原料池（非标品）禁止切虚拟库存，只有标品货品可能是虚拟库存
    ============ */
+/* 不逆向共享原料名单（页面见下方 rawSharePage），库存列表计算要先用到，放这里 */
+const RSL_KEY='rawShareList_v1';
+let RSL=(()=>{try{const v=JSON.parse(localStorage.getItem(RSL_KEY)||'null');if(Array.isArray(v))return v}catch(e){}
+  return[{code:'item202610280007',by:'李南凯',at:'2026-12-17 10:30'},{code:'item202610080014',by:'李南凯',at:'2026-12-17 10:30'},{code:'item202609220005',by:'李南凯',at:'2026-12-17 10:31'}]})();
+function rslSave(){try{localStorage.setItem(RSL_KEY,JSON.stringify(RSL))}catch(e){}}
+function rslHas(code){return RSL.some(x=>x.code===code)}
 const WH_CODE={'SG 大仓':'WH-SG01','SG 冷库':'WH-SG02'};
 function hnum(str,mod){let h=0;for(const c of str)h=(h*31+c.charCodeAt(0))%100000;return h%mod}
 const r2n=v=>+Number(v).toFixed(2);
@@ -1621,8 +1651,14 @@ function invGroups(){const out=[];
       const lines=users.flatMap(s=>s.skus.map(k=>{const per=Number(k.qty),qty=hnum(k.item+w,120),un=hnum('u'+k.item+w,4),occ=hnum('o'+k.sku+w,Math.floor(qty/4)+3),cost=r2n(per*rawCost+0.35);
         return{spu:s,sku:k.sku,spec:skuNameOf(s,k).replace(s.name,'').trim()||(k.qty+r.unit+'/'+k.su),item:k.item,per,unitPack:k.su,qty,un,fold:r2n(qty*per),occ,occRaw:r2n(occ*per),cost,skuStatus:k.status,itemStatus:k.itemStatus||'启用'}}));
       const fold=r2n(lines.reduce((a,x)=>a+x.fold,0)),un=r2n(rawUn+lines.reduce((a,x)=>a+x.un*x.per,0)),occ=r2n(lines.reduce((a,x)=>a+x.occRaw,0)),phys=r2n(raw+fold),left=r2n(phys-occ);
-      lines.forEach(x=>x.can=Math.max(0,Math.floor(left/x.per+1e-9)));
       const val=r2n(raw*rawCost+lines.reduce((a,x)=>a+x.qty*x.cost,0));
+      /* 不逆向共享原料（名单内）：成品只卖自己规格，订单先占本规格成品，不够再占原料；原料可售给所有规格。
+         SKU 可售份数 = 成品剩余 +（原料可售 ÷ 每份用原料）；实物可售 = 原料可售 + Σ 成品剩余折合（只是合计，跨规格不能互用） */
+      if(rslHas(r.code)){lines.forEach(x=>{x.finLeft=Math.max(0,x.qty-x.occ);x.occOver=Math.max(0,x.occ-x.qty)});
+        const rawOcc=r2n(lines.reduce((a,x)=>a+x.occOver*x.per,0)),rawLeft=r2n(raw-rawOcc);
+        lines.forEach(x=>{x.rawCan=Math.max(0,Math.floor(rawLeft/x.per+1e-9));x.can=x.finLeft+x.rawCan});
+        out.push({key:r.code+'|'+w,attr:'非标品',oneWay:true,wh:w,code:r.code,name:r.name,spus:users,cat:r.cat,unit:r.unit,raw,rawUn,rawCost,fold,phys,un,occ,rawOcc,rawLeft,left:r2n(rawLeft+lines.reduce((a,x)=>a+x.finLeft*x.per,0)),val,lines});return}
+      lines.forEach(x=>x.can=Math.max(0,Math.floor(left/x.per+1e-9)));
       out.push({key:r.code+'|'+w,attr:'非标品',wh:w,code:r.code,name:r.name,spus:users,cat:r.cat,unit:r.unit,raw,rawUn,rawCost,fold,phys,un,occ,left,val,lines})})});
   SPUS.filter(s=>s.src==='自营'&&s.attr==='标品').forEach(s=>IV_WH.forEach(w=>{const d=s.std,phys=hnum(d.item+w,300)+10,un=hnum('u'+d.item+w,6),cost=r2n(1.85*(d.stockIsPack==='否'?Number(d.packQty||1):1));
     const lines=s.skus.map(k=>{const per=Number(k.qty)||1,occ=hnum('o'+k.sku+w,Math.max(2,Math.floor(phys/(per*6))));return{spu:s,sku:k.sku,spec:per===1&&!k.su?'1'+d.stockUnit:per+d.stockUnit+'/'+(k.su||d.stockUnit),su:per===1&&!k.su?d.stockUnit:(k.su||d.stockUnit),item:d.item,per,occ,occRaw:occ*per,skuStatus:k.status}});
@@ -1637,11 +1673,12 @@ let IV_ROWS=[];
 function ivFiltered(){const q=id=>($(id).value||'').trim(),sk=q('ivStock');
   return invGroups().filter(g=>(!q('ivWh')||g.wh===q('ivWh'))&&(!q('ivCat')||g.cat===q('ivCat'))&&(!q('ivAttr')||g.attr===q('ivAttr'))&&(!q('ivSpu')||g.spus.some(s=>has(s.name,q('ivSpu'))))
     &&(!q('ivItem')||has(g.code,q('ivItem'))||has(g.name,q('ivItem'))||g.lines.some(f=>has(f.item,q('ivItem'))||has(f.sku,q('ivItem'))))
-    &&(!sk||(v=>sk==='gt'?v>0:sk==='eq'?v===0:v<0)(g.virt?g.vLeft:g.left))&&(!q('ivMode')||(q('ivMode')==='over'?ivOver(g):(q('ivMode')==='virt')===!!g.virt)))}
+    &&(!sk||(v=>sk==='gt'?v>0:sk==='eq'?v===0:v<0)(g.virt?g.vLeft:g.left))&&(!q('ivMode')||(q('ivMode')==='over'?ivOver(g):(q('ivMode')==='virt')===!!g.virt))
+    &&(!q('ivShare')||(g.attr==='非标品'&&(q('ivShare')==='one')===!!g.oneWay)))}
 /* 设置虚拟库存时校验：货品虚拟库存 ≤ 实物合计；设置后实物减少（出库、转不良品等）会变成超出，列表标红 */
 const ivOver=g=>!!g.virt&&g.vStock>g.phys;
 const ivTip=(t,tip)=>`${t} <span title="${tip}" style="cursor:help;color:var(--tt)">ⓘ</span>`;
-const IV_TIP={pcs:'标品各规格共用同一个货品的库存：这里是把货品库存按该规格折成几份（向下取整），各规格不能相加',un:'仓库里不能发货的库存：不良品、退货、越库、中转、包装物退货库位（取 WMS 库位）；非标品成品按每份用原料折合。已含在实物合计里',fold:'已加工成品折合成原料 = Σ（成品实物 × 每份用原料）',phys:'实物合计 = 未加工原料 + 已加工成品（折合）；标品 = 货品实物',occ:'已下单还没出库的数量；非标品 = Σ（各 SKU 占用份数 × 每份用原料）。虚拟库存的货品，订单占的是虚拟库存',left:'实物可售 = 实物合计 − 订单占用；非标品是原料和所有成品、所有关联商品共用的一本账。虚拟库存的货品不按实物卖，这里不显示',vleft:'虚拟可售 = 虚拟库存 − 订单占用，单位同货品库存单位',val:'库存货值 = 成本均价 × 实物；非标品 = 原料与各成品各自的货值相加',can:'可售份数 = 可售（实物可售或虚拟可售）÷ 每份用量，向下取整；同一货品下各 SKU 共用库存，份数不能相加',vstock:'运营在商品详情「修改销售库存」里填的数，按货品 × 仓库一份，同一货品下所有规格共用；设置时不能超过实物合计，超出的标红',mode:'按货品 × 仓库设置，同一货品下所有规格共用。虚拟库存按运营填的数卖，不看仓库实物；原料池（非标品）不能切虚拟库存'};
+const IV_TIP={one:'在「不逆向共享原料」名单里：未加工原料供所有规格卖；已加工成品只卖自己这个规格，不折回原料、不给其他规格卖',oneLeft:'实物可售 = 原料可售 + 各规格成品剩余（折合原料）。只是合计，成品不能跨规格卖',oneCan:'可售份数 = 本规格成品剩余 + 原料可做份数（原料可售 ÷ 每份用原料，向下取整）；原料部分各规格共用，不能相加',pcs:'标品各规格共用同一个货品的库存：这里是把货品库存按该规格折成几份（向下取整），各规格不能相加',un:'仓库里不能发货的库存：不良品、退货、越库、中转、包装物退货库位（取 WMS 库位）；非标品成品按每份用原料折合。已含在实物合计里',fold:'已加工成品折合成原料 = Σ（成品实物 × 每份用原料）',phys:'实物合计 = 未加工原料 + 已加工成品（折合）；标品 = 货品实物',occ:'已下单还没出库的数量；非标品 = Σ（各 SKU 占用份数 × 每份用原料）。虚拟库存的货品，订单占的是虚拟库存',left:'实物可售 = 实物合计 − 订单占用；非标品是原料和所有成品、所有关联商品共用的一本账。虚拟库存的货品不按实物卖，这里不显示',vleft:'虚拟可售 = 虚拟库存 − 订单占用，单位同货品库存单位',val:'库存货值 = 成本均价 × 实物；非标品 = 原料与各成品各自的货值相加',can:'可售份数 = 可售（实物可售或虚拟可售）÷ 每份用量，向下取整；同一货品下各 SKU 共用库存，份数不能相加',vstock:'运营在商品详情「修改销售库存」里填的数，按货品 × 仓库一份，同一货品下所有规格共用；设置时不能超过实物合计，超出的标红',mode:'按货品 × 仓库设置，同一货品下所有规格共用。虚拟库存按运营填的数卖，不看仓库实物；原料池（非标品）不能切虚拟库存'};
 let IV_OPEN={};
 function renderInv(){const rows=IV_ROWS=ivFiltered();
   $('ivSum').innerHTML=`共 ${rows.length} 行`;
@@ -1651,7 +1688,7 @@ function renderInv(){const rows=IV_ROWS=ivFiltered();
   let h=`<thead><tr>${H.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>`;
   if(!rows.length)h+=`<tr><td colspan="${H.length}" style="text-align:center;color:var(--tt);padding:40px">暂无数据</td></tr>`;
   rows.forEach((g,i)=>{const ns=g.attr==='非标品',op=IV_OPEN[g.key];
-    h+=`<tr style="cursor:pointer" onclick="IV_OPEN['${g.key}']=!IV_OPEN['${g.key}'];renderInv()"><td class="exp" style="width:28px">${op?'▾':'▸'}</td><td>${g.wh}</td><td class="mono">${g.code}</td><td><b style="font-weight:500">${esc(g.name)}</b></td><td>${ns?'<span class="tag tb">非标品</span>':'<span class="tag tg">标品</span>'}</td><td>${g.spus.map(s=>esc(s.name)).join('、')}</td><td>${ivModeTag(g)}</td>
+    h+=`<tr style="cursor:pointer" onclick="IV_OPEN['${g.key}']=!IV_OPEN['${g.key}'];renderInv()"><td class="exp" style="width:28px">${op?'▾':'▸'}</td><td>${g.wh}</td><td class="mono">${g.code}</td><td><b style="font-weight:500">${esc(g.name)}</b>${g.oneWay?` <span class="tag ty" title="${IV_TIP.one}">不逆向共享</span>`:''}</td><td>${ns?'<span class="tag tb">非标品</span>':'<span class="tag tg">标品</span>'}</td><td>${g.spus.map(s=>esc(s.name)).join('、')}</td><td>${ivModeTag(g)}</td>
       ${tn(ns?g.raw:'—')}${tn(ns?g.fold:'—')}${tn(g.phys)}${tn(g.un)}${tn(g.occ)}${g.virt?tn('—'):`<td style="text-align:right" class="mono"><b>${g.left}</b></td>`}${!g.virt?tn('—'):ivOver(g)?`<td style="text-align:right;color:var(--r)" class="mono" title="超出实物合计 ${g.vStock-g.phys} ${g.unit}">${g.vStock}</td>`:tn(g.vStock)}${!g.virt?tn('—'):`<td style="text-align:right" class="mono"><b>${g.vLeft}</b></td>`}<td>${g.unit}</td>
       <td style="white-space:nowrap"><button class="lk" onclick="event.stopPropagation();IV_OPEN['${g.key}']=!IV_OPEN['${g.key}'];renderInv()">${op?'收起':'展开'}</button></td></tr>`;
     if(op)h+=`<tr class="sub"><td></td><td colspan="${H.length-1}" style="padding:10px 12px 14px">${ledgerHtml(g)}${skuTable(g)}</td></tr>`});
@@ -1664,10 +1701,14 @@ function ledgerHtml(g){const u=g.unit,ns=g.attr==='非标品';
   const unBox=`<div class="it un" style="margin-left:28px;padding-left:22px;border-left:1px solid var(--bd2)"><div class="k">${ivTip('其中不可用库存',IV_TIP.un)}</div><div class="v" style="color:var(--y)">${g.un}<small>${u}</small></div></div>`;
   /* 虚拟库存的货品：虚拟库存 − 订单占用 = 虚拟可售，实物合计放旁边对照 */
   if(g.virt)return`<div class="ledger">${it('虚拟库存',g.vStock)+op('−')+it('订单占用',g.occ)+op('=')+it('虚拟可售',g.vLeft,'res')}<div class="it" style="margin-left:28px;padding-left:22px;border-left:1px solid var(--bd2)"><div class="k">${ivTip('实物合计',IV_TIP.phys)}</div><div class="v">${g.phys}<small>${u}</small></div></div>${unBox}<div style="flex-basis:100%;font-size:12px;color:${ivOver(g)?'var(--r)':'var(--ts)'}">${ivOver(g)?`虚拟库存超出实物合计 ${g.vStock-g.phys} ${u}（设置后实物减少），请下调虚拟库存或补货`:'按虚拟库存售卖：订单占用扣虚拟库存，不扣实物；虚拟库存设置时不能超过实物合计'}</div></div>`;
+  if(g.oneWay)return`<div class="ledger">${it('未加工原料',g.raw)+op('−')+it('超出成品的订单占用',g.rawOcc)+op('=')+it('原料可售',g.rawLeft,'res')}<div class="it" style="margin-left:28px;padding-left:22px;border-left:1px solid var(--bd2)"><div class="k">${ivTip('实物可售（合计）',IV_TIP.oneLeft)}</div><div class="v">${g.left}<small>${u}</small></div></div>${unBox}<div style="flex-basis:100%;font-size:12px;color:var(--ts)">不逆向共享：订单先占本规格成品，不够再占原料；成品不折回原料，各规格成品剩余见下表</div></div>`;
   return`<div class="ledger">${ns?it('未加工原料',g.raw)+op('+')+it('已加工成品折合',g.fold)+op('−'):it('实物',g.phys)+op('−')}${it('订单占用',g.occ)}${op('=')}${it('实物可售',g.left,'res')}${unBox}</div>`}
 /* SKU 表：只放 SKU，按关联商品分组，不用「—」占位 */
 function skuTable(g){const u=g.unit,ns=g.attr==='非标品',tn=v=>`<td style="text-align:right" class="mono">${v}</td>`;
   const sk=s=>s==='在售'?'<span class="tag tg">在售</span>':s==='售罄'?'<span class="tag ty">售罄</span>':'<span class="tag tgr">'+(s||'已下架')+'</span>';
+  if(g.oneWay){let h=`<div style="overflow-x:auto"><table><thead><tr>${['关联商品','SKU 编码','规格','成品货品编码','每份用原料','成品实物','成品不可用','订单占用（份）','成品剩余（份）','原料可做（份）',ivTip('可售份数',IV_TIP.oneCan),'SKU 状态'].map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>`,last='';
+    h+=g.lines.map(f=>{const first=f.spu.name!==last;last=f.spu.name;return`<tr><td>${first?'<b style="font-weight:500">'+esc(f.spu.name)+'</b>':''}</td><td class="mono">${f.sku}</td><td>${esc(f.spec)}</td><td class="mono">${f.item}</td><td class="mono">${f.per} ${u}</td>${tn(f.qty+' '+f.unitPack)}${tn(f.un+' '+f.unitPack)}${tn(f.occ)}${tn(f.finLeft)}${tn(f.rawCan)}<td style="text-align:right" class="mono"><b>${f.can}</b></td><td>${sk(f.skuStatus)}</td></tr>`}).join('');
+    return h+`</tbody></table></div>`}
   const H=ns?['关联商品','SKU 编码','规格','成品货品编码','每份用原料','成品实物','成品不可用',ivTip('折合原料（'+u+'）',IV_TIP.fold),'订单占用（份）','占用折合（'+u+'）',ivTip('可售份数',IV_TIP.can),'SKU 状态']
            :['关联商品','SKU 编码','规格','货品编码','每份扣货品',ivTip('实物（按规格）',IV_TIP.pcs),ivTip('不可用（按规格）',IV_TIP.pcs),...(g.virt?[ivTip('虚拟库存（按规格）',IV_TIP.pcs)]:[]),'订单占用（份）','占用折合（'+u+'）',ivTip('可售份数',IV_TIP.can),'SKU 状态'];
   let h=`<div style="overflow-x:auto"><table><thead><tr>${H.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>`,last='';
@@ -1676,13 +1717,52 @@ function skuTable(g){const u=g.unit,ns=g.attr==='非标品',tn=v=>`<td style="te
              :`<tr><td>${sp}</td><td class="mono">${f.sku}</td><td>${esc(f.spec)}</td><td class="mono">${f.item}</td><td class="mono">${f.per} ${u}</td>${tn(f.physPcs+' '+f.su)}${tn(f.unPcs+' '+f.su)}${!g.virt?'':ivOver(g)?`<td style="text-align:right;color:var(--r)" class="mono" title="货品虚拟库存 ${g.vStock} ${u}，超出实物合计 ${g.vStock-g.phys} ${u}">${Math.floor(g.vStock/f.per)} ${f.su}</td>`:tn(Math.floor(g.vStock/f.per)+' '+f.su)}${tn(f.occ)}${tn(f.occRaw)}<td style="text-align:right" class="mono"><b>${f.can}</b></td><td>${sk(f.skuStatus)}</td></tr>`}).join('');
   return h+`</tbody></table></div>`}
 function closeInv(){$('dwInv').classList.remove('on');$('mask').classList.remove('on')}
-function resetInv(){['ivWh','ivCat','ivAttr','ivSpu','ivItem','ivStock','ivMode'].forEach(i=>$(i).value='');renderInv()}
+function resetInv(){['ivWh','ivCat','ivAttr','ivSpu','ivItem','ivStock','ivMode','ivShare'].forEach(i=>$(i).value='');renderInv()}
 function renderInvRoute(){const on=location.hash==='#item-inventory';$('inventoryPage').hidden=!on;
   if(on){$('productListPage').hidden=true;$('creationFlowPage').hidden=true;$('productListNav').classList.remove('on');renderInv()}else if($('dwInv').classList.contains('on'))closeInv();
   $('invNav').classList.toggle('on',on)}
 $('ivWh').innerHTML='<option value="">全部</option>'+WAREHOUSES.map(w=>`<option>${w}</option>`).join('');
 $('ivCat').innerHTML='<option value="">全部</option>'+CATS.map(g=>`<optgroup label="${g.g}">`+g.items.map(c=>`<option value="${c}">${g.g} / ${c}</option>`).join('')+'</optgroup>').join('');
 window.addEventListener('hashchange',renderInvRoute);renderInvRoute();
+
+/* ============ 不逆向共享原料（库存管理）：名单内的原料，未加工原料供关联的所有成品规格卖；已加工成品只卖自己规格，不折回原料
+   名单存 localStorage（原型演示：商品列表 / 库存列表 / 本页是同一文件的不同 iframe，刷新后共用） ============ */
+const rslRaw=code=>RAWS.find(r=>r.code===code)||{code,name:code,cat:'',unit:''};
+const rslNow=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`};
+let RS_SEL={},RS_ADD={},RS_DEL=[];
+function renderRsl(){const q=($('rsQ').value||'').trim(),c=$('rsCat').value;
+  const rows=RSL.map(x=>({...x,r:rslRaw(x.code)})).filter(x=>(!q||has(x.r.name,q)||has(x.code,q))&&(!c||x.r.cat===c));
+  Object.keys(RS_SEL).forEach(k=>{if(!rslHas(k))delete RS_SEL[k]});
+  const n=Object.keys(RS_SEL).length;$('rsSum').textContent=`共 ${rows.length} 个原料`+(n?`，已选 ${n} 个`:'');
+  const b=$('rsBatchDel');b.disabled=!n;b.style.opacity=n?1:.5;b.style.cursor=n?'pointer':'not-allowed';
+  const H=['<input type="checkbox" onchange="rslSelAll(this.checked)"'+(rows.length&&rows.every(x=>RS_SEL[x.code])?' checked':'')+'>','原料编码','原料名称','类目','库存单位','关联商品','关联成品数','添加人','添加时间','操作'];
+  let h=`<thead><tr>${H.map((x,i)=>`<th${i?'':' style="width:32px"'}>${x}</th>`).join('')}</tr></thead><tbody>`;
+  if(!rows.length)h+=`<tr><td colspan="${H.length}" style="text-align:center;color:var(--tt);padding:40px">暂无原料，点「添加原料」加入名单</td></tr>`;
+  rows.forEach(x=>{const sp=spusOfRaw(x.code),fin=sp.reduce((a,s)=>a+s.skus.length,0);
+    h+=`<tr><td><input type="checkbox" ${RS_SEL[x.code]?'checked':''} onchange="RS_SEL['${x.code}']=this.checked||undefined;if(!this.checked)delete RS_SEL['${x.code}'];renderRsl()"></td><td class="mono">${x.code}</td><td>${esc(x.r.name)}</td><td>${esc(x.r.cat)}</td><td>${x.r.unit}</td><td>${sp.map(s=>esc(s.name)).join('、')||'—'}</td><td>${fin}</td><td>${x.by}</td><td class="mono">${x.at}</td><td><button class="lk" onclick="rslAskRemove('${x.code}')">移除</button></td></tr>`});
+  $('rsTable').innerHTML=h+'</tbody>'}
+function rslSelAll(on){RS_SEL={};if(on)RSL.forEach(x=>RS_SEL[x.code]=true);renderRsl()}
+function openRslAdd(){RS_ADD={};$('rsAddQ').value='';renderRslAdd();$('mask').classList.add('on');$('dwRsl').classList.add('on')}
+function closeRslAdd(){$('dwRsl').classList.remove('on');$('mask').classList.remove('on')}
+function renderRslAdd(){const q=($('rsAddQ').value||'').trim();
+  const rows=RAWS.filter(r=>r.status==='启用'&&!rslHas(r.code)&&(!q||has(r.name,q)||has(r.code,q)));
+  let h=`<table><thead><tr><th style="width:32px"></th><th>原料编码</th><th>原料名称</th><th>类目</th><th>库存单位</th><th>关联商品</th></tr></thead><tbody>`;
+  if(!rows.length)h+=`<tr><td colspan="6" style="text-align:center;color:var(--tt);padding:30px">没有可添加的原料</td></tr>`;
+  rows.forEach(r=>{h+=`<tr style="cursor:pointer" onclick="RS_ADD['${r.code}']=!RS_ADD['${r.code}'];renderRslAdd()"><td><input type="checkbox" ${RS_ADD[r.code]?'checked':''}></td><td class="mono">${r.code}</td><td>${esc(r.name)}</td><td>${esc(r.cat)}</td><td>${r.unit}</td><td>${spusOfRaw(r.code).map(s=>esc(s.name)).join('、')||'—'}</td></tr>`});
+  $('rsAddBody').innerHTML=h+'</tbody></table>';
+  const n=Object.values(RS_ADD).filter(Boolean).length;$('rsAddSum').textContent=`已选 ${n} 个`;$('rsAddOk').disabled=!n;$('rsAddOk').style.opacity=n?1:.5}
+function rslAddConfirm(){const codes=Object.keys(RS_ADD).filter(k=>RS_ADD[k]);if(!codes.length)return;
+  const at=rslNow();codes.forEach(c=>RSL.unshift({code:c,by:'当前账号',at}));rslSave();closeRslAdd();renderRsl();toast(`已添加 ${codes.length} 个原料，库存列表按不逆向共享计算可售`)}
+function rslAskRemove(code){RS_DEL=code?[code]:Object.keys(RS_SEL);if(!RS_DEL.length)return;
+  $('rsDlgBody').innerHTML=`确认移除${RS_DEL.length===1?'「'+esc(rslRaw(RS_DEL[0]).name)+'」':` ${RS_DEL.length} 个原料`}？<br><span style="color:var(--ts);font-size:12.5px">移除后已加工的成品折回原料，所有规格一起卖</span>`;
+  $('rsMask').classList.add('on');$('rsDlg').style.display='block'}
+function rslCloseDlg(){$('rsMask').classList.remove('on');$('rsDlg').style.display='none'}
+function rslRemoveConfirm(){const n=RS_DEL.length;RSL=RSL.filter(x=>!RS_DEL.includes(x.code));RS_DEL.forEach(c=>delete RS_SEL[c]);rslSave();rslCloseDlg();renderRsl();toast(`已移除 ${n} 个原料`)}
+function renderRslRoute(){const on=location.hash==='#raw-share-list';$('rawSharePage').hidden=!on;
+  if(on){$('productListPage').hidden=true;$('creationFlowPage').hidden=true;$('inventoryPage').hidden=true;$('productListNav').classList.remove('on');renderRsl()}else if($('dwRsl').classList.contains('on'))closeRslAdd();
+  $('rslNav').classList.toggle('on',on)}
+$('rsCat').innerHTML='<option value="">全部</option>'+CATS.map(g=>`<optgroup label="${g.g}">`+g.items.map(c=>`<option value="${c}">${g.g} / ${c}</option>`).join('')+'</optgroup>').join('');
+window.addEventListener('hashchange',renderRslRoute);renderRslRoute();
 
 </script></body>
 </html>
