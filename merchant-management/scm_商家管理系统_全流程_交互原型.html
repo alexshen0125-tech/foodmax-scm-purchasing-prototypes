@@ -1525,15 +1525,15 @@ function render(){
       const open=(DB.navOpen[n.id]!==undefined)?DB.navOpen[n.id]:childActive;
       const sumB=kids.reduce((a,k)=>a+(k.badge?k.badge():0),0);
       const right=`<span style="margin-left:auto;display:flex;align-items:center;gap:6px">${(!open&&sumB)?`<span class="nav-badge" style="margin-left:0">${sumB}</span>`:''}<span class="nav-caret">${open?'▾':'▸'}</span></span>`;
-      nh+=`<div class="nav-i nav-grp ${childActive?'grp-on':''}" onclick="navToggle('${n.id}')"><span class="nav-ic">${icon(n.ic)}</span>${n.t}${n.p1?'<span class="nav-p1">一期</span>':''}${right}</div>`;
+      nh+=`<div class="nav-i nav-grp ${childActive?'grp-on':''}" onclick="navToggle('${n.id}')"><span class="nav-ic">${icon(n.ic)}</span>${n.t}${right}</div>`;
       if(open)kids.forEach(k=>{
         let kb='';if(k.badge){const c=k.badge();if(c>0)kb=`<span class="nav-badge ${k.by||''}">${c}</span>`;}
-        nh+=`<div class="nav-i nav-sub ${DB.page==k.id?'active':''}" onclick="nav('${k.id}')"><span class="nav-ic">${icon(k.ic)}</span>${k.t}${k.p1?'<span class="nav-p1">一期</span>':''}${kb}</div>`;
+        nh+=`<div class="nav-i nav-sub ${DB.page==k.id?'active':''}" onclick="nav('${k.id}')"><span class="nav-ic">${icon(k.ic)}</span>${k.t}${kb}</div>`;
       });
       return;
     }
     let b='';if(n.badge){const c=n.badge();if(c>0)b=`<span class="nav-badge ${n.by||''}">${c}</span>`;}
-    nh+=`<div class="nav-i ${DB.page==n.id?'active':''}" onclick="nav('${n.id}')"><span class="nav-ic">${icon(n.ic)}</span>${n.t}${n.p1?'<span class="nav-p1">一期</span>':''}${b}</div>`;
+    nh+=`<div class="nav-i ${DB.page==n.id?'active':''}" onclick="nav('${n.id}')"><span class="nav-ic">${icon(n.ic)}</span>${n.t}${b}</div>`;
   });
   document.getElementById('nav').innerHTML=nh;
   // topbar
