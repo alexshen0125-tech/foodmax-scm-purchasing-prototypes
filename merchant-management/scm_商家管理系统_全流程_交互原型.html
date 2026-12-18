@@ -1362,6 +1362,7 @@ const NAV={
     {sec:'库存管理'},
     {id:'p-goods-inv',ic:'📊',t:'库存列表'},   // 12-17：从商品下独立成一级「库存管理」，即统一建品原型的商货品库存列表
     {id:'p-raw-share',ic:'🔗',t:'不逆向共享原料'},   // 12-17：名单内原料只单向共享给成品，成品不回原料池（统一建品原型 #raw-share-list）
+    {id:'p-virtual-stock',ic:'📦',t:'虚拟库存'},   // 12-18：质检后自动开虚拟库存（记录+日志+手动调整/关闭）与自动开黑名单（统一建品原型 #virtual-stock）
     {sec:'审核'},
     {id:'p-prodaudit',ic:'🔍',t:'商品审核',p1:1,badge:()=>DB.products.filter(p=>p.status=='reviewing').length},
     {id:'p-auditcfg',ic:'⚙️',t:'审核配置',p1:1},

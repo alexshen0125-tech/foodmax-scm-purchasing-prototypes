@@ -9,4 +9,5 @@
   PAGES['p-goods-list']=()=>frame('product-list');
   PAGES['p-goods-inv']=()=>frame('item-inventory');
   PAGES['p-raw-share']=()=>frame('raw-share-list');   // 不逆向共享原料名单
+  PAGES['p-virtual-stock']=()=>frame('virtual-stock');   // 虚拟库存记录 + 自动开黑名单
 })();

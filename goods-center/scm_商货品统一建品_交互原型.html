@@ -315,7 +315,7 @@ html.embed .dw:not(.on),html.embed #dwSpec:not(.on){box-shadow:none}html.embed m
   <div class="grp">数据看板</div><a>店铺经营指标</a>
   <div class="grp">店铺</div><a>店铺管理</a>
   <div class="grp">订单</div><a>商家订单</a>
-  <div class="grp">商品</div><a>同品管理</a><a id="productListNav" class="on" href="#product-list" style="cursor:pointer">商品列表</a><a id="invNav" href="#item-inventory" style="cursor:pointer">商货品库存列表</a><a id="rslNav" href="#raw-share-list" style="cursor:pointer">不逆向共享原料</a><a>商品审批</a><a>后台类目</a><a>前台类目</a>
+  <div class="grp">商品</div><a>同品管理</a><a id="productListNav" class="on" href="#product-list" style="cursor:pointer">商品列表</a><a id="invNav" href="#item-inventory" style="cursor:pointer">商货品库存列表</a><a id="rslNav" href="#raw-share-list" style="cursor:pointer">不逆向共享原料</a><a id="vsNav" href="#virtual-stock" style="cursor:pointer">虚拟库存</a><a>商品审批</a><a>后台类目</a><a>前台类目</a>
   <div class="grp">商家</div><a>商家管理</a>
 </aside>
 <main><div id="productListPage">
@@ -417,6 +417,32 @@ html.embed .dw:not(.on),html.embed #dwSpec:not(.on){box-shadow:none}html.embed m
     <div class="toolbar" style="align-items:center"><span id="rsSum" style="color:var(--ts);margin-right:auto"></span><button class="btn" id="rsBatchDel" onclick="rslAskRemove()">批量移除</button><button class="btn pr" onclick="openRslAdd()">＋ 添加原料</button></div>
     <div style="overflow-x:auto"><table id="rsTable"></table></div>
   </div>
+</section><section id="virtualStockPage" hidden>
+  <div class="crumb">库存管理 / 虚拟库存</div>
+  <div class="tabs" id="vsTabs" style="margin-bottom:12px;font-size:15px;background:#fff;padding:0 18px;border:1px solid var(--bd2);border-radius:4px"></div>
+  <div id="vsRecPane">
+    <div class="panel"><div class="filters">
+      <div class="fi" style="width:200px"><label>货品名称 / 编码</label><input id="vsQ" placeholder="模糊匹配"></div>
+      <div class="fi" style="width:160px"><label>仓库</label><select id="vsWh"><option value="">全部</option></select></div>
+      <div class="fi" style="width:140px"><label>开启方式</label><select id="vsSrc"><option value="">全部</option><option>质检自动</option><option>手工</option></select></div>
+      <div class="fi" style="width:140px"><label>状态</label><select id="vsSt"><option value="">全部</option><option>开启中</option><option>已关闭</option></select></div>
+      <div class="fi" style="flex-direction:row;gap:8px"><button class="btn pr" onclick="renderVs()">查询</button><button class="btn" onclick="['vsQ','vsWh','vsSrc','vsSt'].forEach(i=>$(i).value='');renderVs()">重置</button></div>
+    </div></div>
+    <div class="panel">
+      <div class="toolbar" style="align-items:center"><span id="vsSum" style="color:var(--ts);margin-right:auto"></span><button class="btn" onclick="toast('（原型）导出：按筛选条件导出')">导出</button></div>
+      <div style="overflow-x:auto"><table id="vsTable"></table></div>
+    </div>
+  </div>
+  <div id="vbPane" hidden>
+    <div class="panel"><div class="filters">
+      <div class="fi" style="width:200px"><label>货品名称 / 编码</label><input id="vbQ" placeholder="模糊匹配"></div>
+      <div class="fi" style="flex-direction:row;gap:8px"><button class="btn pr" onclick="renderVb()">查询</button><button class="btn" onclick="$('vbQ').value='';renderVb()">重置</button></div>
+    </div></div>
+    <div class="panel">
+      <div class="toolbar" style="align-items:center"><span id="vbSum" style="color:var(--ts);margin-right:auto"></span><button class="btn" id="vbBatchDel" onclick="vbAskRemove()">批量移除</button><button class="btn pr" onclick="openVbAdd()">＋ 添加货品</button></div>
+      <div style="overflow-x:auto"><table id="vbTable"></table></div>
+    </div>
+  </div>
 </section></main>
 </div>
 
@@ -447,6 +473,22 @@ html.embed .dw:not(.on),html.embed #dwSpec:not(.on){box-shadow:none}html.embed m
   <div class="dw-hd" style="height:48px;font-size:15px">移除原料</div>
   <div id="rsDlgBody" style="padding:16px 22px;line-height:1.8"></div>
   <div class="dw-ft"><button class="btn" onclick="rslCloseDlg()">取消</button><button class="btn pr" onclick="rslRemoveConfirm()">确认移除</button></div>
+</div>
+<div class="dw" id="dwVs">
+  <div class="dw-hd"><span id="vsTitle">虚拟库存详情</span><span class="x" onclick="closeVs()">×</span></div>
+  <div class="dw-bd" id="vsBody"></div>
+  <div class="dw-ft" id="vsFt"></div>
+</div>
+<div class="dw" id="dwVb">
+  <div class="dw-hd"><span>添加货品</span><span class="x" onclick="closeVbAdd()">×</span></div>
+  <div class="dw-bd"><div class="filters" style="margin-bottom:12px"><div class="fi" style="width:240px"><label>货品名称 / 编码</label><input id="vbAddQ" placeholder="模糊匹配" oninput="renderVbAdd()"></div></div><div id="vbAddBody"></div></div>
+  <div class="dw-ft"><span id="vbAddSum" style="margin-right:auto;color:var(--ts)"></span><button class="btn" onclick="closeVbAdd()">取消</button><button class="btn pr" id="vbAddOk" onclick="vbAddConfirm()">确认添加</button></div>
+</div>
+<div class="mask" id="vsMask" style="z-index:90" onclick="vsCloseDlg()"></div>
+<div id="vsDlg" style="display:none;position:fixed;z-index:91;left:50%;top:30%;transform:translateX(-50%);width:460px;background:#fff;border-radius:4px;box-shadow:0 8px 30px rgba(0,0,0,.18)">
+  <div class="dw-hd" style="height:48px;font-size:15px" id="vsDlgTitle"></div>
+  <div id="vsDlgBody" style="padding:16px 22px;line-height:1.8"></div>
+  <div class="dw-ft"><button class="btn" onclick="vsCloseDlg()">取消</button><button class="btn pr" id="vsDlgOk"></button></div>
 </div>
 <div class="dw" id="dwSpec">
   <div class="dw-hd"><span id="spTitle">规格图</span><span class="x" onclick="closeSpec()">×</span></div>
@@ -1678,7 +1720,7 @@ function ivFiltered(){const q=id=>($(id).value||'').trim(),sk=q('ivStock');
 /* 设置虚拟库存时校验：货品虚拟库存 ≤ 实物合计；设置后实物减少（出库、转不良品等）会变成超出，列表标红 */
 const ivOver=g=>!!g.virt&&g.vStock>g.phys;
 const ivTip=(t,tip)=>`${t} <span title="${tip}" style="cursor:help;color:var(--tt)">ⓘ</span>`;
-const IV_TIP={one:'在「不逆向共享原料」名单里：未加工原料供所有规格卖；已加工成品只卖自己这个规格，不折回原料、不给其他规格卖',oneLeft:'实物可售 = 原料可售 + 各规格成品剩余（折合原料）。只是合计，成品不能跨规格卖',oneCan:'可售份数 = 本规格成品剩余 + 原料可做份数（原料可售 ÷ 每份用原料，向下取整）；原料部分各规格共用，不能相加',pcs:'标品各规格共用同一个货品的库存：这里是把货品库存按该规格折成几份（向下取整），各规格不能相加',un:'仓库里不能发货的库存：不良品、退货、越库、中转、包装物退货库位（取 WMS 库位）；非标品成品按每份用原料折合。已含在实物合计里',fold:'已加工成品折合成原料 = Σ（成品实物 × 每份用原料）',phys:'实物合计 = 未加工原料 + 已加工成品（折合）；标品 = 货品实物',occ:'已下单还没出库的数量；非标品 = Σ（各 SKU 占用份数 × 每份用原料）。虚拟库存的货品，订单占的是虚拟库存',left:'实物可售 = 实物合计 − 订单占用；非标品是原料和所有成品、所有关联商品共用的一本账。虚拟库存的货品不按实物卖，这里不显示',vleft:'虚拟可售 = 虚拟库存 − 订单占用，单位同货品库存单位',val:'库存货值 = 成本均价 × 实物；非标品 = 原料与各成品各自的货值相加',can:'可售份数 = 可售（实物可售或虚拟可售）÷ 每份用量，向下取整；同一货品下各 SKU 共用库存，份数不能相加',vstock:'运营在商品详情「修改销售库存」里填的数，按货品 × 仓库一份，同一货品下所有规格共用；设置时不能超过实物合计，超出的标红',mode:'按货品 × 仓库设置，同一货品下所有规格共用。虚拟库存按运营填的数卖，不看仓库实物；原料池（非标品）不能切虚拟库存'};
+const IV_TIP={one:'在「不逆向共享原料」名单里：未加工原料供所有规格卖；已加工成品只卖自己这个规格，不折回原料、不给其他规格卖',oneLeft:'实物可售 = 原料可售 + 各规格成品剩余（折合原料）。只是合计，成品不能跨规格卖',oneCan:'可售份数 = 本规格成品剩余 + 原料可做份数（原料可售 ÷ 每份用原料，向下取整）；原料部分各规格共用，不能相加',pcs:'标品各规格共用同一个货品的库存：这里是把货品库存按该规格折成几份（向下取整），各规格不能相加',un:'仓库里不能发货的库存：不良品、退货、越库、中转、包装物退货库位（取 WMS 库位）；非标品成品按每份用原料折合。已含在实物合计里',fold:'已加工成品折合成原料 = Σ（成品实物 × 每份用原料）',phys:'实物合计 = 未加工原料 + 已加工成品（折合）；标品 = 货品实物',occ:'已下单还没出库的数量；非标品 = Σ（各 SKU 占用份数 × 每份用原料）。虚拟库存的货品，订单占的是虚拟库存',left:'实物可售 = 实物合计 − 订单占用；非标品是原料和所有成品、所有关联商品共用的一本账。虚拟库存的货品不按实物卖，这里不显示',vleft:'虚拟可售 = 虚拟库存 − 订单占用，单位同货品库存单位',val:'库存货值 = 成本均价 × 实物；非标品 = 原料与各成品各自的货值相加',can:'可售份数 = 可售（实物可售或虚拟可售）÷ 每份用量，向下取整；同一货品下各 SKU 共用库存，份数不能相加',vstock:'按货品 × 仓库一份，同一货品下所有规格共用。两种来源：运营在商品详情「修改销售库存」手工填，手工设置时不能超过实物合计，超出的标红；仓库质检完成后系统自动开（不受实物合计限制），明细见「库存管理 › 虚拟库存」',mode:'按货品 × 仓库设置，同一货品下所有规格共用。虚拟库存按运营填的数卖，不看仓库实物；原料池（非标品）不能切虚拟库存'};
 let IV_OPEN={};
 function renderInv(){const rows=IV_ROWS=ivFiltered();
   $('ivSum').innerHTML=`共 ${rows.length} 行`;
@@ -1763,6 +1805,117 @@ function renderRslRoute(){const on=location.hash==='#raw-share-list';$('rawShare
   $('rslNav').classList.toggle('on',on)}
 $('rsCat').innerHTML='<option value="">全部</option>'+CATS.map(g=>`<optgroup label="${g.g}">`+g.items.map(c=>`<option value="${c}">${g.g} / ${c}</option>`).join('')+'</optgroup>').join('');
 window.addEventListener('hashchange',renderRslRoute);renderRslRoute();
+
+/* ============ 虚拟库存（库存管理）：2026-12-18 质检后提前开售讨论会
+   - 仓库（WMS）质检完成后，在规定时段内把「扣掉质检扣点后的数量」按单次质检任务推过来（增量），黑名单里的货品 WMS 不推
+   - 收到推送：该货品 × 仓没开虚拟库存 → 自动开，虚拟库存 = 当时实物可售 + 推送数量；已开着 → 直接累加（不分是否当天）
+   - 该货品 × 仓有「采购入库」加库存 → 自动关闭，切回按实物卖；已被订单占用的转到实物扣（现有逻辑）。盘盈等其他入库不触发
+   - 质检自动开的不受「虚拟库存 ≤ 实物合计」限制；原料池（非标品）不自动开，黑名单只列标品货品
+   - 运营可手动调整数量（不能低于订单占用）、手动关闭；每次开启 / 累加 / 调整 / 关闭都记日志
+   数据存 localStorage（原型演示） ============ */
+const VS_KEY='virtualStock_v1',VB_KEY='virtualBlack_v1';
+const vsStd=()=>SPUS.filter(s=>s.src==='自营'&&s.attr==='标品'&&s.std);
+const vsGoods=code=>{const s=vsStd().find(x=>x.std.item===code);return s?{code,name:s.name,cat:s.cat,unit:s.std.stockUnit,spu:s}:{code,name:code,cat:'',unit:''}};
+let VS=(()=>{try{const v=JSON.parse(localStorage.getItem(VS_KEY)||'null');if(Array.isArray(v))return v}catch(e){}
+  return[
+    {id:'VS2612180003',code:'item202611020011',wh:'SG 冷库',src:'质检自动',st:'开启中',v:135,occ:62,openAt:'2026-12-18 11:20',closeAt:'',closeWhy:'',logs:[
+      {at:'2026-12-18 11:20',act:'质检自动开启',chg:'+80',after:95,doc:'QC2612180012',by:'系统',note:'开启时实物可售 15，加质检推送 80'},
+      {at:'2026-12-18 13:05',act:'质检累加',chg:'+40',after:135,doc:'QC2612180027',by:'系统',note:''}]},
+    {id:'VS2612180004',code:'item202611180001',wh:'SG 大仓',src:'质检自动',st:'开启中',v:60,occ:60,openAt:'2026-12-18 14:10',closeAt:'',closeWhy:'',logs:[
+      {at:'2026-12-18 14:10',act:'质检自动开启',chg:'+60',after:60,doc:'QC2612180033',by:'系统',note:'开启时实物可售 0，加质检推送 60'}]},
+    {id:'VS2612170002',code:'item202610150004',wh:'SG 大仓',src:'质检自动',st:'已关闭',v:840,occ:310,openAt:'2026-12-17 11:40',closeAt:'2026-12-18 09:12',closeWhy:'采购入库自动关闭',logs:[
+      {at:'2026-12-17 11:40',act:'质检自动开启',chg:'+480',after:600,doc:'QC2612170008',by:'系统',note:'开启时实物可售 120，加质检推送 480'},
+      {at:'2026-12-17 15:02',act:'质检累加',chg:'+240',after:840,doc:'QC2612170019',by:'系统',note:''},
+      {at:'2026-12-18 09:12',act:'采购入库自动关闭',chg:'—',after:0,doc:'ASN2612180041',by:'系统',note:'切回按实物卖，已占用 310 罐 转到实物扣'}]},
+    {id:'VS2612160001',code:'item202610120006',wh:'SG 大仓',src:'手工',st:'开启中',v:80,occ:24,openAt:'2026-12-16 10:00',closeAt:'',closeWhy:'',logs:[
+      {at:'2026-12-16 10:00',act:'手工开启',chg:'+50',after:50,doc:'',by:'陆璇',note:'商品详情「修改销售库存」'},
+      {at:'2026-12-17 16:45',act:'调整数量',chg:'+30',after:80,doc:'',by:'陆璇',note:''}]},
+    {id:'VS2612170001',code:'item202609180002',wh:'SG 大仓',src:'质检自动',st:'已关闭',v:96,occ:18,openAt:'2026-12-17 12:30',closeAt:'2026-12-17 18:30',closeWhy:'手动关闭',logs:[
+      {at:'2026-12-17 12:30',act:'质检自动开启',chg:'+96',after:96,doc:'QC2612170015',by:'系统',note:'开启时实物可售 0，加质检推送 96'},
+      {at:'2026-12-17 18:30',act:'手动关闭',chg:'—',after:0,doc:'',by:'王帅',note:'切回按实物卖，已占用 18 罐 转到实物扣'}]}]})();
+let VB=(()=>{try{const v=JSON.parse(localStorage.getItem(VB_KEY)||'null');if(Array.isArray(v))return v}catch(e){}
+  return[{code:'item202611170003',by:'沈亮',at:'2026-12-18 17:50'}]})();
+const vsSave=()=>{try{localStorage.setItem(VS_KEY,JSON.stringify(VS))}catch(e){}},vbSave=()=>{try{localStorage.setItem(VB_KEY,JSON.stringify(VB))}catch(e){}};
+const vbHas=code=>VB.some(x=>x.code===code);
+let VS_TAB='rec',VS_CUR=null,VB_SEL={},VB_ADD={},VB_DEL=[],VS_DLG=null;
+function renderVsTabs(){$('vsTabs').innerHTML=[['rec','虚拟库存记录'],['black','自动开黑名单']].map(([k,t])=>`<span class="${VS_TAB===k?'on':''}" onclick="VS_TAB='${k}';renderVsPage()">${t}${k==='black'?` <span style="color:var(--tt);font-size:12px">${VB.length}</span>`:''}</span>`).join('')}
+function renderVsPage(){renderVsTabs();$('vsRecPane').hidden=VS_TAB!=='rec';$('vbPane').hidden=VS_TAB!=='black';VS_TAB==='rec'?renderVs():renderVb()}
+const vsSrcTag=x=>x.src==='质检自动'?'<span class="tag tb">质检自动</span>':'<span class="tag tgr">手工</span>';
+const vsStTag=x=>x.st==='开启中'?'<span class="tag tg">开启中</span>':'<span class="tag tgr">已关闭</span>';
+function renderVs(){const q=($('vsQ').value||'').trim(),w=$('vsWh').value,sr=$('vsSrc').value,st=$('vsSt').value;
+  const rows=VS.map(x=>({...x,g:vsGoods(x.code)})).filter(x=>(!q||has(x.g.name,q)||has(x.code,q))&&(!w||x.wh===w)&&(!sr||x.src===sr)&&(!st||x.st===st))
+    .sort((a,b)=>(a.st===b.st?0:a.st==='开启中'?-1:1)||(a.openAt<b.openAt?1:-1));
+  $('vsSum').textContent=`共 ${rows.length} 条`;
+  const H=['货品编码','货品名称','仓库','开启方式','状态',ivTip('虚拟库存','质检自动开：开启时实物可售 + 历次质检推送数量；手工：运营填的数。同一货品下所有规格共用'),ivTip('订单占用','已下单还没出库、占在虚拟库存上的数量'),ivTip('虚拟可售','虚拟可售 = 虚拟库存 − 订单占用；已关闭的不再按虚拟库存卖'),'单位','开启时间','关闭时间','关闭原因','操作'];
+  const tn=v=>`<td style="text-align:right" class="mono">${v}</td>`;
+  let h=`<thead><tr>${H.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>`;
+  if(!rows.length)h+=`<tr><td colspan="${H.length}" style="text-align:center;color:var(--tt);padding:40px">暂无数据</td></tr>`;
+  rows.forEach(x=>{const on=x.st==='开启中';
+    h+=`<tr><td class="mono">${x.code}</td><td>${esc(x.g.name)}</td><td>${x.wh}</td><td>${vsSrcTag(x)}</td><td>${vsStTag(x)}</td>${tn(x.v)}${tn(x.occ)}${on?`<td style="text-align:right" class="mono"><b>${x.v-x.occ}</b></td>`:tn('—')}<td>${x.g.unit}</td><td class="mono">${x.openAt}</td><td class="mono">${x.closeAt||'—'}</td><td>${x.closeWhy||'—'}</td>
+      <td style="white-space:nowrap"><button class="lk" onclick="openVs('${x.id}')">详情</button>${on?`&nbsp;&nbsp;<button class="lk" onclick="vsAskAdjust('${x.id}')">调整数量</button>&nbsp;&nbsp;<button class="lk" onclick="vsAskClose('${x.id}')">关闭</button>`:''}</td></tr>`});
+  $('vsTable').innerHTML=h+'</tbody>'}
+function openVs(id){VS_CUR=id;const x=VS.find(r=>r.id===id),g=vsGoods(x.code),on=x.st==='开启中';
+  $('vsTitle').textContent=`虚拟库存详情 · ${g.name}`;
+  const kv=(k,v)=>`<div style="display:flex;gap:10px;padding:5px 0"><span style="width:96px;color:var(--ts);flex-shrink:0">${k}</span><span>${v}</span></div>`;
+  let h=`<div style="font-weight:600;margin-bottom:8px">基础信息</div><div style="display:grid;grid-template-columns:1fr 1fr;column-gap:24px;margin-bottom:18px">
+    ${kv('货品编码',`<span class="mono">${x.code}</span>`)}${kv('货品名称',esc(g.name))}${kv('仓库',x.wh)}${kv('单位',g.unit)}${kv('开启方式',vsSrcTag(x))}${kv('状态',vsStTag(x))}
+    ${kv('虚拟库存',`<span class="mono">${x.v}</span>`)}${kv('订单占用',`<span class="mono">${x.occ}</span>`)}${kv('虚拟可售',on?`<b class="mono">${x.v-x.occ}</b>`:'—')}${kv('开启时间',`<span class="mono">${x.openAt}</span>`)}
+    ${kv('关闭时间',x.closeAt?`<span class="mono">${x.closeAt}</span>`:'—')}${kv('关闭原因',x.closeWhy||'—')}</div>
+    <div style="font-weight:600;margin-bottom:8px">操作日志</div>
+    <table><thead><tr><th>时间</th><th>动作</th><th>数量变化</th><th>变动后虚拟库存</th><th>质检任务 / 入库单</th><th>操作人</th><th>说明</th></tr></thead><tbody>`;
+  [...x.logs].reverse().forEach(l=>{h+=`<tr><td class="mono">${l.at}</td><td>${l.act}</td><td class="mono" style="text-align:right">${l.chg}</td><td class="mono" style="text-align:right">${l.after}</td><td class="mono">${l.doc||'—'}</td><td>${l.by}</td><td style="color:var(--ts)">${l.note||'—'}</td></tr>`});
+  $('vsBody').innerHTML=h+'</tbody></table>';
+  $('vsFt').innerHTML=on?`<button class="btn" onclick="vsAskAdjust('${id}')">调整数量</button><button class="btn pr" onclick="vsAskClose('${id}')">关闭虚拟库存</button>`:`<button class="btn" onclick="closeVs()">关闭</button>`;
+  $('mask').classList.add('on');$('dwVs').classList.add('on')}
+function closeVs(){$('dwVs').classList.remove('on');$('mask').classList.remove('on');VS_CUR=null}
+function vsOpenDlg(title,body,ok,fn){VS_DLG=fn;$('vsDlgTitle').textContent=title;$('vsDlgBody').innerHTML=body;$('vsDlgOk').textContent=ok;$('vsDlgOk').onclick=()=>VS_DLG&&VS_DLG();$('vsMask').classList.add('on');$('vsDlg').style.display='block'}
+function vsCloseDlg(){$('vsMask').classList.remove('on');$('vsDlg').style.display='none';VS_DLG=null}
+function vsAfter(){vsSave();renderVs();if(VS_CUR)openVs(VS_CUR)}
+/* 调整数量：直接填调整后的虚拟库存（预填当前值），虚拟可售跟着算；不能低于订单占用 */
+function vsAskAdjust(id){const x=VS.find(r=>r.id===id),u=vsGoods(x.code).unit;
+  vsOpenDlg('调整虚拟库存',`<div style="display:flex;align-items:center;gap:10px"><span style="width:110px;color:var(--ts)">调整后虚拟库存</span><input id="vsAdjV" type="number" min="${x.occ}" step="1" value="${x.v}" style="width:140px" oninput="vsAdjHint(${x.occ},'${u}')"><span>${u}</span></div>
+    <div id="vsAdjHint" style="margin:8px 0 0 120px;font-size:12.5px;color:var(--ts)"></div>`,'确认调整',()=>{const v=Number($('vsAdjV').value);
+      if(!Number.isInteger(v)||v<x.occ){vsAdjHint(x.occ,u);return}
+      if(v===x.v){vsCloseDlg();return}
+      x.logs.push({at:rslNow(),act:'调整数量',chg:(v>x.v?'+':'')+(v-x.v),after:v,doc:'',by:'当前账号',note:''});x.v=v;vsCloseDlg();vsAfter();toast('已调整虚拟库存')});
+  vsAdjHint(x.occ,u)}
+function vsAdjHint(occ,u){const v=Number($('vsAdjV').value),bad=!Number.isInteger(v)||v<occ;
+  $('vsAdjHint').innerHTML=bad?`<span style="color:var(--r)">不能低于订单占用 ${occ} ${u}</span>`:`订单占用 ${occ} ${u}，调整后虚拟可售 <b>${v-occ}</b> ${u}`}
+function vsAskClose(id){const x=VS.find(r=>r.id===id),u=vsGoods(x.code).unit;
+  vsOpenDlg('关闭虚拟库存',`确认关闭「${esc(vsGoods(x.code).name)} · ${x.wh}」的虚拟库存？<br><span style="color:var(--ts);font-size:12.5px">关闭后切回按实物卖，已占用的 ${x.occ} ${u} 转到实物扣</span>`,'确认关闭',()=>{
+    const at=rslNow();x.logs.push({at,act:'手动关闭',chg:'—',after:0,doc:'',by:'当前账号',note:`切回按实物卖，已占用 ${x.occ} ${u} 转到实物扣`});x.st='已关闭';x.closeAt=at;x.closeWhy='手动关闭';vsCloseDlg();vsAfter();toast('已关闭，切回按实物卖')})}
+/* 自动开黑名单：名单里的货品，WMS 质检完成后不推送，不自动开虚拟库存；不影响手工开 */
+function renderVb(){const q=($('vbQ').value||'').trim();
+  const rows=VB.map(x=>({...x,g:vsGoods(x.code)})).filter(x=>!q||has(x.g.name,q)||has(x.code,q));
+  Object.keys(VB_SEL).forEach(k=>{if(!vbHas(k))delete VB_SEL[k]});
+  const n=Object.keys(VB_SEL).length;$('vbSum').textContent=`共 ${rows.length} 个货品`+(n?`，已选 ${n} 个`:'');
+  const b=$('vbBatchDel');b.disabled=!n;b.style.opacity=n?1:.5;b.style.cursor=n?'pointer':'not-allowed';
+  const H=['<input type="checkbox" onchange="vbSelAll(this.checked)"'+(rows.length&&rows.every(x=>VB_SEL[x.code])?' checked':'')+'>','货品编码','货品名称','类目','库存单位','添加人','添加时间','操作'];
+  let h=`<thead><tr>${H.map((x,i)=>`<th${i?'':' style="width:32px"'}>${x}</th>`).join('')}</tr></thead><tbody>`;
+  if(!rows.length)h+=`<tr><td colspan="${H.length}" style="text-align:center;color:var(--tt);padding:40px">暂无货品，点「添加货品」加入名单</td></tr>`;
+  rows.forEach(x=>{h+=`<tr><td><input type="checkbox" ${VB_SEL[x.code]?'checked':''} onchange="if(this.checked)VB_SEL['${x.code}']=true;else delete VB_SEL['${x.code}'];renderVb()"></td><td class="mono">${x.code}</td><td>${esc(x.g.name)}</td><td>${esc(x.g.cat)}</td><td>${x.g.unit}</td><td>${x.by}</td><td class="mono">${x.at}</td><td><button class="lk" onclick="vbAskRemove('${x.code}')">移除</button></td></tr>`});
+  $('vbTable').innerHTML=h+'</tbody>'}
+function vbSelAll(on){VB_SEL={};if(on)VB.forEach(x=>VB_SEL[x.code]=true);renderVb()}
+function openVbAdd(){VB_ADD={};$('vbAddQ').value='';renderVbAdd();$('mask').classList.add('on');$('dwVb').classList.add('on')}
+function closeVbAdd(){$('dwVb').classList.remove('on');$('mask').classList.remove('on')}
+function renderVbAdd(){const q=($('vbAddQ').value||'').trim();
+  const rows=vsStd().filter(s=>!vbHas(s.std.item)&&(!q||has(s.name,q)||has(s.std.item,q)));
+  let h=`<table><thead><tr><th style="width:32px"></th><th>货品编码</th><th>货品名称</th><th>类目</th><th>库存单位</th></tr></thead><tbody>`;
+  if(!rows.length)h+=`<tr><td colspan="5" style="text-align:center;color:var(--tt);padding:30px">没有可添加的货品</td></tr>`;
+  rows.forEach(s=>{const c=s.std.item;h+=`<tr style="cursor:pointer" onclick="VB_ADD['${c}']=!VB_ADD['${c}'];renderVbAdd()"><td><input type="checkbox" ${VB_ADD[c]?'checked':''}></td><td class="mono">${c}</td><td>${esc(s.name)}</td><td>${esc(s.cat)}</td><td>${s.std.stockUnit}</td></tr>`});
+  $('vbAddBody').innerHTML=h+'</tbody></table>';
+  const n=Object.values(VB_ADD).filter(Boolean).length;$('vbAddSum').textContent=`已选 ${n} 个`;$('vbAddOk').disabled=!n;$('vbAddOk').style.opacity=n?1:.5}
+function vbAddConfirm(){const codes=Object.keys(VB_ADD).filter(k=>VB_ADD[k]);if(!codes.length)return;
+  const at=rslNow();codes.forEach(c=>VB.unshift({code:c,by:'当前账号',at}));vbSave();closeVbAdd();renderVsPage();toast(`已添加 ${codes.length} 个货品，质检完成后不再自动开虚拟库存`)}
+function vbAskRemove(code){VB_DEL=code?[code]:Object.keys(VB_SEL);if(!VB_DEL.length)return;
+  vsOpenDlg('移除货品',`确认移除${VB_DEL.length===1?'「'+esc(vsGoods(VB_DEL[0]).name)+'」':` ${VB_DEL.length} 个货品`}？<br><span style="color:var(--ts);font-size:12.5px">移除后，仓库质检完成会自动开虚拟库存</span>`,'确认移除',()=>{
+    const n=VB_DEL.length;VB=VB.filter(x=>!VB_DEL.includes(x.code));VB_DEL.forEach(c=>delete VB_SEL[c]);vbSave();vsCloseDlg();renderVsPage();toast(`已移除 ${n} 个货品`)})}
+function renderVsRoute(){const on=location.hash==='#virtual-stock';$('virtualStockPage').hidden=!on;
+  if(on){['productListPage','creationFlowPage','inventoryPage','rawSharePage'].forEach(i=>$(i).hidden=true);$('productListNav').classList.remove('on');renderVsPage()}
+  else{if($('dwVs').classList.contains('on'))closeVs();if($('dwVb').classList.contains('on'))closeVbAdd()}
+  $('vsNav').classList.toggle('on',on)}
+$('vsWh').innerHTML='<option value="">全部</option>'+WAREHOUSES.map(w=>`<option>${w}</option>`).join('');
+window.addEventListener('hashchange',renderVsRoute);renderVsRoute();
 
 </script></body>
 </html>
