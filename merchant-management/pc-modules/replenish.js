@@ -403,10 +403,10 @@ window.repl_invPreview=function(no){
 
 /* ================= 运营平台端 · 罚款单（全平台 · 按商家查询 · 推送财务结算） ================= */
 // 运营视角看全平台罚款单；支持按商家/单号/推送状态筛选；勾选后批量推送至清结算平台（PMS）
-// 状态 Tab：待推送（不含申诉中 / 已撤销 / 已免罚）/ 申诉中 / 已推送 / 已撤销 / 已免罚 / 全部（''）
+// 状态 Tab：待推送（不含申诉中 / 已撤销 / 已免罚）/ 已推送 / 已撤销·已免罚 / 全部（''）；申诉中的单在侧栏「罚款申诉」审核
 window.fnAppealing=g=>!!(g.appeal&&g.appeal.status=='pending');
 window.fineTabHit=(g,t)=>!t||(t=='revoked'?(g.status=='revoked'||g.status=='waived'):t=='appeal'?fnAppealing(g):t=='pending'?g.push=='pending'&&g.status=='pending'&&!fnAppealing(g):g.push==t);
-window.FINE_TABS=[['pending','待推送'],['appeal','申诉中'],['pushed','已推送'],['revoked','已撤销 / 已免罚'],['','全部']];
+window.FINE_TABS=[['pending','待推送'],['pushed','已推送'],['revoked','已撤销 / 已免罚'],['','全部']];   // 12-18：申诉中的单改到侧栏「罚款申诉」处理，本页不再单列 Tab（在「全部」里可见）
 function fineOpsBase(){
   const f=DB.fineFilter||{};
   const hit=(v,k)=>!k||String(v||'').toLowerCase().includes(String(k).trim().toLowerCase());
@@ -872,7 +872,7 @@ const faQtyChanged=sel=>[...document.querySelectorAll(sel)].some(i=>faNorm(i.val
 window.fineAppealSec=(g,sec)=>{
   const a=g.appeal, ops=DB.role=='shop_ops';
   if(!a){
-    if(fnCanAppeal(g))return `<div class="ib ib-b" style="margin-bottom:16px"><span class="i">📣</span><div>${ops?`商家可在 <b>${g.apDl}</b> 前对本单申诉。商家提交后本单进入「申诉中」，审核完才能推送财务。`:`对缺口有异议可在 <b>${g.apDl}</b> 前申诉；每张罚款单只能申诉 1 次，申诉期间本单暂不推送财务。`}</div></div>`;
+    if(fnCanAppeal(g))return `<div class="ib ib-b" style="margin-bottom:16px"><span class="i">📣</span><div>${ops?`商家可在 <b>${g.apDl}</b> 前对本单申诉。商家提交后到「罚款申诉」审核，审核完才能推送财务。`:`对缺口有异议可在 <b>${g.apDl}</b> 前申诉；每张罚款单只能申诉 1 次，申诉期间本单暂不推送财务。`}</div></div>`;
     return '';
   }
   const done=a.status!='pending', rate=g.rate||0;
@@ -1073,6 +1073,59 @@ window.fine_reviewDo=function(no){
     const tail=o.status=='revoked'?'，本单已撤销':'，本单已回到待推送';
     toast((r.st=='full'?`已通过申诉 ${a.no}，撤销 ${r.ok} 件`:r.st=='partial'?`已部分通过申诉 ${a.no}，撤销 ${r.ok} 件`:`已驳回申诉 ${a.no}，罚款不变`)+tail,'ok');
   },600);
+};
+/* ================= 运营平台端 · 罚款申诉（侧栏单独菜单） =================
+   一条申诉一行；Tab 待审核 / 已审核 / 全部，默认待审核、按申诉时间先到先审（升序）；其余 Tab 按申诉时间倒序
+   审核沿用 fine_reviewAsk；详情沿用罚款单详情抽屉 */
+DB.faFilter = DB.faFilter || {merchant:'',no:'',tab:'pending'};
+const FA_TABS=[['pending','待审核'],['done','已审核'],['','全部']];
+function faRows(){
+  const f=DB.faFilter, hit=(v,k)=>!k||String(v||'').toLowerCase().includes(String(k).trim().toLowerCase());
+  return fineGroups(true).filter(g=>g.appeal)
+    .filter(g=>hit(g.merchantName+' '+g.merchant,f.merchant)&&hit(g.appeal.no+' '+g.no,f.no));
+}
+const faTabHit=(g,t)=>!t||(t=='pending'?g.appeal.status=='pending':g.appeal.status!='pending');
+PAGES['p-fineappeal']=()=>{
+  const f=DB.faFilter, base=faRows();
+  const rows=base.filter(g=>faTabHit(g,f.tab)).sort((x,y)=>f.tab=='pending'?x.appeal.at.localeCompare(y.appeal.at):y.appeal.at.localeCompare(x.appeal.at));
+  const merchants=[...new Set(fineGroups(true).map(g=>g.merchantName))];
+  const sumQ=(a,k)=>a.lines.reduce((s,l)=>s+(+l[k]||0),0);
+  return `${flowTip('')}
+  <div class="ib ib-b" style="margin-bottom:14px"><span class="i">📣</span><div>商家可在<b>罚款单生成后 ${DB.replCfg.appealDays||3} 天内、推送财务前</b>申诉，每张罚款单只能申诉 1 次；过了期限或已推送财务的单不能再申诉。<b>申诉中的罚款单不能推送、不能撤销</b>，审核后回到罚款单「待推送」。<button class="btn btn-link btn-sm" style="padding:0 0 0 4px" onclick="nav('p-replcfg')">修改申诉期限</button></div></div>
+  <div class="card" style="margin-bottom:14px"><div class="card-bd" style="padding:16px 20px 12px">
+    <div class="fg3">
+      <div class="fr"><label class="fl">商家</label><input id="fa-f-mc" value="${f.merchant}" placeholder="商家名称或编码" list="fa-f-mclist"><datalist id="fa-f-mclist">${merchants.map(m=>`<option>${m}</option>`).join('')}</datalist></div>
+      <div class="fr"><label class="fl">申诉单号 / 罚款单号</label><input id="fa-f-no" value="${f.no}" placeholder="如 FA-FN20260629005"></div>
+      <div class="fr"></div>
+    </div>
+    <div class="row" style="justify-content:flex-end;gap:8px;margin-top:2px">
+      <button class="btn btn-o" onclick="DB.faFilter={merchant:'',no:'',tab:DB.faFilter.tab};render()">重置</button>
+      <button class="btn btn-p" onclick="DB.faFilter={merchant:document.getElementById('fa-f-mc').value.trim(),no:document.getElementById('fa-f-no').value.trim(),tab:DB.faFilter.tab};render()">查询</button>
+    </div>
+  </div></div>
+  <div class="card">
+    <div class="card-hd" style="padding-bottom:0"><div class="tabs" style="margin:0;border:none">
+      ${FA_TABS.map(([k,n])=>`<div class="tab ${(f.tab||'')==k?'active':''}" onclick="DB.faFilter.tab='${k}';render()">${n}（${base.filter(g=>faTabHit(g,k)).length}）</div>`).join('')}
+    </div></div>
+    <div class="card-bd flush"><div style="overflow-x:auto"><table>
+      <thead><tr><th>申诉单号</th><th>申诉状态</th><th>申诉时间</th><th>罚款单号</th><th>商家编码</th><th>商家名称</th><th>来源送货单</th><th>申诉商品</th><th style="text-align:right">申诉件数</th><th style="text-align:right">核定件数</th><th>申诉原因</th><th>审核时间</th><th style="position:sticky;right:0;background:#F4F7F2;box-shadow:-6px 0 8px -6px rgba(0,0,0,.12)">操作</th></tr></thead><tbody>
+      ${rows.map(g=>{const a=g.appeal,done=a.status!='pending';return `<tr>
+        <td class="mono" style="white-space:nowrap">${a.no}</td>
+        <td style="white-space:nowrap">${fnAppealTag(a)}</td>
+        <td style="white-space:nowrap">${a.at}</td>
+        <td class="mono" style="white-space:nowrap">${g.no}</td>
+        <td class="mono" style="white-space:nowrap">${g.merchant}</td>
+        <td style="white-space:nowrap"><b>${g.merchantName}</b></td>
+        <td class="mono" style="white-space:nowrap">${g.deliveryNo}</td>
+        <td style="white-space:nowrap">${a.lines.map(l=>l.name).join('、')}</td>
+        <td style="text-align:right">${sumQ(a,'qty')}</td>
+        <td style="text-align:right">${done?sumQ(a,'ok'):'<span style="color:var(--tt)">—</span>'}</td>
+        <td style="white-space:nowrap">${a.reason}</td>
+        <td style="white-space:nowrap">${done?(a.reviewAt||'—'):'<span style="color:var(--tt)">—</span>'}</td>
+        <td style="white-space:nowrap;position:sticky;right:0;background:#fff;box-shadow:-6px 0 8px -6px rgba(0,0,0,.12)">${done?'':`<button class="btn btn-p btn-sm" onclick="fine_reviewAsk('${g.no}')">审核</button> `}<button class="btn btn-o btn-sm" onclick="fine_detail('${g.no}')">详情</button></td></tr>`;}).join('')
+      ||`<tr><td colspan="13" style="text-align:center;color:var(--ts);padding:22px">${f.tab=='pending'?'暂无待审核的罚款申诉':'没有符合条件的罚款申诉'}</td></tr>`}
+      </tbody></table></div></div>
+  </div>`;
 };
 PAGES['m-fine']=()=>{
   const gs=fineGroups();
