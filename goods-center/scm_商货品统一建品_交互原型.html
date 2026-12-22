@@ -1266,9 +1266,9 @@ function pdState(s){return PD_STATE[s.spu]||(PD_STATE[s.spu]={sku:s.skus[0]?.sku
 function pdSpec(s,k){
  const ns=s.attr==='非标品',d=s.std||{},unit=ns?s.stockUnit:d.stockUnit;
  const packs=Number(k.qty)*(d.stockIsPack==='否'?Number(d.packQty||1):1);
- /* 规格信息只留三列：售卖单位 / 每份扣库存（= 原「标准单位换算比例」×库存单位，原「内包规格」） / 净含量（标品=每个库存单位的净含量；非标品按重量卖，和每份扣库存相同，不重复显示） */
- const deduct=fmtQty(k.qty)+' '+(unit||''),netPer=ns?'—':(d.stockIsPack==='否'?`${d.packQty} ${d.minPack} × ${d.net}${d.netUnit} / ${d.stockUnit}`:`${d.net}${d.netUnit} / ${d.stockUnit||d.minPack}`);
- return {deduct,netPer,standard:k.standardUnitSpec||'1'+(unit||''),ratio:k.standardUnitConversionRatio??Number(k.qty),net:k.netWeightText||(ns?fmtQty(k.qty)+(unit||''):fmtQty(packs*Number(d.net||0))+(d.netUnit||'')),sale:k.saleSpecText||fmtQty(k.qty)+(unit||''),unit:k.su||d.minPack||'—'};
+ /* 规格信息表只留两列：售卖单位 / 每份扣库存（= 原「标准单位换算比例」×库存单位，原「内包规格」）；净含量是 SKU 自己的字段，表外单独展示 */
+ const deduct=fmtQty(k.qty)+' '+(unit||'');
+ return {deduct,standard:k.standardUnitSpec||'1'+(unit||''),ratio:k.standardUnitConversionRatio??Number(k.qty),net:k.netWeightText||(ns?fmtQty(k.qty)+(unit||''):fmtQty(packs*Number(d.net||0))+(d.netUnit||'')),sale:k.saleSpecText||fmtQty(k.qty)+(unit||''),unit:k.su||d.minPack||'—'};
 }
 function pdMedia(value,empty='未上传'){
  const a=Array.isArray(value)?value:value?[value]:[];
@@ -1473,11 +1473,11 @@ function pdProduct(s){
   if(!k)return '<div class="pd-product">'+h+pdSection('规格信息','<div class="pd-empty">暂无规格</div>')+logsBlock(s,'商品')+'</div>';
   st.sku=k.sku;const spec=pdSpec(s,k);
   let skuTabs=`<div class="pd-sku-tabs" role="tablist" aria-label="切换售卖规格">${s.skus.map((v,i)=>{const sp=pdSpec(s,v);return `<button role="tab" aria-selected="${v===k}" class="btn ${v===k?'pd-active':''}" onclick="pdChooseSku(${i})">${pdText(sp.sale+'/'+sp.unit)}</button>`;}).join('')}</div>`;
-  const cells=[spec.unit,spec.deduct,spec.netPer].map(x=>'<td>'+pdText(x)+'</td>').join('');
+  const cells=[spec.unit,spec.deduct].map(x=>'<td>'+pdText(x)+'</td>').join('');
   let skuBody='<div class="pd-fields">'+[
    pdField('SKU编码',k.sku,'half'),pdField('对应成品货品编码',s.attr==='非标品'?k.item:d.item,'half'),
    pdField('规格名称（中文）',k.nameZh||skuNameOf(s,k),'half'),pdField('规格名称（英文）',k.nameEn,'half'),
-   pdField('规格信息',pdTable(['售卖单位','每份扣库存','净含量'],'<tr>'+cells+'</tr>'),true,true),
+   pdField('规格信息',pdTable(['售卖单位','每份扣库存'],'<tr>'+cells+'</tr>'),'half',true),pdField('净含量',spec.net,'half'),
    pdField('规格描述（中文）',k.desc,'half'),pdField('规格描述（英文）',k.descEn,'half'),pdField('规格图',pdMedia(k.mainImages),false,true)
   ].join('')+'</div>';
   h+=`<div class="pd-sku-area"><div class="pd-sku-bar"><div class="pd-heading"><h4>规格信息</h4></div>${skuTabs}</div><section class="pd-section">${skuBody}</section>`;
