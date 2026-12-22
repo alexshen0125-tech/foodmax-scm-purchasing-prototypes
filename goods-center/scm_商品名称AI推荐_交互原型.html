@@ -767,7 +767,7 @@ function delRow(i){F.rows.splice(i,1);renderForm()}
 /* ============ AI 取名（本版新增） ============
    A. 看图取名：上传包装正面 / 实物图 → 识别 品名·部位·加工·温层·规格·品牌·产地 → 按命名规范给 3 个中英文候选，点「使用」一次填入
       命名规范：标品 = 品牌 + 品名 + 规格（如 可口可乐 330ml）；非标品 = 温层 + 加工 + 品名/部位（如 冰鲜去骨猪后腿肉），规格不进商品名（成品名/SKU 名自动拼）
-      候选与已有商品同名 → 标「已有同名商品」不可使用，防重复建品；识别置信度 < 60% → 不给候选，提示换图
+      候选与已有商品同名 → 不展示（防重复建品）；全部同名 → 提示确认是否重复建品；识别置信度 < 60% → 不给候选，提示换图
    B. 手填纠正：手填中文名失焦后按同一规范检查（温层前置、单位统一、去营销词、数字与单位前空格），有改动就在输入框下给一条建议，点「采用」替换
    原型用示例图模拟识别结果；本地上传的图按文件名关键词匹配示例结果 */
 const AI_ICON='<svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/></svg>';
@@ -802,10 +802,10 @@ function nmPanel(){if(!F.ai.open)return'';const a=AI_SAMPLES[F.ai.s];
   const img=`<div class="aip-img"><img src="${F.ai.img}"><button class="lk" onclick="nmReset()">换一张</button></div>`;
   if(F.ai.st==='loading')return`<div class="aip">${hd}<div class="aip-bd">${img}<div class="aip-ld"><i></i>正在识别商品…</div></div></div>`;
   if(F.ai.st==='fail')return`<div class="aip">${hd}<div class="aip-bd">${img}<div class="aip-fail">没认出是什么商品（置信度 ${a.conf}%，低于 60%）<br>请换一张包装正面、光线清楚的图片，或直接在上方手动填写</div></div></div>`;
-  const rows=a.c.map((c,j)=>({c,j,d:nmDup(c.zh)})).sort((x,y)=>!!x.d-!!y.d);const best=rows.find(r=>!r.d);
+  const rows=a.c.map((c,j)=>({c,j,d:nmDup(c.zh)})).filter(r=>!r.d);const best=rows[0];
   return`<div class="aip">${hd}<div class="aip-bd">${img}<div>
     <div class="aip-tags">${a.tags.map(t=>`<span>${t[0]} <b>${esc(t[1])}</b></span>`).join('')}<span>置信度 <b>${a.conf}%</b></span></div>
-    ${rows.map(r=>`<div class="aip-c"><span class="zh">${esc(r.c.zh)}</span><span class="en">${esc(r.c.en)}</span>${r===best?'<span class="tg-ai">推荐</span>':''}${r.d?`<span class="tg-dup">已有同名商品 ${r.d.spu}</span>`:`<span class="why">${esc(r.c.why)}</span>`}<button class="btn sm${r===best?' pr':''}" ${r.d?'disabled title="已有同名商品，先确认是否重复建品"':''} onclick="nmUse(${r.j})">使用</button></div>`).join('')}
+    ${rows.length?rows.map(r=>`<div class="aip-c"><span class="zh">${esc(r.c.zh)}</span><span class="en">${esc(r.c.en)}</span>${r===best?'<span class="tg-ai">推荐</span>':''}<span class="why">${esc(r.c.why)}</span><button class="btn sm${r===best?' pr':''}" onclick="nmUse(${r.j})">使用</button></div>`).join(''):'<div class="aip-fail">推荐的名称都已有同名商品，请确认是否重复建品，或在下方手动填写</div>'}
     <label class="aip-ft"><input type="checkbox" ${F.ai.addImg?'checked':''} onchange="F.ai.addImg=this.checked">使用时把这张图加入商品主图${F.mode==='create'&&!galN('imgs')?'（作第 1 张）':''}</label>
   </div></div></div>`}
 /* B. 手填纠正：返回 {name,en,why[]}；无改动返回 null */
