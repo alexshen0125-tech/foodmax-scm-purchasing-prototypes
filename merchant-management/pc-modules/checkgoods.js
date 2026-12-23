@@ -123,7 +123,7 @@
   // 实收少于核货（核了但没收到 → 按少送处理，送货单上提示）
   window.ckRecvGap=function(d){
     if(!d.check||!isDone(d))return 0;
-    return ((typeof dvDetailLines=='function')?dvDetailLines(d):[]).reduce((a,l)=>{const c=d.check.lines[l.sku];return a+((c!=null&&l.recvQty!=null&&l.recvQty<c)?(c-l.recvQty):0);},0);
+    return ((typeof dvDetailLines=='function')?dvDetailLines(d):[]).reduce((a,l)=>{const c=d.check.lines[l.sku];return a+((c!=null&&l.recvQty!=null&&l.recvQty+(+l.qualityQty||0)<c)?(c-l.recvQty-(+l.qualityQty||0)):0);},0);
   };
   // 核货进度（累计口径）：{done,tot,gap,scan,manual,n}
   window.ckProg=function(d){ckState(d);return ckTally(d);};

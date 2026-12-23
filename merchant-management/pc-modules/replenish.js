@@ -47,11 +47,11 @@ DB.replOrders = DB.replOrders || [
    source:'receipt', status:'deducted', billNo:'ST202606-M0815', invNo:''},
   {no:'RPL-20260522-002', deliveryNo:'SH20260522001', subOrderNo:'#SG20260522006', warehouse:'盛港DC',
    receiptTime:'2026-05-22 13:42', sku:'SKU8803', name:'菠菜', spec:'1kg/件', unit:'件',
-   should:12, received:10, qty:2, selfPrice:4.10,
+   should:12, received:10, quality:2, qty:2, selfPrice:4.10,
    source:'receipt', status:'invoiced', billNo:'ST202605-M0815-R3', invNo:'RPL-INV-2026-302'},
   {no:'RPL-20260518-001', deliveryNo:'SH20260518001', subOrderNo:'#SG20260518009', warehouse:'裕廊DC',
    receiptTime:'2026-05-18 02:18', sku:'SKU8811', name:'鲜鸡蛋', spec:'30枚/盘', unit:'盘',
-   should:60, received:48, qty:12, selfPrice:9.20,
+   should:60, received:48, quality:3, qty:12, selfPrice:9.20,
    source:'receipt', status:'invoiced', billNo:'ST202605-M0815-R3', invNo:'RPL-INV-2026-301'},
   // ↓ source='aftersale' 售后补货：挂售后工单，无「应送/实收」概念，缺口数记在 gap；归期按补发出库时间
   {no:'RPL-20260518-002', source:'aftersale', afterNo:'AS-26051801', subOrderNo:'#SG20260517022', client:'新味坊', warehouse:'裕廊DC',
@@ -142,6 +142,8 @@ DB.fineBatchSeq = DB.fineBatchSeq || 1;
 
 /* ================= 口径计算 ================= */
 const gst  = ()=> (typeof GST_DEFAULT=='number'?GST_DEFAULT:9);
+/* 到仓差额的构成：少送 / 品质问题（与送货单详情同口径） */
+function rGapTxt(r){const q=r.quality||0,s=rGap(r)-q;return [s?`少送 ${s} ${r.unit}`:'',q?`品质问题 ${q} ${r.unit}`:''].filter(Boolean).join('、');}
 // 缺口数量：到仓少货 = 应送−实收；售后补货无应送/实收概念，缺口直接记在 gap
 const rGap  = r => r.source=='aftersale' ? (r.gap||r.qty) : Math.max(0, r.should - r.received);
 const rSrc  = r => r.source||'receipt';                                   // 兼容存量数据，缺省视为到仓少货
@@ -283,10 +285,10 @@ window.repl_detail=function(no){
 
   drawer(`<div class="drawer-hd"><div><h3>${r.no} · 补采单</h3><div style="font-size:12.5px;color:var(--ts);margin-top:2px">${r.warehouse} · ${isAS?'补发出库':'收货清点'} ${r.receiptTime}</div></div><span class="x" onclick="closeDrawer()">×</span></div>
   <div class="drawer-bd">
-    <div class="row" style="gap:8px;margin-bottom:14px">${rTag(r.status)}${srcTag(r)}<span class="tag t-r"><span class="dot"></span>${isAS?'缺货':'少货'} ${rGap(r)} ${r.unit}</span></div>
+    <div class="row" style="gap:8px;margin-bottom:14px">${rTag(r.status)}${srcTag(r)}<span class="tag t-r"><span class="dot"></span>${isAS?`缺货 ${rGap(r)} ${r.unit}`:rGapTxt(r)}</span></div>
     ${isAS
       ? `<div class="ib ib-b" style="margin-bottom:16px"><span class="i">📦</span>客户签收后发现少送 <b>${rGap(r)} ${r.unit}</b>，判<b>你方责任</b>，客户要求<b>补货不退款</b>。平台已用<b>自营现货</b>补发 <b>${r.qty} ${r.unit}</b>${r.refundQty?`，自营库存不足的 <b>${r.refundQty} ${r.unit}</b> 转为<b>退款</b>`:'（<b>全额覆盖</b>）'}。补发部分视同你向平台采购，货款在结算单中抵扣；客户订单商品/金额/发票<b>均未变更</b>。</div>`
-      : `<div class="ib ib-y" style="margin-bottom:16px"><span class="i">🔁</span>本单少货 <b>${rGap(r)} ${r.unit}</b>，已由平台<b>自营现货全额补齐</b>，客户订单未受影响（商品/金额/发票不变）。缺口部分视同你向平台采购，货款在结算单中抵扣。</div>`}
+      : `<div class="ib ib-y" style="margin-bottom:16px"><span class="i">🔁</span>本单<b>${rGapTxt(r)}</b>，已由平台<b>自营现货全额补齐</b>，客户订单未受影响（商品/金额/发票不变）。缺口部分视同你向平台采购，货款在结算单中抵扣。</div>`}
 
     ${sec('单据信息')}
     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px 24px;margin-bottom:20px">
@@ -300,7 +302,7 @@ window.repl_detail=function(no){
       ${kv(isAS?'补发出库时间':'收货清点时间',`${r.receiptTime}（${isAS?'签收后·售后补发':'出库前·仓内清点'}）`)}
       ${kv('差异',isAS
         ? `客户缺货 <b style="color:var(--r)">${rGap(r)}</b> ${r.unit} → 自营补发 <b>${r.qty}</b>${r.refundQty?` ＋ 退款 <b>${r.refundQty}</b>`:''} ${r.unit}`
-        : `实收 ${r.received} − 应送 ${r.should} = <b style="color:var(--r)">-${rGap(r)}</b> ${r.unit}（数量少送）`)}
+        : `实收 ${r.received} − 应送 ${r.should} = <b style="color:var(--r)">-${rGap(r)}</b> ${r.unit}（${rGapTxt(r)}）`)}
     </div>
 
     ${sec('商品明细')}

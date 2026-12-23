@@ -214,12 +214,17 @@ function dvWave(d){const h=parseInt((d.window||'0'),10);return h<12?'上午达':
 // 商品明细按SKU聚合(件)；demoLines 带 recvQty=仓库收货清点(出库前)回写的实收数量。
 // 差异双向：实收<应送=短收；实收>应送=多收（BR-16c 仓库照收不设上限，多收入在仓寄存库存、当日不可卖）
 function dvSku(d){
-  if(d.demoLines)return d.demoLines.map(l=>({name:l.name,unit:l.unit,code:l.code,qty:l.qty,
+  if(d.demoLines)return d.demoLines.map(l=>({name:l.name,unit:l.unit,code:l.code,qty:l.qty,qualityQty:+l.qualityQty||0,
     inQty:(l.recvQty!=null?l.recvQty:(d.status==='交接完成'?l.qty:0))}));
   const m={};(d.labels||[]).forEach(l=>{const k=l.name;if(!m[k])m[k]={name:k,unit:l.unit,code:l.code,qty:0,inQty:0};m[k].qty+=l.qty;if(l.arrived)m[k].inQty+=l.qty;});return Object.values(m);}
 // 少货：实收(清点) < 应送。判责结论不对商家展示，只展示应送/实收与差异
-function dvShort(d){return d.status==='交接完成'&&dvSku(d).some(r=>r.inQty<r.qty);}
-function dvShortQty(d){return dvSku(d).reduce((a,r)=>a+Math.max(0,r.qty-r.inQty),0);}
+// 差额拆两类：品质问题 = 货送到了但品质不合格、仓库没收(WMS 回传 qualityQty)；少送 = 差额 − 品质问题（与 PC 同口径）
+function dvLineGap(r){return Math.max(0,r.qty-r.inQty);}
+function dvLineQual(r){return Math.min(dvLineGap(r),r.qualityQty||0);}
+function dvLineShort(r){return dvLineGap(r)-dvLineQual(r);}
+function dvGapQty(d){return d.status==='交接完成'?dvSku(d).reduce((a,r)=>a+dvLineGap(r),0):0;}
+function dvQualQty(d){return dvSku(d).reduce((a,r)=>a+dvLineQual(r),0);}
+function dvShortQty(d){return dvSku(d).reduce((a,r)=>a+dvLineShort(r),0);}
 // 平台补采：少货缺口由平台自营现货补货的数量（来自补货单）。未补货默认 0
 function dvRepl(d){return window.FM_REPL_BY_DELIVERY?window.FM_REPL_BY_DELIVERY(d.id):[];}
 function dvReplQty(d){return dvRepl(d).reduce((a,r)=>a+(+r.qty||0),0);}
@@ -536,11 +541,11 @@ function signinCard(d){
     <div class="dl-meta"><span class="k">备货单</span><span class="vv" style="font-family:monospace">${d.pickId}</span></div>
     <div class="dl-meta"><span class="k">入库仓库</span><span class="vv">${d.warehouse} · ${d.orderIds.length}单</span></div>
     ${d.signed&&!done?`<div class="dl-meta"><span class="k"></span><span class="vv" style="color:var(--sub)">待仓库扫码交接</span></div>`:''}
-    <div class="dl-kbox"><div class="k"><div class="l">应送货(件)</div><div class="v">${dvSku(d).reduce((s,r)=>s+r.qty,0)}</div></div><div class="k"><div class="l">${done?'实收(件)':'已入库(件)'}</div><div class="v" ${dvShort(d)?'style="color:var(--red)"':''}>${dvSku(d).reduce((s,r)=>s+r.inQty,0)}</div></div><div class="k"><div class="l">平台补采(件)</div><div class="v" ${dvReplQty(d)>0?'style="color:var(--amber)"':''}>${dvReplQty(d)}</div></div></div>
+    <div class="dl-kbox"><div class="k"><div class="l">应送货(件)</div><div class="v">${dvSku(d).reduce((s,r)=>s+r.qty,0)}</div></div><div class="k"><div class="l">${done?'实收(件)':'已入库(件)'}</div><div class="v" ${dvGapQty(d)?'style="color:var(--red)"':''}>${dvSku(d).reduce((s,r)=>s+r.inQty,0)}</div></div><div class="k"><div class="l">平台补采(件)</div><div class="v" ${dvReplQty(d)>0?'style="color:var(--amber)"':''}>${dvReplQty(d)}</div></div></div>
     ${(()=>{const rs=dvSku(d),ov=rs.reduce((a,r)=>a+Math.max(0,r.inQty-r.qty),0);const err=whrOf(d.id).some(r=>r.type==='送错');
       return (ov||err)?`<div style="display:flex;align-items:center;gap:8px;margin-top:11px;flex-wrap:wrap">${err?stChip('有错货','var(--red-soft)','var(--red)'):''}${ov?stChip('多收 '+ov+' 件·已入寄存','var(--amber-soft)','#B45309'):''}</div>`:'';})()}
-    ${done?`<div style="display:flex;align-items:center;gap:8px;margin-top:11px">${dvShort(d)
-      ?stChip('收货清点 · 少货 '+dvShortQty(d)+' 件','var(--red-soft)','var(--red)')+(dvReplQty(d)>0?stChip('平台补采 '+dvReplQty(d)+' 件','var(--amber-soft)','#B45309'):'')
+    ${done?`<div style="display:flex;align-items:center;gap:8px;margin-top:11px;flex-wrap:wrap">${dvGapQty(d)
+      ?(dvShortQty(d)?stChip('少送 '+dvShortQty(d)+' 件','var(--red-soft)','var(--red)'):'')+(dvQualQty(d)?stChip('品质问题 '+dvQualQty(d)+' 件','var(--amber-soft)','#B45309'):'')
       :stChip('收货清点 · 足额收货','var(--mint-soft)','var(--emerald-2)')}</div>`:''}
     ${d.printed?`<div style="display:flex;align-items:center;gap:6px;margin-top:10px;font-size:11.5px;color:var(--emerald-2);font-weight:600">🖨️ 已打印 ${d.printedAt||''}</div>`:''}
     ${ckWithLogA(d,(()=>{const s=ckStateA(d);
@@ -714,7 +719,15 @@ function openSignin(){
        demoLines:[{code:'LBL-x-8801',name:'小棠菜',unit:'件',qty:20,recvQty:18}]},
       {id:'SH20260629005',pickId:'JH20260629005',warehouse:'兀兰DC',deliver:'06-29',window:'02:00–05:00',orderIds:['#SG20260629004'],labels:[],should:30,
        status:'交接完成',booked:true,bookWindow:'02:00–05:00',signed:true,signTime:'02:41',receiptTime:'2026-06-29 03:24',
-       demoLines:[{code:'LBL-x-8804',name:'空心菜',unit:'件',qty:30,recvQty:34}]}   // 多收 4：商家多送，仓库照收入寄存（BR-16c）
+       demoLines:[{code:'LBL-x-8804',name:'空心菜',unit:'件',qty:30,recvQty:34}]},   // 多收 4：商家多送，仓库照收入寄存（BR-16c）
+      // 没有少送、只有品质问题 2 件
+      {id:'SH20260522001',pickId:'JH20260522001',warehouse:'盛港DC',deliver:'05-22',window:'12:00–16:00',orderIds:['#SG20260522006'],labels:[],should:12,
+       status:'交接完成',booked:true,bookWindow:'12:00–16:00',signed:true,signTime:'12:20',receiptTime:'2026-05-22 13:42',
+       demoLines:[{code:'LBL-x-8803',name:'菠菜',unit:'件',qty:12,recvQty:10,qualityQty:2}]},
+      // 少送 9 件 + 品质问题 3 件
+      {id:'SH20260518001',pickId:'JH20260518001',warehouse:'裕廊DC',deliver:'05-18',window:'23:00–02:00',orderIds:['#SG20260518009'],labels:[],should:60,
+       status:'交接完成',booked:true,bookWindow:'23:00–02:00',signed:true,signTime:'01:35',receiptTime:'2026-05-18 02:18',
+       demoLines:[{code:'LBL-x-8811',name:'鲜鸡蛋',unit:'件',qty:60,recvQty:48,qualityQty:3}]}
     );}
   pushPage({title:'送货签到',body:`
     <div class="dl-banner"><span>送货单由<b>电脑端打印首个标签</b>时按入库仓库自动生成（移动端不打印标签）。<b>预约与签到相互独立</b>；签到由<b>仓库扫码</b>核验交接入仓。${ckOnA()?'<br><b>送货前先核货</b>：送货单生成后就能核货（截单前也能先核，应送变了要重核），对照车上的货逐个 SKU 核数量（按实际打印数带出），核完仓库才能扫码签到；每次核货都留记录。':''}</span></div>
@@ -742,18 +755,18 @@ function openSignDetail(d){
       kv('送达时段',`${d.deliver} ${d.window||''}`)+
       kv('应送货',`${totQty} 件`)+
       (ckStateA(d)!=='off'?kv('核货',`<b style="color:${{none:'var(--sub)',done:'var(--emerald)',stale:'var(--red)'}[ckStateA(d)]||'#B45309'}">${{stale:'需重核',none:'未核货',todo:'待核货',done:'已核货'}[ckStateA(d)]}</b>`):'')+
-      kv('实收数量（收货清点）',d.status==='交接完成'?`<b style="color:${totIn<totQty?'var(--red)':(totIn>totQty?'var(--amber)':'var(--emerald)')}">${totIn}</b> 件${totIn<totQty?`（短收 ${totQty-totIn} 件）`:''}${totIn>totQty?`（多收 ${totIn-totQty} 件 · 已入寄存）`:''}`:'待清点')+
+      kv('实收数量（收货清点）',d.status==='交接完成'?`<b style="color:${totIn<totQty?'var(--red)':(totIn>totQty?'var(--amber)':'var(--emerald)')}">${totIn}</b> 件${totIn>totQty?`（多收 ${totIn-totQty} 件 · 已入寄存）`:''}`:'待清点')+
       kv('预约时间',d.booked?`${d.deliver} ${d.bookWindow||d.window}`:'未预约')+
       kv('签到时间',signed?`${d.signTime||'00:12'} 仓库扫码确认`:'未签到')+
       kv('交接时间',d.status==='交接完成'?`${d.deliver} 已交接入仓`:'未交接')+
       kv('收货清点时间',d.status==='交接完成'?`${d.receiptTime||d.deliver+' 已清点'}（出库前·仓内清点）`:'未清点')+
-      kv('收货结果',d.status==='交接完成'?(dvShort(d)?`<b style="color:var(--red)">少货 ${dvShortQty(d)} 件</b>`:'<b style="color:var(--emerald)">足额收货</b>'):'待清点')+
+      kv('收货结果',d.status==='交接完成'?(dvGapQty(d)?[dvShortQty(d)?`<b style="color:var(--red)">少送 ${dvShortQty(d)} 件</b>`:'',dvQualQty(d)?`<b style="color:#B45309">品质问题 ${dvQualQty(d)} 件</b>`:''].filter(Boolean).join('、'):'<b style="color:var(--emerald)">足额收货</b>'):'待清点')+
       kv('缺货罚款',d.status==='交接完成'?(dvFineWaived(d).all?'已免罚':dvFineAmt(d)>0?`<b style="color:var(--red)">S$${dvFineAmt(d).toFixed(2)}</b>${dvFineWaived(d).qty?`（报缺免罚 ${dvFineWaived(d).qty} 件）`:''}（${dvFineQty(d)} 件 × S$${dvFine(d).rate.toFixed(2)}/件 · ${dvFine(d).no}）`:'无'):'—')+
       kv('平台补采',d.status==='交接完成'?`<b style="color:${dvReplQty(d)>0?'var(--amber)':'var(--sub)'}">${dvReplQty(d)}</b> 件${dvReplQty(d)>0?'（缺口由平台自营现货补货）':'（无需补货）'}`:'0 件')
     )}
-    ${dvShort(d)?(()=>{const rs=(window.FM_REPL_BY_DELIVERY?window.FM_REPL_BY_DELIVERY(d.id):[]);
+    ${dvGapQty(d)?(()=>{const rs=(window.FM_REPL_BY_DELIVERY?window.FM_REPL_BY_DELIVERY(d.id):[]);
       return `<div style="margin:12px 16px 0;background:${rs.length?'var(--amber-soft)':'var(--red-soft)'};color:${rs.length?'#B45309':'var(--red)'};font-size:12.5px;line-height:1.6;padding:11px 14px;border-radius:12px">
-        本单收货清点<b>少货 ${totQty-totIn} 件</b>。${rs.length
+        本单收货清点${[dvShortQty(d)?`<b>少送 ${dvShortQty(d)} 件</b>`:'',dvQualQty(d)?`<b>品质问题 ${dvQualQty(d)} 件</b>`:''].filter(Boolean).join('、')}。${rs.length
           ?`缺口已由平台<b>自营现货全额补齐</b>，客户订单未受影响（商品/金额/发票不变），已生成平台补采单 ${rs.map(r=>r.no).join('、')}——按<b>你的含税售价 ×(1+加价率)</b> 计价并在结算单中抵扣。<div id="dl-repl-lk" style="font-weight:700;margin-top:6px;min-height:32px;display:flex;align-items:center;cursor:pointer">查看平台补采单 ›</div>`
           :`自营现货不足以全额覆盖缺口，本单按<b>实收数量</b>出库并标缺货，不生成平台补采单。`}
         ${dvFineAmt(d)>0?`<div style="margin-top:6px">另按缺货计<b>罚款 S$${dvFineAmt(d).toFixed(2)}</b>（${dvFineQty(d)} 件 × S$${dvFine(d).rate.toFixed(2)}/件，单号 ${dvFine(d).no}）——<b>罚款与是否补采无关，只要清点出缺口就计</b>。</div>`:''}
@@ -778,9 +791,9 @@ function openSignDetail(d){
     ${sec('商品明细 · 按 SKU 件数')}
     ${rows.length>1?`<div style="margin:0 16px 8px;position:relative"><input id="dl-ln-q" type="search" placeholder="搜索商品名称 / SKU编码" oninput="dlLineFilter(this.value)" style="width:100%;box-sizing:border-box;height:40px;border:1px solid rgba(0,0,0,.08);border-radius:10px;padding:0 12px;font-size:14px;background:#fff"></div>`:''}
     ${box(
-      rows.map(r=>`<div class="dl-ln" data-q="${(skuFrom(r.code)+' '+r.name).toLowerCase().replace(/"/g,'')}" style="padding:9px 0;border-bottom:1px solid rgba(0,0,0,.05)"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:600">${r.name} <span style="font-family:monospace;font-size:11px;color:var(--sub)">${skuFrom(r.code)}</span></span><span style="font-family:'Lora',serif">${r.qty}${r.unit}</span></div><div style="display:flex;align-items:center;gap:10px;margin-top:4px"><div style="flex:1;min-width:0;font-size:11.5px;color:var(--sub)">下单/预约 ${r.qty}${r.unit}${(()=>{if(ckStateA(d)==='off')return '';const v=ckTallyA(d).per[r.name];if(v==null)return '';return ` · 核货 <b style="color:${v<r.qty?'var(--red)':'inherit'}">${v}${r.unit}</b>`;})()} · ${d.status==='交接完成'?'实收':'已入库'} <b style="color:${r.inQty>=r.qty?'var(--emerald)':'var(--red)'}">${r.inQty}${r.unit}</b>${d.status==='交接完成'?` · 短收 <b style="color:${r.inQty<r.qty?'var(--red)':'var(--sub)'}">${Math.max(0,r.qty-r.inQty)}</b> · 多收 <b style="color:${r.inQty>r.qty?'var(--amber)':'var(--sub)'}">${Math.max(0,r.inQty-r.qty)}</b>`:''} · 平台补采 <b style="color:${dvReplName(d,r.name)>0?'var(--amber)':'var(--sub)'}">${dvReplName(d,r.name)}</b>${r.unit}</div>${(ckStateA(d)!=='off'&&ckTallyA(d).per[r.name]!=null)?`<span class="ck-sku" data-k="${r.name}" style="flex:none;display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:999px;background:var(--mint-soft);border:1px solid rgba(5,150,105,.3);color:var(--emerald-2);font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap">核货明细 ›</span>`:''}</div></div>`).join('')+(rows.length?'<div id="dl-ln-none" style="display:none;padding:12px 0;color:var(--sub);text-align:center">没有匹配的商品</div>':'<div style="padding:12px 0;color:var(--sub);text-align:center">无商品明细</div>')
+      rows.map(r=>`<div class="dl-ln" data-q="${(skuFrom(r.code)+' '+r.name).toLowerCase().replace(/"/g,'')}" style="padding:9px 0;border-bottom:1px solid rgba(0,0,0,.05)"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:600">${r.name} <span style="font-family:monospace;font-size:11px;color:var(--sub)">${skuFrom(r.code)}</span></span></div><div style="display:flex;align-items:center;gap:10px;margin-top:4px"><div style="flex:1;min-width:0;font-size:11.5px;color:var(--sub)">应送 ${r.qty}${r.unit}${(()=>{if(ckStateA(d)==='off')return '';const v=ckTallyA(d).per[r.name];if(v==null)return '';return ` · 核货 <b style="color:${v<r.qty?'var(--red)':'inherit'}">${v}${r.unit}</b>`;})()} · ${d.status==='交接完成'?'实收':'已入库'} <b style="color:${r.inQty>=r.qty?'var(--emerald)':'var(--red)'}">${r.inQty}${r.unit}</b>${d.status==='交接完成'?` · 少送 <b style="color:${dvLineShort(r)?'var(--red)':'var(--sub)'}">${dvLineShort(r)}</b> · 品质问题 <b style="color:${dvLineQual(r)?'#B45309':'var(--sub)'}">${dvLineQual(r)}</b> · 多收 <b style="color:${r.inQty>r.qty?'var(--amber)':'var(--sub)'}">${Math.max(0,r.inQty-r.qty)}</b>`:''} · 平台补采 <b style="color:${dvReplName(d,r.name)>0?'var(--amber)':'var(--sub)'}">${dvReplName(d,r.name)}</b>${r.unit}</div>${(ckStateA(d)!=='off'&&ckTallyA(d).per[r.name]!=null)?`<span class="ck-sku" data-k="${r.name}" style="flex:none;display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:999px;background:var(--mint-soft);border:1px solid rgba(5,150,105,.3);color:var(--emerald-2);font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap">核货明细 ›</span>`:''}</div></div>`).join('')+(rows.length?'<div id="dl-ln-none" style="display:none;padding:12px 0;color:var(--sub);text-align:center">没有匹配的商品</div>':'<div style="padding:12px 0;color:var(--sub);text-align:center">无商品明细</div>')
     )}
-    <div style="margin:8px 16px 0;font-size:11.5px;color:var(--sub);line-height:1.6">实收数量由仓库<b>收货清点</b>后由 WMS 实时回写，商家端只读。少货部分<b>不冲减客户订单</b>，也不下调你的 GMV 与佣金。<b>平台补采</b>＝缺口由平台自营现货补货的数量（未补货为 0），按含税售价 ×(1+加价率) 在结算单中抵扣。<br><b>多收</b>：你送的比应送多，仓库<b>照收不设上限</b>，超出部分计入<b>在仓寄存库存</b>，<b>当天不参与售卖</b>、不结算，次日优先抵扣应送量。送来应送清单外的 SKU 属<b>送错</b>，仍需线下取回。</div>
+    <div style="margin:8px 16px 0;font-size:11.5px;color:var(--sub);line-height:1.6">实收数量由仓库<b>收货清点</b>后由 WMS 实时回写，商家端只读。<b>少送</b>＝货没送到；<b>品质问题</b>＝货送到了但品质不合格、仓库没收，不算进实收。这两部分<b>不冲减客户订单</b>，也不下调你的 GMV 与佣金。<b>平台补采</b>＝缺口由平台自营现货补货的数量（未补货为 0），按含税售价 ×(1+加价率) 在结算单中抵扣。<br><b>多收</b>：你送的比应送多，仓库<b>照收不设上限</b>，超出部分计入<b>在仓寄存库存</b>，<b>当天不参与售卖</b>、不结算，次日优先抵扣应送量。送来应送清单外的 SKU 属<b>送错</b>，仍需线下取回。</div>
     <div style="height:8px"></div>`,
     footer:`${(d.signed&&d.status!=='交接完成')?`<button class="btn" style="width:100%;background:var(--muted);color:#46604F" id="dl-wms">🔬 演示：模拟仓库扫码交接</button>`:`<button class="btn primary" style="width:100%" disabled>${d.status==='交接完成'?'已交接入仓':'待仓库交接'}</button>`}`,
     mount:(p)=>{

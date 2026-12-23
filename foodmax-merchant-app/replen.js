@@ -91,13 +91,15 @@ const LIST=[
    should:40,received:37,qty:3,selfPrice:2.30,status:'deducted',billNo:'ST202606-M0815',invNo:''},
   {no:'RPL-20260522-002',source:'receipt',deliveryNo:'SH20260522001',subOrderNo:'#SG20260522006',warehouse:'盛港DC',
    receiptTime:'2026-05-22 13:42',sku:'SKU8803',name:'菠菜',spec:'1kg/件',unit:'件',
-   should:12,received:10,qty:2,selfPrice:4.10,status:'invoiced',billNo:'ST202605-M0815-R3',invNo:'RPL-INV-2026-302'},
+   should:12,quality:2,received:10,qty:2,selfPrice:4.10,status:'invoiced',billNo:'ST202605-M0815-R3',invNo:'RPL-INV-2026-302'},
   {no:'RPL-20260518-001',source:'receipt',deliveryNo:'SH20260518001',subOrderNo:'#SG20260518009',warehouse:'裕廊DC',
    receiptTime:'2026-05-18 02:18',sku:'SKU8811',name:'鲜鸡蛋',spec:'30枚/盘',unit:'盘',
-   should:60,received:48,qty:12,selfPrice:9.20,status:'invoiced',billNo:'ST202605-M0815-R3',invNo:'RPL-INV-2026-301'},
+   should:60,quality:3,received:48,qty:12,selfPrice:9.20,status:'invoiced',billNo:'ST202605-M0815-R3',invNo:'RPL-INV-2026-301'},
 ];
 const GST=9;
 const money=n=>'S$'+(+n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+/* 到仓差额的构成：少送 / 品质问题（与送货单详情同口径） */
+const gapTxt=r=>{const q=r.quality||0,n=gap(r)-q;return [n?`少送 ${n} ${r.unit}`:'',q?`品质问题 ${q} ${r.unit}`:''].filter(Boolean).join('、');};
 // 缺口：到仓少货 = 应送−实收；售后补货无应送/实收概念，缺口记在 gapQty
 const gap  = r=>r.source==='aftersale'?(r.gapQty||r.qty):Math.max(0,r.should-r.received);
 const src  = r=>r.source||'receipt';
@@ -531,7 +533,7 @@ function openDetail(r){
       <div class="rp-ct">${r.no} <span class="desc">${stChip(r.status)}${srcChip(r)}</span></div>
       ${isAS
         ? `<div class="rp-note">客户签收后发现少送 <b>${gap(r)} ${r.unit}</b>，判<b>你方责任</b>，客户要求<b>补货不退款</b>。平台已用<b>自营现货</b>补发 <b>${r.qty} ${r.unit}</b>${r.refundQty?`，自营库存不足的 <b>${r.refundQty} ${r.unit}</b> 转为<b>退款</b>`:'（<b>全额覆盖</b>）'}。补发部分视同你向平台采购，货款在结算单中抵扣；客户订单商品/金额/发票<b>均未变更</b>。</div>`
-        : `<div class="rp-note warn">本单少货 <b>${gap(r)} ${r.unit}</b>，已由平台<b>自营现货全额补齐</b>，客户订单未受影响（商品/金额/发票不变）。缺口部分视同你向平台采购，货款在结算单中抵扣。</div>`}
+        : `<div class="rp-note warn">本单<b>${gapTxt(r)}</b>，已由平台<b>自营现货全额补齐</b>，客户订单未受影响（商品/金额/发票不变）。缺口部分视同你向平台采购，货款在结算单中抵扣。</div>`}
     </div>
 
     <div class="rp-card2">
@@ -544,7 +546,7 @@ function openDetail(r){
       <div class="rp-row"><span class="k">关联原订单（供应商子单）</span><span class="v">${r.subOrderNo}</span></div>
       <div class="rp-row"><span class="k">${isAS?'发货仓库':'入库仓库'}</span><span class="v">${r.warehouse}</span></div>
       <div class="rp-row"><span class="k">${isAS?'补发出库时间':'收货清点时间'}</span><span class="v">${r.receiptTime}<br><span style="font-size:11px;font-weight:400;color:var(--sub)">${isAS?'签收后 · 售后补发':'出库前 · 仓内清点'}</span></span></div>
-      <div class="rp-row"><span class="k">差异</span><span class="v neg">${isAS?`客户缺货 ${gap(r)} → 自营补发 ${r.qty}${r.refundQty?` ＋ 退款 ${r.refundQty}`:''} ${r.unit}`:`实收 ${r.received} − 应送 ${r.should} = -${gap(r)} ${r.unit}（数量少送）`}</span></div>
+      <div class="rp-row"><span class="k">差异</span><span class="v neg">${isAS?`客户缺货 ${gap(r)} → 自营补发 ${r.qty}${r.refundQty?` ＋ 退款 ${r.refundQty}`:''} ${r.unit}`:`实收 ${r.received} − 应送 ${r.should} = -${gap(r)} ${r.unit}（${gapTxt(r)}）`}</span></div>
     </div>
 
     <div class="rp-card2">
