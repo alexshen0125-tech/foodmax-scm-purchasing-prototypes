@@ -283,50 +283,6 @@ function ckSeedA(d){
   mk({at:t0,by:CK_WHO(),src:'后台',kind:'done',short:ckLinesA(d).reduce((a,l)=>a+Math.max(0,l.should-lines[l.key]),0)});
   d.check={by:CK_WHO(),at:t0,lines,snap,method:'manual',manualAdj:0};
 }
-const CK_RES={ok:['计数','var(--emerald-2)'],dup:['已扫过·不计数','var(--sub)'],full:['已扫够·不计数','var(--sub)'],not_in:['不是本单·不计数','var(--red)']};   /* 核货是商家自己核本单的货，不判断别仓 / 别单 */
-function ckRowKindA(x){
-  if(x.kind==='scan')return [stChip('扫码','#E1EBFF','#2563EB'),x.res==='ok'?'+1':'0',CK_RES[x.res]];
-  if(x.kind==='adj')return ['补录','+1',CK_RES.ok];
-  if(x.kind==='undo')return ['撤回一张','−1',CK_RES.ok];
-  if(x.kind==='manual')return ['手动填数',`${x.from}→${x.to}`,CK_RES.ok];
-  if(x.kind==='done')return [`<b>${x.short?'提交异常核货':'完成核货'}</b>`,'',[x.short?`少送 ${x.short} 件`:'与应送一致',x.short?'var(--red)':'var(--emerald-2)']];
-  return ['<b>撤回核货</b>','',['明细保留','var(--sub)']];
-}
-// 商品明细「明细 ›」：该商品的每一条核货明细（与 PC ck_skuLog 同口径）
-function ckSkuLogPageA(d,key){
-  const l=ckLinesA(d).find(x=>x.key===key)||{name:key,should:0,cap:0};let cum=0,sc=0;const rows=[];
-  (d.ckLog||[]).forEach(x=>{if(x.key!==key)return;
-    if(x.kind==='scan'&&x.res==='ok'){cum++;sc++;}else if(x.kind==='adj')cum++;else if(x.kind==='undo'){cum=Math.max(0,cum-1);if(x.undoScan)sc=Math.max(0,sc-1);}else if(x.kind==='manual'){cum=x.to;sc=Math.min(sc,x.to);}
-    rows.push({x,cum});});
-  const done=Math.min(cum,l.cap),scan=Math.min(sc,done);
-  pushPage({title:`核货明细 · ${l.name}`,subtitle:d.id,body:`<div style="padding:12px 16px">
-    <div class="dl-kbox" style="margin:0 0 12px"><div class="k"><div class="l">应送</div><div class="v">${l.should}</div></div><div class="k"><div class="l">已核</div><div class="v" ${done<l.should?'style="color:var(--red)"':''}>${done}</div></div><div class="k"><div class="l">扫码 / 手动</div><div class="v">${scan} / ${done-scan}</div></div></div>
-    <div style="background:#fff;border:1px solid rgba(0,0,0,.05);border-radius:12px;padding:2px 14px">
-    ${rows.reverse().map(({x,cum})=>{const k=ckRowKindA(x);return `<div style="padding:9px 0;border-bottom:1px solid rgba(0,0,0,.05)">
-      <div style="display:flex;align-items:center;gap:6px">${k[0]}${x.seq!=null?`<span style="font-size:12.5px;color:var(--sub)">序号 ${x.seq}</span>`:''}<b style="margin-left:auto">${k[1]}</b></div>
-      <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--sub);margin-top:3px"><span>${x.at} · ${x.by} · ${x.src}${x.pre?' · 截单前':''}</span><span style="color:${k[2][1]}">${k[2][0]} · 累计 ${cum}/${l.should}</span></div></div>`;}).join('')||'<div style="padding:20px 0;text-align:center;color:var(--sub)">该商品还没有核货明细</div>'}
-    </div></div>`});
-}
-// 送货单详情「核货记录」：只展示核货进度（2026-11-25 定：全部明细不在这里列，按商品点「明细 ›」看）
-function ckLogBoxA(d){
-  if(ckStateA(d)==='off')return '';
-  const st=ckStateA(d),p=ckTallyA(d),pct=p.tot?Math.round(p.done/p.tot*100):0,L=(d.ckLog||[]).map((x,i)=>({x,i})).reverse();
-  const need=!ckLocked(d)&&(st==='todo'||st==='stale'),sh=d.check?ckShortA(d):0;
-  const nm=x=>{const l=ckLinesA(d).find(y=>y.key===x.key);return x.key?(l?l.name:x.key):'';};
-  const row=({x,i},hide)=>{const k=ckRowKindA(x);
-    return `<div class="ck-log" style="${hide?'display:none;':''}padding:9px 0;border-bottom:1px solid rgba(0,0,0,.05)">
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="color:var(--sub);font-size:11.5px">#${i+1}</span>${k[0]}<span style="font-size:13px">${nm(x)}${x.seq!=null?` <span style="color:var(--sub)">序号 ${x.seq}</span>`:''}</span>${k[1]?`<b style="margin-left:auto">${k[1]}</b>`:''}</div>
-      <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--sub);margin-top:3px"><span>${x.at} · ${x.by} · ${x.src}${x.pre?' · 截单前':''}</span><span style="color:${k[2][1]}">${k[2][0]}${x.cum!=null&&x.kind!=='done'&&x.kind!=='revoke'?` · 累计 ${x.cum}`:''}</span></div></div>`;};
-  return `<div id="ck-log-anchor" style="margin:16px 16px 6px;font-weight:700;font-size:14px;scroll-margin-top:8px">核货记录 <span style="font-weight:500;font-size:12px;color:var(--sub)">明细在商品明细点「核货明细 ›」查看</span></div>
-  <div style="margin:0 16px;background:#fff;border:1px solid rgba(0,0,0,.05);border-radius:12px;padding:2px 14px">
-    <div style="padding:12px 0">
-      <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:12.5px;color:var(--sub)">核货进度</span><span><b style="font-size:16px">${p.done}</b><span style="color:var(--sub);font-size:12.5px"> / ${p.tot} 件</span></span></div>
-      <div style="height:6px;border-radius:3px;background:var(--muted);overflow:hidden;margin:7px 0"><div style="width:${pct}%;height:100%;background:${sh?'var(--amber)':'var(--emerald)'}"></div></div>
-      <div style="font-size:12px;color:var(--sub)">扫码 <b>${p.scan}</b> 件 · 手动 <b>${p.manual}</b> 件${st==='stale'?' · <b style="color:var(--red)">应送变了，请补核</b>':(d.check?(sh?` · <b style="color:var(--red)">少送 ${sh} 件</b>`:''):(p.done?' · <b style="color:#2563EB">核货中，还没点完成</b>':''))}</div></div>
-    ${need?`<div id="ck-log-go" class="ck-go${st==='stale'?' red':''}" style="margin:10px 0">${st==='stale'?'应送变了，去补核':(p.done?'继续扫码核货':'扫码核货')}</div>`:''}
-  </div>`;
-}
-
 function ckStateA(d){            // off / none / todo / stale / done
   if(!ckOnA())return 'off';
   ckSeedA(d);
@@ -528,8 +484,6 @@ function stChip(t,bg,c){return `<span style="font-size:11px;font-weight:700;padd
 function ckWithLogA(d,bar){if(!bar||ckStateA(d)==='off'||!(d.ckLog||[]).length)return bar||'';
   bar=bar.replace('<span style="font-weight:500;font-size:12px;opacity:.85">· 核完仓库才能收货</span>','');   // 已开始核货，省掉提示给「核货记录」腾位
   return `<div style="display:flex;gap:8px;align-items:flex-end"><div style="flex:1;min-width:0">${bar}</div><div data-ck="log" style="flex:none;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid rgba(5,150,105,.35);color:var(--emerald-2);background:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;cursor:pointer;white-space:nowrap">核货记录</div></div>`;}
-// 直达送货单详情的核货记录区
-function ckGoLogA(d){openSignDetail(d);setTimeout(()=>{const t=[...document.querySelectorAll('.page.show #ck-log-anchor')].pop();if(t)t.scrollIntoView({block:'start',behavior:'smooth'});},350);}
 function signinCard(d){
   if(d.booked===undefined)d.booked=false;if(d.signed===undefined)d.signed=(d.status==='已签到'||d.status==='交接完成');
   const done=d.status==='交接完成';
@@ -540,7 +494,7 @@ function signinCard(d){
     <div style="display:flex;align-items:center;gap:8px;margin:9px 0 3px;flex-wrap:wrap">${ckChipA(d)}${bkChip}${sgChip}${d.booked?`<span style="font-size:11.5px;color:var(--sub)">${d.bookWindow||d.window}</span>`:''}</div>
     <div class="dl-meta"><span class="k">备货单</span><span class="vv" style="font-family:monospace">${d.pickId}</span></div>
     <div class="dl-meta"><span class="k">入库仓库</span><span class="vv">${d.warehouse} · ${d.orderIds.length}单</span></div>
-    ${d.signed&&!done?`<div class="dl-meta"><span class="k"></span><span class="vv" style="color:var(--sub)">待仓库扫码交接</span></div>`:''}
+    ${d.signed&&!done?`<div class="dl-meta"><span class="k"></span><span class="vv" style="color:var(--sub)">待仓库扫码交接 <span data-a="wms" style="color:var(--emerald-2);font-weight:600;padding:6px 0 6px 8px;cursor:pointer">🔬 演示：模拟交接</span></span></div>`:''}
     <div class="dl-kbox"><div class="k"><div class="l">应送货(件)</div><div class="v">${dvSku(d).reduce((s,r)=>s+r.qty,0)}</div></div><div class="k"><div class="l">${done?'实收(件)':'已入库(件)'}</div><div class="v" ${dvGapQty(d)?'style="color:var(--red)"':''}>${dvSku(d).reduce((s,r)=>s+r.inQty,0)}</div></div><div class="k"><div class="l">平台补采(件)</div><div class="v" ${dvReplQty(d)>0?'style="color:var(--amber)"':''}>${dvReplQty(d)}</div></div></div>
     ${(()=>{const rs=dvSku(d),ov=rs.reduce((a,r)=>a+Math.max(0,r.inQty-r.qty),0);const err=whrOf(d.id).some(r=>r.type==='送错');
       return (ov||err)?`<div style="display:flex;align-items:center;gap:8px;margin-top:11px;flex-wrap:wrap">${err?stChip('有错货','var(--red-soft)','var(--red)'):''}${ov?stChip('多收 '+ov+' 件·已入寄存','var(--amber-soft)','#B45309'):''}</div>`:'';})()}
@@ -684,7 +638,8 @@ function dvSignQR(d){
     }});
 }
 function bindSignin(el,d){
-  el.querySelectorAll('[data-ck]').forEach(b=>b.onclick=()=>{const k=b.dataset.ck;if(k==='log')return ckGoLogA(d);ckOpenA(d,k==='go',null,k==='go');});
+  el.querySelectorAll('[data-ck]').forEach(b=>b.onclick=()=>{const k=b.dataset.ck;if(k==='log')return ckRecSheetA(d,'');ckOpenA(d,k==='go',null,k==='go');});
+  const wm=el.querySelector('[data-a=wms]');if(wm)wm.onclick=()=>{(d.labels||[]).forEach(l=>l.arrived=true);window.FM.deliveryHandover(d.id);toast('【演示】已交接入仓');rerenderSignin();};
   el.querySelectorAll('.dl-acts .a').forEach(b=>b.onclick=()=>{const a=b.dataset.a;
     // 签到与预约相互独立；签到由仓库扫码确认，商家端只出示签到码
     if(a==='print')dvPrint(d);
@@ -738,75 +693,78 @@ function openSignin(){
 }
 
 /* ============ 送货单详情（条码逐张 + 交接由仓库WMS，演示占位）============ */
+/* 按线上 App 还原：字段 / 文案以 merchant-app origin/main apps/mobile/src/modules/delivery/DeliveryDetailScreen.tsx 为准，不自行加区块。
+   本期改动只有三处：「下单/预约」与右侧应送合并为「应送」；单据信息加「收货结果」；商品行加「少送 / 品质问题」。 */
+const dvFullA=at=>at?(/^\d{4}-/.test(at)?at:'2026-'+at):'';
 function openSignDetail(d){
-  const meta=RECV[d.warehouse]||{};
-  const kv=(k,v)=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;font-size:13px;border-bottom:1px solid rgba(0,0,0,.05)"><span style="color:var(--sub);flex-shrink:0">${k}</span><span style="text-align:right;font-weight:500;word-break:break-all">${v||'—'}</span></div>`;
-  const sec=t=>`<div style="margin:16px 16px 6px;font-weight:700;font-size:14px">${t}</div>`;
-  const box=inner=>`<div style="margin:0 16px;background:#fff;border:1px solid rgba(0,0,0,.05);border-radius:12px;padding:2px 14px">${inner}</div>`;
-  const skuFrom=c=>'SKU'+String(c||'').split('-').pop();
-  const rows=dvSku(d);const totQty=rows.reduce((s,r)=>s+r.qty,0),totIn=rows.reduce((s,r)=>s+r.inQty,0);
-  const signed=d.signed||d.status==='交接完成';
+  const meta=RECV[d.warehouse]||{},rows=dvSku(d),inb=d.status==='交接完成',skuFrom=c=>'SKU'+String(c||'').split('-').pop();
+  const tot=rows.reduce((s,r)=>s+r.qty,0),totIn=rows.reduce((s,r)=>s+r.inQty,0);
+  const row=(k,v)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;font-size:14px;border-bottom:1px solid #F8FAFC"><span style="color:var(--sub);flex:none">${k}</span><span style="text-align:right;font-weight:500;word-break:break-all">${v}</span></div>`;
+  const sec=(t,inner)=>`<div style="margin:12px 16px 0;background:#fff;border-radius:12px;padding:4px 16px"><div style="padding:12px 0;font-size:14px;font-weight:600;border-bottom:1px solid #F1F5F9">${t}</div>${inner}</div>`;
+  const cs=ckStateA(d),ck={todo:'待核货',stale:'需重新核货',done:'已核货',none:'未核货'}[cs],canRec=['todo','stale','done'].includes(cs),pg=ck?ckTallyA(d):null;
+  const chip=t=>`<span style="background:#F1F5F9;border-radius:4px;padding:2px 6px">${t}</span>`;
+  const ckHtml=ck?`<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:12px;font-weight:400;color:var(--sub)"><span style="font-size:14px;font-weight:500;color:#0F172A">${ck}</span>${canRec?`
+    <span style="display:flex;align-items:center;gap:8px"><span style="width:64px;height:6px;border-radius:9px;background:#F1F5F9;overflow:hidden"><span style="display:block;height:100%;width:${pg.tot?Math.min(100,pg.done/pg.tot*100):0}%;background:var(--emerald)"></span></span>${pg.done}/${pg.tot}</span>
+    <span>扫码 ${pg.scan} · 手动 ${pg.manual}</span>
+    ${pg.scan||pg.manual?`<span style="display:flex;gap:4px">${pg.scan?chip('扫码核货'):''}${pg.manual?chip('手动核货'):''}</span>`:''}
+    ${d.check?`<span>${d.check.by} 于 ${dvFullA(d.check.at)} 提交</span>`:''}
+    <span class="ck-rec" style="color:var(--emerald-2);font-weight:600;cursor:pointer;padding:6px 0">核货记录</span>`:''}</div>`:'';
+  const res=!inb?'待清点':dvGapQty(d)?`<span style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${dvShortQty(d)?stChip('少送 '+dvShortQty(d)+' 件','var(--red-soft)','var(--red)'):''}${dvQualQty(d)?stChip('品质问题 '+dvQualQty(d)+' 件','var(--amber-soft)','#B45309'):''}</span>`:'足额收货';
+  const fine=dvFineWaived(d).all?'已免罚':!inb?'—':dvFineAmt(d)>0?`S$${dvFineAmt(d).toFixed(2)}${dvFineWaived(d).qty?`（报缺免罚 ${dvFineWaived(d).qty} 件）`:''}`:'无';
+  const foot=inb?'已收货':dvCutoff(d).passed?'待仓库交接':'备货中';
+  let codes=[];
   pushPage({title:'送货单详情',navbar:true,body:`
-    ${sec('单据信息')}
-    ${box(
-      kv('送货单号',`<span style="font-family:monospace">${d.id}</span>`)+
-      kv('来源单号(备货单)',`<span style="font-family:monospace">${d.pickId||'-'}</span>`)+
-      kv('入库仓库',d.warehouse)+
-      kv('送达时段',`${d.deliver} ${d.window||''}`)+
-      kv('应送货',`${totQty} 件`)+
-      (ckStateA(d)!=='off'?kv('核货',`<b style="color:${{none:'var(--sub)',done:'var(--emerald)',stale:'var(--red)'}[ckStateA(d)]||'#B45309'}">${{stale:'需重核',none:'未核货',todo:'待核货',done:'已核货'}[ckStateA(d)]}</b>`):'')+
-      kv('实收数量（收货清点）',d.status==='交接完成'?`<b style="color:${totIn<totQty?'var(--red)':(totIn>totQty?'var(--amber)':'var(--emerald)')}">${totIn}</b> 件${totIn>totQty?`（多收 ${totIn-totQty} 件 · 已入寄存）`:''}`:'待清点')+
-      kv('预约时间',d.booked?`${d.deliver} ${d.bookWindow||d.window}`:'未预约')+
-      kv('签到时间',signed?`${d.signTime||'00:12'} 仓库扫码确认`:'未签到')+
-      kv('交接时间',d.status==='交接完成'?`${d.deliver} 已交接入仓`:'未交接')+
-      kv('收货清点时间',d.status==='交接完成'?`${d.receiptTime||d.deliver+' 已清点'}（出库前·仓内清点）`:'未清点')+
-      kv('收货结果',d.status==='交接完成'?(dvGapQty(d)?[dvShortQty(d)?`<b style="color:var(--red)">少送 ${dvShortQty(d)} 件</b>`:'',dvQualQty(d)?`<b style="color:#B45309">品质问题 ${dvQualQty(d)} 件</b>`:''].filter(Boolean).join('、'):'<b style="color:var(--emerald)">足额收货</b>'):'待清点')+
-      kv('缺货罚款',d.status==='交接完成'?(dvFineWaived(d).all?'已免罚':dvFineAmt(d)>0?`<b style="color:var(--red)">S$${dvFineAmt(d).toFixed(2)}</b>${dvFineWaived(d).qty?`（报缺免罚 ${dvFineWaived(d).qty} 件）`:''}（${dvFineQty(d)} 件 × S$${dvFine(d).rate.toFixed(2)}/件 · ${dvFine(d).no}）`:'无'):'—')+
-      kv('平台补采',d.status==='交接完成'?`<b style="color:${dvReplQty(d)>0?'var(--amber)':'var(--sub)'}">${dvReplQty(d)}</b> 件${dvReplQty(d)>0?'（缺口由平台自营现货补货）':'（无需补货）'}`:'0 件')
-    )}
-    ${dvGapQty(d)?(()=>{const rs=(window.FM_REPL_BY_DELIVERY?window.FM_REPL_BY_DELIVERY(d.id):[]);
-      return `<div style="margin:12px 16px 0;background:${rs.length?'var(--amber-soft)':'var(--red-soft)'};color:${rs.length?'#B45309':'var(--red)'};font-size:12.5px;line-height:1.6;padding:11px 14px;border-radius:12px">
-        本单收货清点${[dvShortQty(d)?`<b>少送 ${dvShortQty(d)} 件</b>`:'',dvQualQty(d)?`<b>品质问题 ${dvQualQty(d)} 件</b>`:''].filter(Boolean).join('、')}。${rs.length
-          ?`缺口已由平台<b>自营现货全额补齐</b>，客户订单未受影响（商品/金额/发票不变），已生成平台补采单 ${rs.map(r=>r.no).join('、')}——按<b>你的含税售价 ×(1+加价率)</b> 计价并在结算单中抵扣。<div id="dl-repl-lk" style="font-weight:700;margin-top:6px;min-height:32px;display:flex;align-items:center;cursor:pointer">查看平台补采单 ›</div>`
-          :`自营现货不足以全额覆盖缺口，本单按<b>实收数量</b>出库并标缺货，不生成平台补采单。`}
-        ${dvFineAmt(d)>0?`<div style="margin-top:6px">另按缺货计<b>罚款 S$${dvFineAmt(d).toFixed(2)}</b>（${dvFineQty(d)} 件 × S$${dvFine(d).rate.toFixed(2)}/件，单号 ${dvFine(d).no}）——<b>罚款与是否补采无关，只要清点出缺口就计</b>。</div>`:''}
-        <div style="color:var(--sub);margin-top:4px">对实收数量有异议请<b>线下联系平台运营</b>核对，本期不设线上申诉入口。</div>
-      </div>`;})():''}
-    ${(ADDR[d.warehouse]||meta.d)?sec('交货地点信息')+box(
-      kv('入库仓库',d.warehouse)+
-      kv('详细地址',ADDR[d.warehouse])+
-      kv('送货联系人',meta.d&&meta.d[0]?meta.d[0].split(' ')[0]:'')+
-      kv('联系电话',meta.d&&meta.d[0]?(meta.d[0].split(' ')[1]||''):'')
-    ):''}
-    ${ckLogBoxA(d)}
-    <div class="dl-kbox" style="margin:0 16px"><div class="k"><div class="l">应送货(件)</div><div class="v">${totQty}</div></div><div class="k"><div class="l">${d.status==='交接完成'?'实收(件)':'已入库(件)'}</div><div class="v" ${totIn<totQty?'style="color:var(--red)"':''}>${totIn}</div></div><div class="k"><div class="l">平台补采(件)</div><div class="v" ${dvReplQty(d)>0?'style="color:var(--amber)"':''}>${dvReplQty(d)}</div></div></div>
-    ${whrOf(d.id).length?sec('错货 · 待退回')+box(
-      `<div style="padding:9px 0;font-size:12.5px;color:#B45309">本单被清点出 <b>${(function(l){return [...new Set(l.map(x=>x.type))].map(t=>`${t} ${l.filter(x=>x.type===t).reduce((a,x)=>a+x.qty,0)}${l.find(x=>x.type===t).unit}`).join(' · ');})(whrOf(d.id))}</b>，仓库已登记台账并留存照片，请线下取回；<b>不计入结算</b>。</div>`+
-      whrOf(d.id).map(r=>`<div style="padding:9px 0;border-top:1px solid rgba(0,0,0,.05)">
-        <div style="display:flex;align-items:center;gap:8px"><b>${r.name}</b>${stChip(r.type,r.type==='送错'?'var(--red-soft)':'var(--amber-soft)',r.type==='送错'?'var(--red)':'#B45309')}${r.status==='已取回'?stChip('已取回','var(--mint-soft)','var(--emerald-2)'):stChip('待取回','#E1EBFF','#2563EB')}</div>
-        <div style="font-size:11.5px;color:var(--sub);margin-top:3px">${r.skuCode} · ${r.spec} · ${r.qty}${r.unit} · 库位 ${r.slot}</div>
-      </div>`).join('')+
-      `<div id="dl-whr-go" style="padding:11px 0;color:var(--emerald);font-weight:700;font-size:13px;min-height:44px;display:flex;align-items:center;cursor:pointer;border-top:1px solid rgba(0,0,0,.05)">前往「退货单 › 仓库退回」查看明细与照片 ›</div>`
-    ):''}
-    ${sec('商品明细 · 按 SKU 件数')}
-    ${rows.length>1?`<div style="margin:0 16px 8px;position:relative"><input id="dl-ln-q" type="search" placeholder="搜索商品名称 / SKU编码" oninput="dlLineFilter(this.value)" style="width:100%;box-sizing:border-box;height:40px;border:1px solid rgba(0,0,0,.08);border-radius:10px;padding:0 12px;font-size:14px;background:#fff"></div>`:''}
-    ${box(
-      rows.map(r=>`<div class="dl-ln" data-q="${(skuFrom(r.code)+' '+r.name).toLowerCase().replace(/"/g,'')}" style="padding:9px 0;border-bottom:1px solid rgba(0,0,0,.05)"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:600">${r.name} <span style="font-family:monospace;font-size:11px;color:var(--sub)">${skuFrom(r.code)}</span></span></div><div style="display:flex;align-items:center;gap:10px;margin-top:4px"><div style="flex:1;min-width:0;font-size:11.5px;color:var(--sub)">应送 ${r.qty}${r.unit}${(()=>{if(ckStateA(d)==='off')return '';const v=ckTallyA(d).per[r.name];if(v==null)return '';return ` · 核货 <b style="color:${v<r.qty?'var(--red)':'inherit'}">${v}${r.unit}</b>`;})()} · ${d.status==='交接完成'?'实收':'已入库'} <b style="color:${r.inQty>=r.qty?'var(--emerald)':'var(--red)'}">${r.inQty}${r.unit}</b>${d.status==='交接完成'?` · 少送 <b style="color:${dvLineShort(r)?'var(--red)':'var(--sub)'}">${dvLineShort(r)}</b> · 品质问题 <b style="color:${dvLineQual(r)?'#B45309':'var(--sub)'}">${dvLineQual(r)}</b> · 多收 <b style="color:${r.inQty>r.qty?'var(--amber)':'var(--sub)'}">${Math.max(0,r.inQty-r.qty)}</b>`:''} · 平台补采 <b style="color:${dvReplName(d,r.name)>0?'var(--amber)':'var(--sub)'}">${dvReplName(d,r.name)}</b>${r.unit}</div>${(ckStateA(d)!=='off'&&ckTallyA(d).per[r.name]!=null)?`<span class="ck-sku" data-k="${r.name}" style="flex:none;display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:999px;background:var(--mint-soft);border:1px solid rgba(5,150,105,.3);color:var(--emerald-2);font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap">核货明细 ›</span>`:''}</div></div>`).join('')+(rows.length?'<div id="dl-ln-none" style="display:none;padding:12px 0;color:var(--sub);text-align:center">没有匹配的商品</div>':'<div style="padding:12px 0;color:var(--sub);text-align:center">无商品明细</div>')
-    )}
-    <div style="margin:8px 16px 0;font-size:11.5px;color:var(--sub);line-height:1.6">实收数量由仓库<b>收货清点</b>后由 WMS 实时回写，商家端只读。<b>少送</b>＝货没送到；<b>品质问题</b>＝货送到了但品质不合格、仓库没收，不算进实收。这两部分<b>不冲减客户订单</b>，也不下调你的 GMV 与佣金。<b>平台补采</b>＝缺口由平台自营现货补货的数量（未补货为 0），按含税售价 ×(1+加价率) 在结算单中抵扣。<br><b>多收</b>：你送的比应送多，仓库<b>照收不设上限</b>，超出部分计入<b>在仓寄存库存</b>，<b>当天不参与售卖</b>、不结算，次日优先抵扣应送量。送来应送清单外的 SKU 属<b>送错</b>，仍需线下取回。</div>
-    <div style="height:8px"></div>`,
-    footer:`${(d.signed&&d.status!=='交接完成')?`<button class="btn" style="width:100%;background:var(--muted);color:#46604F" id="dl-wms">🔬 演示：模拟仓库扫码交接</button>`:`<button class="btn primary" style="width:100%" disabled>${d.status==='交接完成'?'已交接入仓':'待仓库交接'}</button>`}`,
-    mount:(p)=>{
-      p.querySelectorAll('.ck-sku').forEach(e=>e.onclick=ev=>{ev.stopPropagation();ckSkuLogPageA(d,e.dataset.k);});
-      const lm=p.querySelector('#ck-log-more');if(lm)lm.onclick=()=>{p.querySelectorAll('.ck-log').forEach(e=>e.style.display='');lm.remove();};
-      const lg=p.querySelector('#ck-log-go');if(lg)lg.onclick=()=>{popPage();setTimeout(()=>ckOpenA(d,true,null,true),60);};
-      const wgo=p.querySelector('#dl-whr-go');
-      if(wgo)wgo.onclick=()=>{popPage();window.FM_MOD&&window.FM_MOD.return?window.FM_MOD.return():toast('退货单模块加载中');};
-      const rlk=p.querySelector('#dl-repl-lk');
-      if(rlk)rlk.onclick=()=>{window.FM_MOD&&window.FM_MOD.replen?window.FM_MOD.replen():toast('平台补采模块加载中');};
-      const wms=p.querySelector('#dl-wms');
-      if(wms)wms.onclick=()=>confirmDialog({title:'模拟仓库扫码交接',body:`【演示】模拟仓库 WMS 扫齐 ${d.should} 张标签，${d.orderIds.length} 个订单将转「备货中」。真实由仓库端扫码，商家不操作。`,okText:'模拟交接',onOk:()=>{(d.labels||[]).forEach(l=>l.arrived=true);window.FM.deliveryHandover(d.id);toast('【演示】已交接入仓，订单转备货中');popPage();rerenderSignin();}});
+    ${sec('单据信息',
+      row('送货单号',d.id)+row('来源单号(备货单)',d.pickId||'—')+row('入库仓库',d.warehouse)+row('送达时段',d.window||'—')+
+      row('应送货',tot)+row('已入库',inb?totIn:0)+
+      row('清点时间',inb?(d.receiptTime||''):'')+row('收货结果',res)+
+      row('补采数量',!inb?'待清点':dvReplQty(d)>0?`少货 ${dvReplQty(d)}`:'0')+row('缺货罚款',fine)+
+      row('签到时间',(d.signed||inb)?`${dvFullA(d.deliver)} ${d.signTime||'00:12'}`:'未签到')+
+      row('交接时间',inb?(d.receiptTime||dvFullA(d.deliver)):'未交接')+
+      (ck?row('核货',ckHtml):''))}
+    ${sec('交货地点信息',row('入库仓库',d.warehouse)+row('详细地址',ADDR[d.warehouse]||'—')+`<div class="dl-shift">${shiftContactsA(d.warehouse)}</div>`)}
+    ${sec('商品明细 · 按 SKU 件数',`
+      <div style="padding-top:8px;font-size:12px;color:var(--sub)">共 ${rows.length} 个 SKU</div>
+      <div style="display:flex;gap:8px;padding:12px 0"><input class="dl-q" type="search" placeholder="搜索商品名称 / SKU编码" style="flex:1;min-width:0;box-sizing:border-box;height:40px;border:1px solid #E2E8F0;border-radius:8px;padding:0 12px;font-size:14px;background:#fff"><div class="dl-codes" style="flex:none;height:40px;box-sizing:border-box;display:flex;align-items:center;border:1px solid #E2E8F0;border-radius:8px;padding:0 12px;font-size:13px;color:var(--sub);cursor:pointer">SKU 编码（批量）</div></div>
+      ${rows.map(r=>{const v=ck?ckTallyA(d).per[r.name]:null;return `<div class="dl-ln" data-sku="${skuFrom(r.code)}" data-q="${(skuFrom(r.code)+' '+r.name).toLowerCase().replace(/"/g,'')}" style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #F8FAFC">
+        <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:500">${r.name}</div>
+          <div style="margin-top:4px;font-size:12px;color:var(--sub)">已入库 ${inb?r.inQty:0}</div>
+          ${inb&&dvLineGap(r)?`<div style="margin-top:4px;font-size:12px;font-weight:600;display:flex;gap:12px">${dvLineShort(r)?`<span style="color:var(--red)">少送 ${dvLineShort(r)}</span>`:''}${dvLineQual(r)?`<span style="color:#B45309">品质问题 ${dvLineQual(r)}</span>`:''}</div>`:''}
+          ${ck?`<div style="margin-top:4px;font-size:12px;${v!=null&&v<r.qty?'color:var(--red);font-weight:600':'color:var(--sub)'}">实际核货 ${v==null?'—':v}</div>`:''}</div>
+        <div style="flex:none;display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between"><span style="font-size:14px;font-weight:600">应送 ${r.qty}</span>${canRec?`<span class="ck-rec" data-k="${r.name}" style="margin-top:8px;min-height:32px;display:flex;align-items:center;border:1px solid rgba(5,150,105,.3);background:var(--mint-soft);border-radius:99px;padding:0 10px;font-size:12px;font-weight:600;color:var(--emerald-2);cursor:pointer">核货记录 ›</span>`:''}</div></div>`;}).join('')}
+      <div class="dl-none" style="display:${rows.length?'none':''};padding:24px 0;text-align:center;font-size:14px;color:var(--sub)">${rows.length?'没有匹配的商品':'暂无商品明细'}</div>`)}
+    <div style="height:16px"></div>`,
+    footer:`<div style="height:44px;border-radius:8px;background:#F1F5F9;color:#64748B;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600">${foot}</div>`,
+    mount:p=>{
+      bindShiftContactsA(p);
+      p.querySelectorAll('.ck-rec').forEach(e=>e.onclick=()=>ckRecSheetA(d,e.dataset.k||''));
+      const q=p.querySelector('.dl-q'),cb=p.querySelector('.dl-codes');
+      const flt=()=>{const k=q.value.trim().toLowerCase();let n=0;p.querySelectorAll('.dl-ln').forEach(e=>{const hit=(!k||e.dataset.q.includes(k))&&(!codes.length||codes.includes(e.dataset.sku));e.style.display=hit?'flex':'none';if(hit)n++;});p.querySelector('.dl-none').style.display=n?'none':'';};
+      q.oninput=flt;
+      cb.onclick=()=>dvCodesSheetA(codes,c=>{codes=c;cb.textContent=c.length?`${c.length} 个 SKU`:'SKU 编码（批量）';cb.style.color=cb.style.borderColor=c.length?'var(--emerald)':'';if(!c.length){cb.style.color='var(--sub)';cb.style.borderColor='#E2E8F0';}flt();});
     }});
+}
+function dvSheetA(html){const m=document.createElement('div');m.className='sheet-mask';m.innerHTML=`<div class="sheet" style="padding:4px 20px 20px;box-sizing:border-box;max-height:85%;display:flex;flex-direction:column">${html}</div>`;
+  document.querySelector('.phone').appendChild(m);m.onclick=e=>{if(e.target===m)m.remove();};return m;}
+const dvSheetHd=t=>`<div style="flex:none;height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)"><b style="font-size:16px">${t}</b><span class="x" style="font-size:14px;color:var(--sub);cursor:pointer;padding:12px 0;flex:none">取消</span></div>`;
+// 批量输入 SKU 编码（线上 SkuCodesSheet：换行输入、自动去重、最多 10 个）
+function dvCodesSheetA(cur,done){
+  const m=dvSheetA(dvSheetHd('批量输入 SKU 编码')+`<textarea rows="6" placeholder="批量输入 SKU 编码，换行输入多个。" style="margin-top:12px;width:100%;box-sizing:border-box;border:1px solid #E2E8F0;border-radius:8px;padding:10px 12px;font-size:14px;font-family:inherit">${cur.join('\n')}</textarea>
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin:8px 0"><span>重复内容自动过滤</span><span class="n"></span></div><div class="e" style="display:none;font-size:13px;color:var(--red);margin-bottom:8px">最多支持 10 个 SKU 编码</div>
+    <button class="btn primary ok" style="width:100%">确定</button>`);
+  const ta=m.querySelector('textarea'),ok=m.querySelector('.ok'),parse=()=>[...new Set(ta.value.split(/[\s,，;；]+/).filter(Boolean))];
+  const cnt=()=>{const n=parse().length;m.querySelector('.n').textContent=`已输入 ${n}/10 条`;m.querySelector('.e').style.display=n>10?'':'none';ok.disabled=n>10;};
+  ta.oninput=cnt;cnt();m.querySelector('.x').onclick=()=>m.remove();ok.onclick=()=>{const c=parse();m.remove();done(c);};
+}
+// 核货记录（线上 CheckRecordSheet）：按商品筛选 + 时间正倒序；只列扫码 / 删除扫码 / 手动改数
+function ckRecSheetA(d,key){
+  let desc=true;const ls=ckLinesA(d);
+  const m=dvSheetA(dvSheetHd(`核货记录 · ${d.id}`)+`<div style="flex:none;display:flex;gap:8px;padding:12px 0"><select style="flex:1;min-width:0;height:40px;border:1px solid #E2E8F0;border-radius:8px;padding:0 10px;font-size:14px;background:#fff"><option value="">全部商品</option>${ls.map(l=>`<option value="${l.key}" ${l.key===key?'selected':''}>${l.name}</option>`).join('')}</select><div class="o" style="flex:none;height:40px;box-sizing:border-box;display:flex;align-items:center;border:1px solid #E2E8F0;border-radius:8px;padding:0 12px;font-size:14px;cursor:pointer"></div></div><div class="l" style="height:420px;min-height:0;overflow-y:auto"></div>`);
+  const draw=()=>{m.querySelector('.o').textContent=desc?'最新在前':'最早在前';
+    const rs=(d.ckLog||[]).filter(x=>x.key&&(!key||x.key===key)).map(x=>({x,act:x.kind==='scan'?(x.res==='ok'?'扫码 +1':''):x.kind==='adj'?'手动 +1':x.kind==='undo'?(x.undoScan?'删除扫码 -1':'手动 -1'):(x.kind==='manual'&&x.to!==x.from)?`手动 ${x.to>x.from?'+':''}${x.to-x.from}`:''})).filter(r=>r.act);
+    if(desc)rs.reverse();
+    m.querySelector('.l').innerHTML=rs.map(({x,act})=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="font-size:12px;color:var(--sub)">${dvFullA(x.at)}</div><div style="font-size:15px">${(ls.find(l=>l.key===x.key)||{name:x.key}).name}</div><div style="display:flex;justify-content:space-between;margin-top:4px;font-size:14px"><b style="font-weight:500">${act}</b><span style="color:var(--sub)">${x.by}</span></div></div>`).join('')||'<div style="padding:40px 0;text-align:center;font-size:14px;color:var(--sub)">暂无核货记录</div>';};
+  m.querySelector('select').onchange=e=>{key=e.target.value;draw();};m.querySelector('.o').onclick=()=>{desc=!desc;draw();};m.querySelector('.x').onclick=()=>m.remove();draw();
 }
 
 /* ============ 交货进度 ============ */
@@ -1547,7 +1505,3 @@ window.FM_MOD.pickDeadline=pickDeadline;
 window.FM_MOD.returnBadge=()=>RETURN.filter(g=>g.st==='待提货').length+(window.FM.DB.whReturns||[]).filter(r=>r.status==='待取回').length;
 })();
 
-// 送货单详情商品明细筛选：按商品名称 / SKU编码 模糊匹配（不区分大小写），与 PC deliv_lineFilter 同口径
-window.dlLineFilter=function(v){const q=(v||'').trim().toLowerCase();let n=0;
-  document.querySelectorAll('.dl-ln').forEach(el=>{const hit=!q||el.dataset.q.includes(q);el.style.display=hit?'':'none';if(hit)n++;});
-  const none=document.getElementById('dl-ln-none');if(none)none.style.display=(q&&!n)?'':'none';};

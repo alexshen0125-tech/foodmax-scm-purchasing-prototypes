@@ -244,51 +244,6 @@
   // 已核货的单子，「重新核货」= 撤回 + 重开编辑（签到前）
   window.ck_reopen=function(id){const d=dvGet(id);if(!d||isLocked(d))return;CK={edit:id};closeDrawer();ck_open(id);};
 
-  /* ---------- 送货单详情 · 核货记录（每扫一次 / 每填一次一条明细）---------- */
-  const RES={ok:['计数','var(--g)'],dup:['已扫过 · 不计数','var(--ts)'],full:['已扫够 · 不计数','var(--ts)'],not_in:['不是本单 · 不计数','var(--r)']};
-  function rowKind(x){
-    if(x.kind=='scan')return ['<span class="tag t-b"><span class="dot"></span>扫码</span>',x.res=='ok'?'+1':'0',RES[x.res]];
-    if(x.kind=='adj')return ['补录（标签破损）','+1',['计数','var(--g)']];
-    if(x.kind=='undo')return ['撤回一张','−1',['计数','var(--g)']];
-    if(x.kind=='manual')return ['手动填数',`${x.from} → ${x.to}`,['计数','var(--g)']];
-    if(x.kind=='done')return [x.short?'<b style="color:var(--r)">提交异常核货</b>':'<b style="color:var(--g)">完成核货</b>','—',[x.short?`少送 ${x.short} 件`:'与应送一致',x.short?'var(--r)':'var(--g)']];
-    return ['<b>撤回核货</b>','—',['明细保留，回到核货中','var(--ts)']];
-  }
-  window.ckHistoryCard=function(d){
-    if(!ckOn())return '';const st=ckState(d),p=ckTally(d),pct=p.tot?Math.round(p.done/p.tot*100):0;
-    const L=(d.ckLog||[]).map((x,i)=>({x,i})).reverse(),need=!isLocked(d)&&(st=='todo'||st=='stale');
-    const nm=x=>x.name||'—';
-    const prog=`<div style="padding:16px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap">
-      <div style="font-size:13px;color:var(--ts);white-space:nowrap">核货进度</div>
-      <div style="flex:1;min-width:200px;max-width:420px;height:8px;border-radius:4px;background:var(--bd2);overflow:hidden"><div style="width:${pct}%;height:100%;background:${(d.check&&ckShortQty(d))?'var(--y)':'var(--g)'}"></div></div>
-      <div style="font-size:15px;white-space:nowrap"><b>${p.done}</b> <span style="color:var(--ts)">/ ${p.tot} 件</span></div>
-      <div style="font-size:12.5px;color:var(--ts)">扫码 <b style="color:var(--tp)">${p.scan}</b> 件 · 手动 <b style="color:var(--tp)">${p.manual}</b> 件${st=='stale'?' · <b style="color:var(--r)">应送变了，已扫的保留，请补核后再点完成</b>':(d.check?'':(p.done?' · <b style="color:var(--b)">核货中，还没点完成</b>':''))}</div>
-      ${need?`<button class="btn btn-p btn-sm" style="margin-left:auto" onclick="ck_open('${d.id}')">${st=='stale'?'补核':(p.done?'继续核货':'核货')}</button>`:''}</div>`;
-    /* 2026-11-25：详情只展示核货进度，不列全部明细；每条明细在「商品明细 › 商家核货数量 › 明细」按商品查看 */
-    return `<div class="card" style="margin-bottom:14px"><div class="card-hd"><div style="display:flex;align-items:baseline;gap:10px"><h3>核货记录</h3><span class="sub">每扫一张、每填一次数都记一条明细，在下方商品明细点「明细」查看</span></div></div>
-      ${prog}</div>`;
-  };
-
-  /* 商品明细「明细」：该 SKU 的每一条核货明细（右侧抽屉），带该商品累计 */
-  window.ck_skuLog=function(id,sku){
-    const d=dvGet(id);if(!d)return;const l=ckLines(d).find(x=>x.sku==sku)||{name:sku,should:0};
-    let cum=0,sc=0;const rows=[];
-    (d.ckLog||[]).forEach(x=>{if(x.sku!=sku)return;
-      if(x.kind=='scan'&&x.res=='ok'){cum++;sc++;}else if(x.kind=='adj')cum++;else if(x.kind=='undo'){cum=Math.max(0,cum-1);if(x.undoScan)sc=Math.max(0,sc-1);}else if(x.kind=='manual'){cum=x.to;sc=Math.min(sc,x.to);}
-      rows.push({x,cum});});
-    const done=Math.min(cum,l.cap!=null?l.cap:cum),scan=Math.min(sc,done);
-    drawer(`<div class="drawer-hd"><div><h3>核货明细 · ${l.name}</h3><div class="sub" style="margin-top:4px;font-size:12px"><span class="mono">${sku}</span> · <span class="mono">${d.id}</span></div></div><span class="x" onclick="closeDrawer()">×</span></div>
-      <div class="drawer-bd">
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px 24px;margin-bottom:16px">
-          ${[['应送数量',l.should],['已核数量',`<b style="color:${done<l.should?'var(--r)':'var(--tp)'}">${done}</b>`],['扫码',scan],['手动',done-scan]].map(k=>`<div><div style="font-size:12px;color:var(--ts);margin-bottom:3px">${k[0]}</div><div style="font-size:15px">${k[1]}</div></div>`).join('')}
-        </div>
-        <table><thead><tr><th>时间</th><th>核货时点</th><th>操作人</th><th>来源</th><th>动作</th><th style="text-align:right">标签序号</th><th style="text-align:right">数量</th><th>结果</th><th style="text-align:right">累计已核</th></tr></thead><tbody>
-        ${rows.reverse().map(({x,cum})=>{const k=rowKind(x);return `<tr><td style="white-space:nowrap">${x.at}</td><td>${x.pre?'<span class="tag t-y"><span class="dot"></span>截单前</span>':'<span style="color:var(--ts)">截单后</span>'}</td><td>${x.by}</td><td>${x.src}</td><td style="white-space:nowrap">${k[0]}</td><td style="text-align:right">${x.seq!=null?x.seq:'—'}</td><td style="text-align:right">${k[1]}</td><td style="white-space:nowrap;color:${k[2][1]}">${k[2][0]}</td><td style="text-align:right">${cum} <span style="color:var(--ts)">/ ${l.should}</span></td></tr>`;}).join('')||'<tr><td colspan="9" style="text-align:center;color:var(--ts);padding:24px">该商品还没有核货明细</td></tr>'}
-        </tbody></table>
-      </div>
-      <div class="drawer-ft"><button class="btn btn-o" onclick="closeDrawer()">关闭</button></div>`);
-  };
-
   // 页头「待核货 N」= 列表里所有显示待核货 / 需重核的未签到单（含截单前）；菜单 / 金刚区角标只算已截单（ckPendingCount）
   window.ckTodoAll=function(){if(!ckOn())return 0;return (DB.deliveries||[]).filter(d=>!isLocked(d)&&ckBlocked(d)).length;};
 
