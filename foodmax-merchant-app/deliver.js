@@ -1033,7 +1033,7 @@ function retKind(g){return g.pre?'售前退货':'售后退货';}
    售前退货：工单号位置换成「售前退货」描边标签，客户 / 关联订单后多「送货单」 */
 const RET_CUSTS=['金****','鼎****','聚****','小****','翠****','南****','食****','新****'];
 function retCust(g){if(g.client)return g.client;let h=0;for(const c of g.no)h=(h*31+c.charCodeAt(0))>>>0;return RET_CUSTS[h%RET_CUSTS.length];}
-function retSuit(g){return g.pre?'':(g.suit||'AS-'+g.no.slice(-8));}
+function retSuit(g){return g.suit||(g.pre?'AS-'+g.no.slice(5,9)+g.no.slice(-4):'AS-'+g.no.slice(-8));}   // 截单后取消的退货单线上同样有工单号
 const RET_BADGE={'待仓库入库':['#EFEAFB','#6B4FB8'],'待提货':['#E1EBFF','#2563EB'],'部分提货':['var(--amber-soft)','#B45309'],'已提货':['var(--mint-soft)','var(--emerald-2)'],'无法取回':['var(--red-soft)','var(--red)'],'逾期未提':['var(--muted)','var(--sub)'],'已取消':['var(--muted)','var(--sub)']};
 function retBadge(t,c){c=c||['var(--muted)','var(--sub)'];return `<span style="display:inline-block;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:${c[0]};color:${c[1]};white-space:nowrap">${t}</span>`;}
 const RET_PRE_TAG='<span style="display:inline-block;font-size:10.5px;font-weight:700;color:var(--emerald-2);border:1px solid var(--emerald);padding:0 6px;border-radius:4px;line-height:16px">售前退货</span>';
@@ -1046,14 +1046,14 @@ function returnCard(g){
   return `<div data-rno="${g.no}" style="margin:0 16px 12px;background:#fff;border-radius:14px;padding:16px;cursor:pointer">
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
       <div style="min-width:0;flex:1"><div style="font-family:monospace;font-size:14px;font-weight:600;color:#1E293B;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${g.no}</div>
-        <div style="margin-top:4px;font-family:monospace;font-size:12px;color:#94A3B8">${g.pre?RET_PRE_TAG:retSuit(g)}</div></div>
+        <div style="margin-top:4px;font-family:monospace;font-size:12px;color:#94A3B8">${retSuit(g)}${g.pre?` <span style="margin-left:4px">${RET_PRE_TAG}</span>`:''}</div></div>
       ${retBadge(g.st,RET_BADGE[g.st])}
     </div>
     <div style="margin-top:12px;background:#F4FAF7;border-radius:12px;padding:12px;font-size:14px;font-weight:600;color:#064E3B;display:flex;align-items:center;gap:8px">${retFirstItem(g)}${g.items.some(x=>x.gift)?'<span style="font-size:10px;color:#7E3AF2;border:1px solid #7E3AF2;border-radius:4px;padding:0 4px;font-weight:400">含赠品</span>':''}</div>
     <div style="margin-top:12px;background:#F4FAF7;border-radius:12px;padding:8px 0;display:flex">${retCardQty('退回数量',retQtyHtml(g))}${retCardQty('取回数量',pickQtyHtml(g))}${retCardQty('退货金额',retAmtHtml(g))}</div>
     <div style="margin-top:8px;background:#F4FAF7;border-radius:12px;padding:8px 0;display:flex">${retCardQty('差异数量',diffQtyHtml(g),diffDanger)}${retCardQty('赔付金额',retCompHtml(g))}</div>
     ${retPreTip(g)?`<div style="margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:#1E293B;background:#fff">${retTipHtml(g,1)}</div>`:''}
-    <div style="margin-top:12px;display:flex;gap:16px">${sum('客户',retCust(g))}${sum('关联订单',g.orderNo||'—',true)}${g.pre&&!retPreTip(g)?sum('送货单',g.dnNo,true):''}</div>
+    <div style="margin-top:12px;display:flex;gap:16px">${sum('客户',retCust(g))}${sum('关联订单',g.orderNo||'—',true)}</div>
     <div style="margin-top:12px;padding-top:12px;border-top:1px solid #F1F5F9;display:flex;align-items:center;justify-content:space-between;gap:8px">
       ${g.st==='待提货'?`<div style="flex:1;min-width:0"><div style="font-size:12px;color:var(--sub)">已到仓，凭提货码到仓提货</div><div style="margin-top:4px;font-size:12px;font-weight:600;color:#D97706">提货截止 剩 ${remainTxt(pickDeadline(g)-Date.now())}</div></div><span data-code="${g.no}" style="border:1px solid var(--emerald);color:var(--emerald-2);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer">出示提货码</span>`:'<div style="flex:1"></div>'}
       <span style="color:#64748B">›</span>
@@ -1075,7 +1075,7 @@ function openReturnDetail(no){
   const amt=retAmtHtml(g);
   /* 线上：工单信息 = 工单号 / 关联正向订单 / 客户 / 类型 / 原因 / 金额 / 赔付金额 / 判责 / 退货状态 / 存放仓库 / 提货截止；售前退货改「取消信息」 */
   const info=g.pre
-    ?sec('取消信息')+box(kv('关联正向订单',mono(g.orderNo))+kv('送货单号',mono(g.dnNo))+kv('客户',retCust(g))+kv('取消时间',g.cancelAt)+kv('取消原因',g.cancelReason||'—')+kv('金额',amt)+kv('赔付金额',retCompHtml(g))+kv('退货状态',retStTxt(g))+kv('存放仓库',g.ware)+(pd?kv('提货截止',pd):''))
+    ?sec('取消信息')+box(kv('工单号',mono(retSuit(g)))+kv('关联正向订单',mono(g.orderNo))+kv('送货单号',mono(g.dnNo))+kv('客户',retCust(g))+kv('取消时间',g.cancelAt)+kv('取消原因',g.cancelReason||'—')+kv('金额',amt)+kv('赔付金额',retCompHtml(g))+kv('退货状态',retStTxt(g))+kv('存放仓库',g.ware)+(pd?kv('提货截止',pd):''))
     :sec('工单信息')+box(kv('工单号',mono(retSuit(g)))+kv('关联正向订单',mono(g.orderNo))+kv('客户',retCust(g))+kv('类型','退货退款')+kv('原因',g.reason||'—')+kv('金额',amt)+kv('赔付金额',retCompHtml(g))+kv('判责',g.liable||'商家责任')+kv('退货状态',retStTxt(g))+kv('存放仓库',g.ware)+(pd?kv('提货截止',pd):''));
   const itemRow=x=>`<div style="padding:11px 0;border-bottom:1px solid rgba(0,0,0,.05)">
       <div><b style="font-size:14px">${x.name}</b>${x.gift?'<span style="font-size:10px;color:#7E3AF2;background:#E9DFFC;border-radius:4px;padding:0 4px;margin-left:6px">赠品</span>':''}</div>
