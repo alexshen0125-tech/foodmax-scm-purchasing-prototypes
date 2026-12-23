@@ -846,7 +846,7 @@ const RETURN=[
  {no:'TKD2026121208271303',pre:true,orderNo:'#SG20261212014',dnNo:'SH20261212003',cancelAt:relTs(-28),cancelBy:'客服',cancelReason:'客户临时不要了',ware:'裕廊DC',st:'待提货',order:relTs(-28),gen:relTs(-26),code:'731303',arrive:relTs(-20),pickup:'',
   items:[{name:'芥蓝',sku:'SKU8813',spec:'10kg/件',unit:'件',cxQty:1,retQty:1,pickQty:null,price:32.50},{name:'上海青',sku:'SKU8806',spec:'1kg/件',unit:'件',cxQty:2,retQty:0,pickQty:null,price:5.50}]},
  {no:'TKD2026120908271003',pre:true,orderNo:'#SG20261209021',dnNo:'SH20261209011',cancelAt:relTs(-80),cancelBy:'客服',cancelReason:'客户下错单',ware:'裕廊DC',st:'部分提货',order:relTs(-80),gen:relTs(-76),code:'731003',arrive:relTs(-70),pickup:relTs(-30),done:relTs(-30),
-  items:[{name:'菜心',sku:'SKU8866',spec:'10kg/件',unit:'件',ordQty:6,cxQty:4,retQty:3,pickQty:2,price:25.20}]},
+  items:[{name:'菜心',sku:'SKU8866',spec:'10kg/件',unit:'件',cxQty:4,retQty:3,pickQty:2,price:25.20}]},
  {no:'TKD2026070108270015',orderNo:'#SG20260701015',ware:'兀兰DC',st:'待提货',order:relTs(-30),gen:relTs(-30),code:'582716',arrive:relTs(-20),pickup:'',
   items:[{name:'芥蓝',sku:'SKU8813',spec:'10kg/件',unit:'件',retQty:2,pickQty:null,price:32.50,acts:['GF261103']},{name:'白菜',sku:'SKU8802',spec:'1kg/件',unit:'件',retQty:1,pickQty:null,price:0,gift:{kind:'单品满赠',name:'芥蓝满 2 件送白菜 1 件',rule:{buy:2,get:1,max:1},act:'GF261103'}}]},
  {no:'TKD2026063008266685',orderNo:'#SG20260630685',ware:'裕廊DC',st:'待提货',order:relTs(-48),gen:relTs(-48),code:'460439',arrive:relTs(-36),pickup:'',
@@ -910,18 +910,18 @@ const naQty=x=>Math.max(0,(x.cxQty||0)-(x.retQty||0));
 function retPreTip(g){if(!g.pre)return null;
   if(retWait(g))return ['仓库清点后，才能确定退回几件','没送到的不用取，也不罚款'];
   if(g.notArrived)return ['货没送到仓，不用来提货','不赔付，也不罚款'];
-  const q=qtyGrp(g.items,naQty),t=Object.keys(q).filter(u=>q[u]>0).map(u=>q[u]+' '+u).join('、');
-  return t?[`有 ${t}没送到，不用取`,(g.items.some(x=>(x.ordQty||0)>(x.cxQty||0))?'客户还要的先留够，多出来的才退回；':'')+'没送到的不赔付，也不罚款'+(retDnMates(g).length>1?'。多个订单取消同一商品，先取消的先退':'')]:null;
+  const q=qtyGrp(g.items,x=>x.retQty||0),t=Object.keys(q).filter(u=>q[u]>0).map(u=>q[u]+' '+u).join('、');
+  return g.items.some(x=>naQty(x)>0)?[`应退回 ${t}`,'没送到的不用取，不赔付，也不罚款'+(retDnMates(g).length>1?'。多个订单取消同一商品，先取消的先退':'')]:null;
 }
 // 同一张送货单上、取消了相同商品的退货单（含本单），按取消时间先后
 function retDnMates(g){const ks=g.items.map(x=>x.sku);return RETURN.filter(b=>b.pre&&b.dnNo===g.dnNo&&b.items.some(x=>ks.includes(x.sku))).sort((p,q)=>p.cancelAt<q.cancelAt?-1:1);}
-/* 提示内容（浮层 / 详情共用，PC 与 App 同结构）：结论 → 送货单号 → 本订单的应送 / 实收 / 客户取消（沈亮 2026-12-23：只看当前订单，不列送货单合计和其他订单）
-   实收 = 分到本订单的件数 = 应送 − 没送到；仓库按商品整批收货，少送的先从取消的订单里扣（先取消的先退），再落到各订单
+/* 提示内容（浮层 / 详情共用，PC 与 App 同结构）：结论 → 送货单号 → 客户取消 / 实收 / 没送到（沈亮 2026-12-23：只看客户取消的件数，不列订单总数、送货单合计和其他订单）
+   实收 = 取消的件数里实际送到的 = 应退回；取消 = 实收 + 没送到；仓库按商品整批收货，少送的先从取消的订单里扣（先取消的先退），再落到各订单
    单商品不写商品名；多商品用商品名分组，否则分不清数字 */
 function retTipHtml(g,showNo){
   const tip=retPreTip(g);if(!tip)return '';
-  const its=g.items,ord=x=>x.ordQty||x.cxQty||0,cell=(k,n)=>`<div><i>${k}</i><b>${n}</b></div>`;
-  const block=x=>{const u=' '+x.unit;return `<div class="rt-p">${its.length>1?`<div class="rt-n">${x.name}</div>`:''}<div class="rt-g">${cell('应送',ord(x)+u)}${cell('实收',retWait(g)?'待清点':(ord(x)-naQty(x))+u)}${cell('客户取消',(x.cxQty||0)+u)}</div></div>`;};
+  const its=g.items,cell=(k,n)=>`<div><i>${k}</i><b>${n}</b></div>`;
+  const block=x=>{const u=' '+x.unit;return `<div class="rt-p">${its.length>1?`<div class="rt-n">${x.name}</div>`:''}<div class="rt-g">${cell('客户取消',(x.cxQty||0)+u)}${cell('实收',retWait(g)?'待清点':(x.retQty||0)+u)}${cell('没送到',retWait(g)?'—':naQty(x)+u)}</div></div>`;};
   return `<div class="rt-t">${tip[0]}</div><div class="rt-s">${tip[1]}</div>${showNo&&g.dnNo?`<div class="rt-dn"><span>送货单</span><span>${g.dnNo}</span></div>`:''}<div class="rt-ps">${its.map(block).join('')}</div>`;
 }
 document.head.insertAdjacentHTML('beforeend','<style>.rt-t{font-size:13.5px;font-weight:700;line-height:1.5}.rt-s{font-size:12px;line-height:1.6;opacity:.68;margin-top:2px}.rt-dn{display:flex;justify-content:space-between;gap:16px;margin-top:10px;padding-top:10px;border-top:1px solid #E5EAE6;font-size:12px}.rt-dn span:first-child{opacity:.68}.rt-ps{display:flex;flex-wrap:wrap;gap:12px 32px;margin-top:10px}.rt-p{flex:1 1 260px;min-width:0}.rt-p+.rt-p{padding-top:0}.rt-n{font-size:12.5px;font-weight:600;margin-bottom:6px}.rt-g{display:grid;grid-template-columns:repeat(3,1fr);background:#F3F7F4;border-radius:8px;padding:8px 0;text-align:center}.rt-g>div+div{border-left:1px solid #DFE7E1}.rt-g i{display:block;font-style:normal;font-size:11.5px;opacity:.68}.rt-g b{display:block;font-size:14px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}</style>');
