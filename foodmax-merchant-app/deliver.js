@@ -1038,7 +1038,12 @@ function retBadge(t,c){c=c||['var(--muted)','var(--sub)'];return `<span style="d
 const RET_PRE_TAG='<span style="display:inline-block;font-size:10.5px;font-weight:700;color:var(--emerald-2);border:1px solid var(--emerald);padding:0 6px;border-radius:4px;line-height:16px">售前退货</span>';
 function retFirstItem(g){const f=g.items[0];if(!f)return '—';return `${f.name} ×${g.pre?f.cxQty:f.retQty}${g.items.length>1?` 等${g.items.length}件`:''}`;}
 const retCompHtml=g=>compsOf(g).length?fmtS(compTotal(g)):'—';
-function retCardQty(l,v,danger){return `<div style="flex:1;text-align:center;min-width:0"><div style="font-size:12px;color:var(--sub)">${l}</div><div style="margin-top:2px;font-size:17px;font-weight:700;${danger?'color:var(--red)':'color:#0F172A'}">${v}</div></div>`;}
+const RET_TIP_I='<span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;margin-left:4px;border:1px solid #B45309;border-radius:50%;color:#B45309;font-size:9.5px;font-weight:700;line-height:1;vertical-align:1px">i</span>';
+// 列表卡片不铺开说明，点「退回数量」整格从底部弹出（PC 为悬停浮层），内容同详情
+function showRetTip(g){if(!g)return;const m=document.createElement('div');m.className='dl-sheet-mask';
+  m.innerHTML=`<div class="dl-sheet"><div class="sh">退回数量<span class="x">✕</span></div><div class="sbody" style="padding-bottom:calc(20px + env(safe-area-inset-bottom))">${retTipHtml(g,1)}</div></div>`;
+  document.querySelector('.phone').appendChild(m);m.querySelector('.x').onclick=()=>m.remove();m.onclick=e=>{if(e.target===m)m.remove();};}
+function retCardQty(l,v,danger,tipNo){return `<div${tipNo?` data-tip="${tipNo}"`:''} style="flex:1;text-align:center;min-width:0"><div style="font-size:12px;color:var(--sub)">${l}</div><div style="margin-top:2px;font-size:17px;font-weight:700;${danger?'color:var(--red)':'color:#0F172A'}">${v}</div></div>`;}
 function returnCard(g){
   const sum=(l,v,mono)=>`<div style="flex:1;min-width:0"><div style="font-size:12px;color:var(--sub)">${l}</div><div style="margin-top:2px;font-size:13px;color:#1E293B;${mono?'font-family:monospace;':''}overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${v}</div></div>`;
   const diffDanger=isDone(g)&&g.items.some(x=>diffOf(x)>0);
@@ -1049,9 +1054,8 @@ function returnCard(g){
       ${retBadge(g.st,RET_BADGE[g.st])}
     </div>
     <div style="margin-top:12px;background:#F4FAF7;border-radius:12px;padding:12px;font-size:14px;font-weight:600;color:#064E3B;display:flex;align-items:center;gap:8px">${retFirstItem(g)}${g.items.some(x=>x.gift)?'<span style="font-size:10px;color:#7E3AF2;border:1px solid #7E3AF2;border-radius:4px;padding:0 4px;font-weight:400">含赠品</span>':''}</div>
-    <div style="margin-top:12px;background:#F4FAF7;border-radius:12px;padding:8px 0;display:flex">${retCardQty('退回数量',retQtyHtml(g))}${retCardQty('取回数量',pickQtyHtml(g))}${retCardQty('退货金额',retAmtHtml(g))}</div>
+    <div style="margin-top:12px;background:#F4FAF7;border-radius:12px;padding:8px 0;display:flex">${retCardQty('退回数量'+(retPreTip(g)?RET_TIP_I:''),retQtyHtml(g),false,retPreTip(g)?g.no:'')}${retCardQty('取回数量',pickQtyHtml(g))}${retCardQty('退货金额',retAmtHtml(g))}</div>
     <div style="margin-top:8px;background:#F4FAF7;border-radius:12px;padding:8px 0;display:flex">${retCardQty('差异数量',diffQtyHtml(g),diffDanger)}${retCardQty('赔付金额',retCompHtml(g))}</div>
-    ${retPreTip(g)?`<div style="margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:#1E293B;background:#fff">${retTipHtml(g,1)}</div>`:''}
     <div style="margin-top:12px;display:flex;gap:16px">${sum('客户',retCust(g))}${sum('关联订单',g.orderNo||'—',true)}</div>
     <div style="margin-top:12px;padding-top:12px;border-top:1px solid #F1F5F9;display:flex;align-items:center;justify-content:space-between;gap:8px">
       ${g.st==='待提货'?`<div style="flex:1;min-width:0"><div style="font-size:12px;color:var(--sub)">已到仓，凭提货码到仓提货</div><div style="margin-top:4px;font-size:12px;font-weight:600;color:#D97706">提货截止 剩 ${remainTxt(pickDeadline(g)-Date.now())}</div></div><span data-code="${g.no}" style="border:1px solid var(--emerald);color:var(--emerald-2);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer">出示提货码</span>`:'<div style="flex:1"></div>'}
@@ -1510,6 +1514,7 @@ function openReturn(todo){
           list.innerHTML=data.map(returnCard).join('');
           list.querySelectorAll('[data-rno]').forEach(e=>e.onclick=()=>openReturnDetail(e.dataset.rno));
           list.querySelectorAll('[data-ra]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();openRetAppeal(RETURN.find(x=>x.no===e.dataset.ra));});
+          list.querySelectorAll('[data-tip]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();showRetTip(RETURN.find(x=>x.no===e.dataset.tip));});
           list.querySelectorAll('[data-code]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();showPickCode(RETURN.find(x=>x.no===e.dataset.code));});
         },420);
       };
