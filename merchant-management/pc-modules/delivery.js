@@ -403,6 +403,8 @@
     const dl=rows=>rows.map(r=>({sku:r[0],name:r[1],brand:'绿鲜源',spec:r[2],skuUnit:'件',box:1,orderQty:r[3],bookQty:r[3],packQty:r[3],recvQty:(r[4]==null?null:r[4]),qualityQty:r[5]||0,presendQty:r[6]||0,vol:+(0.012*r[3]).toFixed(4)}));
     const lbl=n=>Array.from({length:n}).map((_,i)=>({code:'LBL-'+i,arrived:false}));
     const lblA=(n,a)=>Array.from({length:n}).map((_,i)=>({code:'LBL-'+i,arrived:i<a}));   // 已入库 a 张（= 实收）
+    const retDn=(id,oid,sign,recv,rows,unit)=>{const n=rows.reduce((a,r)=>a+r[3],0),got=rows.reduce((a,r)=>a+(r[4]||0),0);
+      return {id,pickId:id.replace('SH','JH'),warehouse:'裕廊DC',deliver:relTs(sign).slice(5,10),window:'02:00–05:00',orderIds:[oid],labels:recv==null?lbl(n):lblA(n,got),status:recv==null?'待送货':'交接完成',bizType:'预售品',booked:true,bookWindow:'02:00–05:00',signed:true,signTime:relTs(sign).slice(11,16),...(recv==null?{}:{receiptTime:relTs(recv)}),demoLines:dl(rows).map(l=>unit?{...l,skuUnit:unit}:l)};};
     DB.deliveries.push(
       {id:'SH20260701001',pickId:'JH20260701001',warehouse:'裕廊DC',deliver:'07-01',window:'06:00–10:00',orderIds:['#SG20260701001'],labels:lbl(30),status:'待送货',bizType:'预售品',booked:true,bookWindow:'23:00–02:00',signed:false,demoLines:dl([['SKU8801','小棠菜','1kg/件',20],['SKU8802','白菜','1kg/件',10]])},
       {id:'SH20260701002',pickId:'JH20260701002',warehouse:'兀兰DC',deliver:'07-01',window:'06:00–10:00',orderIds:['#SG20260701002'],labels:lbl(30),status:'待送货',bizType:'预售品',booked:false,signed:true,demoLines:dl([['SKU8804','空心菜','1kg/件',30]])},
@@ -411,6 +413,11 @@
       {id:'SH20260628004',pickId:'JH20260628004',warehouse:'盛港DC',deliver:'06-28',window:'02:00–05:00',orderIds:['#SG20260628011'],labels:lblA(35,30),status:'交接完成',bizType:'预售品',booked:true,bookWindow:'02:00–05:00',signed:true,signTime:'00:52',receiptTime:'2026-06-28 01:06',demoLines:dl([['SKU8801','小棠菜','1kg/件',20,18],['SKU8805','菜心','1kg/件',15,18,0,3]])},   // 小棠菜短收 2、菜心多收 3（同单可同时存在）
       {id:'SH20260629005',pickId:'JH20260629005',warehouse:'兀兰DC',deliver:'06-29',window:'02:00–05:00',orderIds:['#SG20260629004'],labels:lblA(30,22),status:'交接完成',bizType:'预售品',booked:true,bookWindow:'02:00–05:00',signed:true,signTime:'02:41',receiptTime:'2026-06-29 03:24',demoLines:dl([['SKU8804','空心菜','1kg/件',30,34]])},   // 多收 4：商家多送，仓库照收入寄存（BR-16c）
       {id:'SH20260701008',pickId:'JH20260701008',warehouse:'淡滨尼DC',deliver:'07-01',window:'02:00–05:00',orderIds:['#SG20260701015'],labels:lblA(25,20),status:'交接完成',bizType:'预售品',booked:true,bookWindow:'02:00–05:00',signed:true,signTime:'02:10',receiptTime:'2026-07-01 02:40',demoLines:dl([['SKU8807','芥蓝','1kg/件',25,20]])},
+      // ↓ 截单后取消的退货单关联的送货单（退货单提示 / 详情可点进来）：实收先满足客户还要的，多出来的才退回
+      retDn('SH20261213006','#SG20261213018',-6,null,[['SKU8806','上海青','1kg/件',10]]),
+      retDn('SH20261211008','#SG20261211015',-49,-48,[['SKU8875','生菜','1kg/包',10,6]],'包'),
+      retDn('SH20261212003','#SG20261212009',-21,-20,[['SKU8813','芥蓝','10kg/件',6,6],['SKU8806','上海青','1kg/件',8,6]]),
+      retDn('SH20261209011','#SG20261209021',-71,-70,[['SKU8866','菜心','10kg/件',10,9]]),
       {id:'SH20260522001',pickId:'JH20260522001',warehouse:'盛港DC',deliver:'05-22',window:'12:00–16:00',orderIds:['#SG20260522006'],labels:lblA(12,10),status:'交接完成',bizType:'预售品',booked:true,bookWindow:'12:00–16:00',signed:true,signTime:'12:20',receiptTime:'2026-05-22 13:42',demoLines:dl([['SKU8803','菠菜','1kg/件',12,10,2]])},
       {id:'SH20260518001',pickId:'JH20260518001',warehouse:'裕廊DC',deliver:'05-18',window:'23:00–02:00',orderIds:['#SG20260518009'],labels:lblA(60,48),status:'交接完成',bizType:'预售品',booked:true,bookWindow:'23:00–02:00',signed:true,signTime:'01:35',receiptTime:'2026-05-18 02:18',demoLines:dl([['SKU8811','鲜鸡蛋','30枚/盘',60,48,3]])}
     );}
