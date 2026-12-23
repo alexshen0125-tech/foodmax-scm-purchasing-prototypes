@@ -863,6 +863,7 @@ const DB = {
     {id:'QX-26121401', pre:true, client:'金鼎轩', order:'#SG20261213018', dnNo:'SH20261213006', cancelAt:relTs(-8), cancelBy:'客服', item:'上海青 4件', reason:'客户临时不要了', type:'退货退款', amt:23.20, status:'closed', liable:'', refundType:'', appeal:'', returnStatus:'待仓库入库', genAt:relTs(-4), retItems:[{name:'上海青',sku:'SKU8806',spec:'1kg/件',unit:'件',cxQty:4,retQty:null,pickQty:null,price:5.80}]},
     {id:'QX-26121205', pre:true, client:'小南国', order:'#SG20261211015', dnNo:'SH20261211008', cancelAt:relTs(-52), cancelBy:'客服', item:'生菜 4包', reason:'客户临时不要了', type:'退货退款', amt:0, status:'closed', liable:'', refundType:'', appeal:'', notArrived:true, returnStatus:'已取消', genAt:relTs(-50), retItems:[{name:'生菜',sku:'SKU8875',spec:'1kg/包',unit:'包',cxQty:4,retQty:0,pickQty:null,price:5.00}]},
     {id:'QX-26121302', pre:true, client:'鼎泰丰', order:'#SG20261212009', dnNo:'SH20261212003', cancelAt:relTs(-30), cancelBy:'客服', item:'芥蓝 10kg 等2种', reason:'客户改了菜单', type:'退货退款', amt:70.50, status:'closed', liable:'', refundType:'', appeal:'', ware:'裕廊DC', returnStatus:'待提货', genAt:relTs(-26), arriveAt:relTs(-20), retItems:[{name:'芥蓝',sku:'SKU8813',spec:'10kg/件',unit:'件',cxQty:2,retQty:2,pickQty:null,price:32.50},{name:'上海青',sku:'SKU8806',spec:'1kg/件',unit:'件',cxQty:3,retQty:1,pickQty:null,price:5.50}]},
+    {id:'QX-26121303', pre:true, client:'小南国', order:'#SG20261212014', dnNo:'SH20261212003', cancelAt:relTs(-28), cancelBy:'客服', item:'芥蓝 10kg 等2种', reason:'客户临时不要了', type:'退货退款', amt:32.50, status:'closed', liable:'', refundType:'', appeal:'', ware:'裕廊DC', returnStatus:'待提货', genAt:relTs(-26), arriveAt:relTs(-20), retItems:[{name:'芥蓝',sku:'SKU8813',spec:'10kg/件',unit:'件',cxQty:1,retQty:1,pickQty:null,price:32.50},{name:'上海青',sku:'SKU8806',spec:'1kg/件',unit:'件',cxQty:2,retQty:0,pickQty:null,price:5.50}]},
     {id:'QX-26121003', pre:true, client:'聚宝楼', order:'#SG20261209021', dnNo:'SH20261209011', cancelAt:relTs(-80), cancelBy:'客服', item:'菜心 10kg 4件', reason:'客户下错单', type:'退货退款', amt:75.60, status:'closed', liable:'', refundType:'', appeal:'', handover:{by:'仓库 · 李明',photos:2,reason:'找不到货'}, ware:'裕廊DC', returnStatus:'部分提货', genAt:relTs(-76), arriveAt:relTs(-70), pickupAt:relTs(-30), doneAt:relTs(-30), retItems:[{name:'菜心',sku:'SKU8866',spec:'10kg/件',unit:'件',cxQty:4,retQty:3,pickQty:2,price:25.20}]},
     {id:'AS-26070205', refundNo:'RF-26070205', client:'鼎泰丰', order:'#SG20260701012', item:'芥蓝 10kg', reason:'到货偏软，要求退回', age:'签收后9小时', type:'退货退款', amt:65.00, status:'judged', liable:'商家', refundType:'退货退款·货退平台仓待提·扣商家货款', appeal:'', returnStatus:'待提货', genAt:relTs(-50), arriveAt:relTs(-40), retItems:[{name:'芥蓝',sku:'SKU8813',spec:'10kg/件',unit:'件',retQty:2,pickQty:null,price:32.50}]},
     {id:'AS-26051801', refundNo:'', client:'新味坊', order:'#SG20260517022', item:'鲜鸡蛋 6盘', reason:'次日清点发现少送 6 盘，客户要求补货、不退款', age:'签收后14小时', type:'补货', amt:55.20, status:'closed', liable:'商家', refundType:'商家责·自营全额补发·扣商家补货货款', appeal:'', returnStatus:'',
@@ -4585,33 +4586,37 @@ const QTY_EMPTY='<span style="color:var(--tt)">—</span>';
 /* 售前退货的应退回数量（2026-12-23 沈亮定）：不按客户取消件数，按仓库实际清点到、要退给商家的件数，到仓清点时就定下
    cxQty 取消件数；retQty 应退回（清点前 null，显示「—」）；没送到 = 取消件数 − 应退回，不赔、不罚缺货、不补采
    不加字段、售后退货不变，只用提示说明（沈亮 2026-12-23）
+   多个订单取消同一张送货单的货：每个订单各一张退货单，共用同一批实收；可退总数 = 实收 − 其余客户还要的件数，按取消时间先后分，先取消的先退（各单应退回相加 = 可退总数）
    只取消一部分时先保证客户还要的：应退回 = min(取消件数, max(0, 实收 − 客户还要的件数))；品质不合格的取消货也算应退回，商家一起拉走
    全没送到 → 已取消（货未到仓，无需取回）；退货金额、差异、赔付都按应退回数量算 */
 function retWait(a){return !!a.pre&&a.returnStatus=='待仓库入库';}   // 售前退货：仓库还没清点，应退回数量未定
 function naQtyOf(x){return r2q(Math.max(0,(x.cxQty||0)-(x.retQty||0)));}
 // 截单后取消的退货单：一句话说明取消几件、到仓几件、没送到的怎么算；售后退货、全部送到的不提示
 function retPreTip(a){if(!a.pre)return '';
-  const q=f=>{const g=qtyGrp((a.retItems||[]),f);return Object.keys(g).filter(u=>g[u]>0).map(u=>g[u]+' '+u).join('、');};
-  const cx=q(x=>x.cxQty||0);
-  if(retWait(a))return `客户截单后取消了 ${cx}，仓库清点到仓后才能确定要退回几件。没送到的不用取，也不罚款。`;
-  if(a.notArrived)return `客户截单后取消了 ${cx}，货没有送到仓，不用来提货，不赔付也不罚款。`;
-  const sh=(a.retItems||[]).filter(x=>naQtyOf(x)>0);if(!sh.length)return '';
-  const dt=x=>`取消 ${x.cxQty} ${retUnit(x)}，到仓 ${x.retQty} ${retUnit(x)}`;
-  return `客户截单后${(a.retItems||[]).length>1?'取消了订单：'+sh.map(x=>x.name+dt(x)).join('；'):dt((a.retItems||[])[0])}。应退回按到仓的算，没送到的 ${q(naQtyOf)}不用取，不赔付也不罚款。`;
+  if(retWait(a))return '等仓库清点到仓后，才能确定要退回几件。没送到的不用取，也不罚款。';
+  if(a.notArrived)return '客户取消的货没有送到仓，不用来提货，不赔付也不罚款。';
+  return (a.retItems||[]).some(x=>naQtyOf(x)>0)?'仓库实收的先给客户，多出来的才退回。没送到的不用取，不赔付也不罚款。'+(retDnMates(a).length>1?'多个订单都取消了同一商品，先取消的先退。':''):'';
 }
-function retPreTipIcon(a){const t=retPreTip(a);return t?`<span class="ret-tip" tabindex="0" onmouseenter="retTipShow(this)" onfocus="retTipShow(this)" onmouseleave="retTipLater()" onblur="retTipLater()" data-t="${t}" data-dn="${a.dnNo||''}">i</span>`:'';}
-// 关联送货单：商家端可点进送货单详情看应送 / 实收；运营平台没有该页面，只显示单号
-function retDnLink(no,css){return no?`<span class="mono">${no}</span>${DB.role=='merchant'?` <button class="btn btn-link btn-sm" style="padding:0 0 0 4px;${css||''}" onclick="retGoDn('${no}')">查看</button>`:''}`:'—';}
-function retGoDn(no){retTipHide();closeDrawer();if(window.ensureDeliveriesDemo)ensureDeliveriesDemo();DB.delivTab='sign';DB.delivView=no;nav('m-delivery');window.scrollTo(0,0);}
-// 表格横向滚动会裁掉浮层，所以挂到 body 上定位；移出后留一点时间，方便移到浮层里点「查看」
+// 同一张送货单上、取消了相同商品的退货单（含本单），按取消时间先后
+function retDnMates(a){const ks=(a.retItems||[]).map(x=>x.sku);return DB.afterSales.filter(b=>b.pre&&b.dnNo==a.dnNo&&(b.retItems||[]).some(x=>ks.includes(x.sku))).sort((p,q)=>p.cancelAt<q.cancelAt?-1:1);}
+// 关联送货单的数量直接列在提示里，不跳转（沈亮 2026-12-23）；实收 = 仓库清点到的件数，没清点显示「待清点」
+function retDnTable(a,showNo,line){
+  if(window.ensureDeliveriesDemo)ensureDeliveriesDemo();
+  const d=(DB.deliveries||[]).find(x=>x.id==a.dnNo);if(!d)return '';
+  const inb=d.status=='交接完成',td='padding:4px 0 4px 16px;text-align:right;white-space:nowrap;border:0;background:none;color:inherit;font-size:12.5px',tl=td.replace('4px 0 4px 16px','4px 0').replace('right','left');
+  const mates=retDnMates(a),cxAll=k=>mates.reduce((n,b)=>n+b.retItems.filter(x=>x.sku==k).reduce((m,x)=>m+(x.cxQty||0),0),0);
+  const rows=(a.retItems||[]).map(x=>{const l=(d.demoLines||[]).find(y=>y.sku==x.sku)||{},u=' '+x.unit;
+    return `<tr style="background:none"><td style="${tl}">${x.name}</td><td style="${td}">${l.bookQty==null?'—':l.bookQty+u}</td><td style="${td}">${inb?(l.recvQty==null?l.bookQty:l.recvQty)+u:'待清点'}</td><td style="${td}">${cxAll(x.sku)+u}</td></tr>`;}).join('');
+  const byOrd=mates.length>1?`<table style="width:auto;min-width:0;border-collapse:collapse;background:none;margin-top:6px;border-top:1px solid ${line}"><tr style="background:none">${['取消的订单','商品','取消','退回'].map((h,k)=>`<td style="${k>1?td:k?tl.replace('4px 0','4px 0 4px 16px'):tl};opacity:.72">${h}</td>`).join('')}</tr>${mates.map(b=>b.retItems.filter(x=>(a.retItems||[]).some(y=>y.sku==x.sku)).map((x,k)=>`<tr style="background:none${b==a?';font-weight:600':''}"><td style="${tl}">${k?'':b.order+(b==a?'（本单）':'')}</td><td style="${tl.replace('4px 0','4px 0 4px 16px')}">${x.name}</td><td style="${td}">${x.cxQty} ${x.unit}</td><td style="${td}">${retWait(b)?'待清点':x.retQty+' '+x.unit}</td></tr>`).join('')).join('')}</table>`:'';
+  return `<div style="margin-top:6px;padding-top:6px;border-top:1px solid ${line}">${showNo?`<div>送货单 <span class="mono">${d.id}</span></div>`:''}<table style="width:auto;min-width:0;border-collapse:collapse;background:none"><tr style="background:none">${['商品','应送','实收','客户取消'].map((h,k)=>`<td style="${k?td:tl};opacity:.72">${h}</td>`).join('')}</tr>${rows}</table>${byOrd}</div>`;
+}
+function retPreTipIcon(a){return retPreTip(a)?`<span class="ret-tip" tabindex="0" onmouseenter="retTipShow(this)" onfocus="retTipShow(this)" onmouseleave="retTipHide()" onblur="retTipHide()" data-id="${a.id}">i</span>`:'';}
+// 表格横向滚动会裁掉浮层，所以挂到 body 上定位
 document.head.insertAdjacentHTML('beforeend','<style>.ret-tip{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--y);color:var(--y);font-size:10px;font-weight:700;line-height:1;cursor:help;flex:none}<\/style>');
-let _retTipT=0;
-function retTipLater(){clearTimeout(_retTipT);_retTipT=setTimeout(retTipHide,220);}
-function retTipShow(el){retTipHide();const d=document.createElement('div');d.id='ret-tip-pop';d.innerHTML=`<div>${el.dataset.t}</div>${el.dataset.dn?`<div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.18);white-space:nowrap">关联送货单 ${retDnLink(el.dataset.dn,'color:#7FE0B4')}</div>`:''}`;
-  d.onmouseenter=()=>clearTimeout(_retTipT);d.onmouseleave=retTipLater;
-  d.style.cssText='position:fixed;z-index:1200;max-width:300px;background:#12271D;color:#fff;font-size:12.5px;line-height:1.6;padding:9px 12px;border-radius:8px;box-shadow:0 8px 24px rgba(18,39,29,.22);text-align:left;white-space:normal';document.body.appendChild(d);
+function retTipShow(el){retTipHide();const a=DB.afterSales.find(x=>x.id==el.dataset.id);if(!a)return;const d=document.createElement('div');d.id='ret-tip-pop';d.innerHTML=retPreTip(a)+retDnTable(a,1,'rgba(255,255,255,.18)');
+  d.style.cssText='position:fixed;z-index:1200;max-width:400px;background:#12271D;color:#fff;font-size:12.5px;line-height:1.6;padding:9px 12px;border-radius:8px;box-shadow:0 8px 24px rgba(18,39,29,.22);text-align:left;white-space:normal';document.body.appendChild(d);
   const b=el.getBoundingClientRect();d.style.left=Math.max(12,Math.min(b.left+b.width/2-d.offsetWidth/2,innerWidth-d.offsetWidth-12))+'px';d.style.top=(b.top-d.offsetHeight-8<12?b.bottom+8:b.top-d.offsetHeight-8)+'px';}
-function retTipHide(){clearTimeout(_retTipT);const e=document.getElementById('ret-tip-pop');if(e)e.remove();}
+function retTipHide(){const e=document.getElementById('ret-tip-pop');if(e)e.remove();}
 function retQtySum(a){return (a.retItems||[]).reduce((s,x)=>s+(x.retQty||0),0);}
 function pickQtyOf(a,x){return (x.pickQty==null&&retDone(a))?0:x.pickQty;}
 /* ---------- 退货单差异赔付（2026-11-16 沈亮定，当日二改：去掉「部分到仓」，按提货结单） ----------
@@ -6931,6 +6936,7 @@ function act_preCount(i){const a=DB.afterSales[i];
 function act_preCountDo(i){const a=DB.afterSales[i];
   document.querySelectorAll('.pc-q').forEach(el=>{const x=a.retItems[+el.dataset.k];x.retQty=Math.min(Math.max(Math.round(+el.value||0),0),x.cxQty);});
   if(a.retItems.every(x=>!x.retQty)){a.returnStatus='已取消';a.notArrived=true;}else{a.returnStatus='待提货';a.arriveAt=ts();}
+  const dn=(DB.deliveries||[]).find(d=>d.id==a.dnNo);if(dn&&dn.status!='交接完成'){a.retItems.forEach(x=>{const l=(dn.demoLines||[]).find(y=>y.sku==x.sku);if(l)l.recvQty=l.bookQty-retDnMates(a).reduce((n,b)=>n+b.retItems.filter(z=>z.sku==x.sku).reduce((m,z)=>m+naQtyOf(z),0),0);});dn.status='交接完成';dn.receiptTime=ts();}   // 演示：送货单实收同步
   a.amt=retAmt(a);closeModal();render();toast(a.notArrived?'货未到仓，退货单已取消，无需取回':'已清点，进入待提货','info');
 }
 function act_returnReceive(i){const a=DB.afterSales[i];if(a.pre)return act_preCount(i);
@@ -7057,10 +7063,10 @@ function act_afterDetail(i){const a=DB.afterSales[i];retRecalc(a);
 
   drawer(`<div class="drawer-hd"><div><h3>${a.pre?'售前退货':a.id+' · 售后订单'}</h3><div style="font-size:12.5px;color:var(--ts);margin-top:2px">${a.pre?'<span class="mono">TH-'+a.id.slice(-6)+'</span>':ord_mask(a.client)+' · '+a.age}</div></div><span class="x" onclick="closeDrawer()">×</span></div>
   <div class="drawer-bd">
-    ${a.pre?`${retPreTip(a)?`<div class="ib ib-b" style="margin-bottom:16px"><span class="i">ℹ️</span>${retPreTip(a)}</div>`:''}${sec('取消信息')}
+    ${a.pre?`${retPreTip(a)?`<div class="ib ib-b" style="margin-bottom:16px"><span class="i">ℹ️</span><div>${retPreTip(a)}${retDnTable(a,0,'rgba(29,78,216,.18)')}</div></div>`:''}${sec('取消信息')}
     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px 24px;margin-bottom:20px">
       ${kv('关联正向订单',`<span class="mono">${a.order}</span>`)}
-      ${kv('送货单号',retDnLink(a.dnNo))}
+      ${kv('送货单号',`<span class="mono">${a.dnNo||'—'}</span>`)}
       ${kv('客户',ord_mask(a.client))}
       ${kv('取消时间',a.cancelAt)}
       ${kv('退货金额',retAmtCell(a))}
@@ -7177,7 +7183,7 @@ goHome();
 <script src="pc-modules/stock.js?v=20260917a"></script>
 <script src="pc-modules/pick.js?v=20261120a"></script>
 <script src="pc-modules/weigh.js?v=20261014a"></script>
-<script src="pc-modules/delivery.js?v=20261223e"></script>
+<script src="pc-modules/delivery.js?v=20261223f"></script>
 <script src="pc-modules/checkgoods.js?v=20261223c"></script>
 <script src="pc-modules/biz.js?v=20260730f"></script>
 <script src="pc-modules/price.js?v=20260730f"></script>
