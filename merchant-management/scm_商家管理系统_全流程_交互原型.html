@@ -4592,29 +4592,29 @@ const QTY_EMPTY='<span style="color:var(--tt)">—</span>';
 function retWait(a){return !!a.pre&&a.returnStatus=='待仓库入库';}   // 售前退货：仓库还没清点，应退回数量未定
 function naQtyOf(x){return r2q(Math.max(0,(x.cxQty||0)-(x.retQty||0)));}
 // 截单后取消的退货单：一句话说明取消几件、到仓几件、没送到的怎么算；售后退货、全部送到的不提示
-function retPreTip(a){if(!a.pre)return '';
-  if(retWait(a))return '等仓库清点到仓后，才能确定要退回几件。没送到的不用取，也不罚款。';
-  if(a.notArrived)return '客户取消的货没有送到仓，不用来提货，不赔付也不罚款。';
-  return (a.retItems||[]).some(x=>naQtyOf(x)>0)?'仓库实收的先给客户，多出来的才退回。没送到的不用取，不赔付也不罚款。'+(retDnMates(a).length>1?'多个订单都取消了同一商品，先取消的先退。':''):'';
+function retPreTip(a){if(!a.pre)return null;
+  if(retWait(a))return ['仓库清点后，才能确定退回几件','没送到的不用取，也不罚款'];
+  if(a.notArrived)return ['货没送到仓，不用来提货','不赔付，也不罚款'];
+  const q=qtyGrp((a.retItems||[]),naQtyOf),t=Object.keys(q).filter(u=>q[u]>0).map(u=>q[u]+' '+u).join('、');
+  return t?[`有 ${t}没送到，不用取`,'仓库实收的先给其他客户，多出来的才退回；没送到的不赔付，也不罚款'+(retDnMates(a).length>1?'。多个订单取消同一商品，先取消的先退':'')]:null;
 }
 // 同一张送货单上、取消了相同商品的退货单（含本单），按取消时间先后
-function retDnMates(a){const ks=(a.retItems||[]).map(x=>x.sku);return DB.afterSales.filter(b=>b.pre&&b.dnNo==a.dnNo&&(b.retItems||[]).some(x=>ks.includes(x.sku))).sort((p,q)=>p.cancelAt<q.cancelAt?-1:1);}
-// 关联送货单的数量直接列在提示里，不跳转（沈亮 2026-12-23）；实收 = 仓库清点到的件数，没清点显示「待清点」
-function retDnTable(a,showNo,line){
-  if(window.ensureDeliveriesDemo)ensureDeliveriesDemo();
-  const d=(DB.deliveries||[]).find(x=>x.id==a.dnNo);if(!d)return '';
-  const inb=d.status=='交接完成',td='padding:4px 0 4px 16px;text-align:right;white-space:nowrap;border:0;background:none;color:inherit;font-size:12.5px',tl=td.replace('4px 0 4px 16px','4px 0').replace('right','left');
-  const mates=retDnMates(a),cxAll=k=>mates.reduce((n,b)=>n+b.retItems.filter(x=>x.sku==k).reduce((m,x)=>m+(x.cxQty||0),0),0);
-  const rows=(a.retItems||[]).map(x=>{const l=(d.demoLines||[]).find(y=>y.sku==x.sku)||{},u=' '+x.unit;
-    return `<tr style="background:none"><td style="${tl}">${x.name}</td><td style="${td}">${l.bookQty==null?'—':l.bookQty+u}</td><td style="${td}">${inb?(l.recvQty==null?l.bookQty:l.recvQty)+u:'待清点'}</td><td style="${td}">${cxAll(x.sku)+u}</td></tr>`;}).join('');
-  const byOrd=mates.length>1?`<table style="width:auto;min-width:0;border-collapse:collapse;background:none;margin-top:6px;border-top:1px solid ${line}"><tr style="background:none">${['取消的订单','商品','取消','退回'].map((h,k)=>`<td style="${k>1?td:k?tl.replace('4px 0','4px 0 4px 16px'):tl};opacity:.72">${h}</td>`).join('')}</tr>${mates.map(b=>b.retItems.filter(x=>(a.retItems||[]).some(y=>y.sku==x.sku)).map((x,k)=>`<tr style="background:none${b==a?';font-weight:600':''}"><td style="${tl}">${k?'':b.order+(b==a?'（本单）':'')}</td><td style="${tl.replace('4px 0','4px 0 4px 16px')}">${x.name}</td><td style="${td}">${x.cxQty} ${x.unit}</td><td style="${td}">${retWait(b)?'待清点':x.retQty+' '+x.unit}</td></tr>`).join('')).join('')}</table>`:'';
-  return `<div style="margin-top:6px;padding-top:6px;border-top:1px solid ${line}">${showNo?`<div>送货单 <span class="mono">${d.id}</span></div>`:''}<table style="width:auto;min-width:0;border-collapse:collapse;background:none"><tr style="background:none">${['商品','应送','实收','客户取消'].map((h,k)=>`<td style="${k?td:tl};opacity:.72">${h}</td>`).join('')}</tr>${rows}</table>${byOrd}</div>`;
+function retDnMates(a){const ks=(a.retItems||[]).map(x=>x.sku);return DB.afterSales.filter(b=>b.pre&&b.dnNo===a.dnNo&&(b.retItems||[]).some(x=>ks.includes(x.sku))).sort((p,q)=>p.cancelAt<q.cancelAt?-1:1);}
+/* 提示内容（浮层 / 详情共用，PC 与 App 同结构）：结论 → 送货单号 → 应送 / 实收 / 客户取消；不跳转
+   单商品不写商品名（列表已有）；多商品时用商品名分组，否则分不清数字；同一商品有多个订单取消时，下面按订单列取消 / 退回 */
+function retTipHtml(a,showNo){
+  const tip=retPreTip(a);if(!tip)return '';if(window.ensureDeliveriesDemo)ensureDeliveriesDemo();
+  const d=(DB.deliveries||[]).find(x=>x.id===a.dnNo),inb=d&&d.status==='交接完成',its=(a.retItems||[]),mates=retDnMates(a);
+  const cell=(k,n)=>`<div><i>${k}</i><b>${n}</b></div>`;
+  const block=x=>{const l=(d&&d.demoLines||[]).find(y=>y.sku===x.sku),u=' '+x.unit,ms=mates.map(b=>({b,y:(b.retItems||[]).find(y=>y.sku===x.sku)})).filter(o=>o.y);
+    return `<div class="rt-p">${its.length>1?`<div class="rt-n">${x.name}</div>`:''}<div class="rt-g">${cell('应送',l?l.bookQty+u:'—')}${cell('实收',inb&&l?(l.recvQty==null?l.bookQty:l.recvQty)+u:'待清点')}${cell('客户取消',ms.reduce((n,o)=>n+(o.y.cxQty||0),0)+u)}</div>${ms.length>1?`<div class="rt-o">${ms.map(o=>{const c=o.b===a?' class="me"':'';return `<span${c}>${o.b.order}${o.b===a?'（本单）':''}</span><span${c}>取消 ${o.y.cxQty}</span><span${c}>退回 ${retWait(o.b)?'—':o.y.retQty}</span>`;}).join('')}</div>`:''}</div>`;};
+  return `<div class="rt-t">${tip[0]}</div><div class="rt-s">${tip[1]}</div>${d?`${showNo?`<div class="rt-dn"><span>送货单</span><span>${d.id}</span></div>`:''}<div class="rt-ps">${its.map(block).join('')}</div>`:''}`;
 }
 function retPreTipIcon(a){return retPreTip(a)?`<span class="ret-tip" tabindex="0" onmouseenter="retTipShow(this)" onfocus="retTipShow(this)" onmouseleave="retTipHide()" onblur="retTipHide()" data-id="${a.id}">i</span>`:'';}
 // 表格横向滚动会裁掉浮层，所以挂到 body 上定位
-document.head.insertAdjacentHTML('beforeend','<style>.ret-tip{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--y);color:var(--y);font-size:10px;font-weight:700;line-height:1;cursor:help;flex:none}<\/style>');
-function retTipShow(el){retTipHide();const a=DB.afterSales.find(x=>x.id==el.dataset.id);if(!a)return;const d=document.createElement('div');d.id='ret-tip-pop';d.innerHTML=retPreTip(a)+retDnTable(a,1,'rgba(255,255,255,.18)');
-  d.style.cssText='position:fixed;z-index:1200;max-width:400px;background:#12271D;color:#fff;font-size:12.5px;line-height:1.6;padding:9px 12px;border-radius:8px;box-shadow:0 8px 24px rgba(18,39,29,.22);text-align:left;white-space:normal';document.body.appendChild(d);
+document.head.insertAdjacentHTML('beforeend','<style>.rt-t{font-size:13.5px;font-weight:700;line-height:1.5}.rt-s{font-size:12px;line-height:1.6;opacity:.68;margin-top:2px}.rt-dn{display:flex;justify-content:space-between;gap:16px;margin-top:10px;padding-top:10px;border-top:1px solid #E5EAE6;font-size:12px}.rt-dn span:first-child{opacity:.68}.rt-ps{display:flex;flex-wrap:wrap;gap:12px 32px;margin-top:10px}.rt-p{flex:1 1 260px;min-width:0}.rt-p+.rt-p{padding-top:0}.rt-n{font-size:12.5px;font-weight:600;margin-bottom:6px}.rt-g{display:grid;grid-template-columns:repeat(3,1fr);background:#F3F7F4;border-radius:8px;padding:8px 0;text-align:center}.rt-g>div+div{border-left:1px solid #DFE7E1}.rt-g i{display:block;font-style:normal;font-size:11.5px;opacity:.68}.rt-g b{display:block;font-size:14px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}.rt-o{display:grid;grid-template-columns:1fr auto auto;gap:4px 14px;margin-top:8px;font-size:12px;font-variant-numeric:tabular-nums}.rt-o .me{font-weight:700}.ret-tip{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--y);color:var(--y);font-size:10px;font-weight:700;line-height:1;cursor:help;flex:none}<\/style>');
+function retTipShow(el){retTipHide();const a=DB.afterSales.find(x=>x.id==el.dataset.id);if(!a)return;const d=document.createElement('div');d.id='ret-tip-pop';d.innerHTML=retTipHtml(a,1);
+  d.style.cssText='position:fixed;z-index:1200;width:320px;background:#fff;color:var(--tp,#12271D);border:1px solid var(--bd);padding:14px 16px;border-radius:12px;box-shadow:0 10px 30px rgba(18,39,29,.16);text-align:left;white-space:normal';document.body.appendChild(d);
   const b=el.getBoundingClientRect();d.style.left=Math.max(12,Math.min(b.left+b.width/2-d.offsetWidth/2,innerWidth-d.offsetWidth-12))+'px';d.style.top=(b.top-d.offsetHeight-8<12?b.bottom+8:b.top-d.offsetHeight-8)+'px';}
 function retTipHide(){const e=document.getElementById('ret-tip-pop');if(e)e.remove();}
 function retQtySum(a){return (a.retItems||[]).reduce((s,x)=>s+(x.retQty||0),0);}
@@ -7063,7 +7063,7 @@ function act_afterDetail(i){const a=DB.afterSales[i];retRecalc(a);
 
   drawer(`<div class="drawer-hd"><div><h3>${a.pre?'售前退货':a.id+' · 售后订单'}</h3><div style="font-size:12.5px;color:var(--ts);margin-top:2px">${a.pre?'<span class="mono">TH-'+a.id.slice(-6)+'</span>':ord_mask(a.client)+' · '+a.age}</div></div><span class="x" onclick="closeDrawer()">×</span></div>
   <div class="drawer-bd">
-    ${a.pre?`${retPreTip(a)?`<div class="ib ib-b" style="margin-bottom:16px"><span class="i">ℹ️</span><div>${retPreTip(a)}${retDnTable(a,0,'rgba(29,78,216,.18)')}</div></div>`:''}${sec('取消信息')}
+    ${a.pre?`${retPreTip(a)?`<div style="margin-bottom:20px;padding:14px 16px;border:1px solid var(--bd);border-radius:12px">${retTipHtml(a,0)}</div>`:''}${sec('取消信息')}
     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px 24px;margin-bottom:20px">
       ${kv('关联正向订单',`<span class="mono">${a.order}</span>`)}
       ${kv('送货单号',`<span class="mono">${a.dnNo||'—'}</span>`)}
