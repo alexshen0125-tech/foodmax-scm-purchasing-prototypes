@@ -314,7 +314,7 @@ function openFine(){
         head.innerHTML='';list.innerHTML=skel(3);
         setTimeout(()=>{
           if(_fnTab==='receipt'){
-            head.innerHTML=`<div class="rp-intro" style="background:var(--red-soft);color:var(--red)">送货到仓被清点出<b>少货</b>时，按 <b>计罚件数 × 罚款标准（${money(FINES[0].rate)}/件）</b>计罚；计罚件数 = 少送 − 截单前报缺件数 − 平台运营撤销件数。<b>一张送货单一张罚款单</b>，同单多 SKU 缺货合并计罚。罚款<b>按件计、与货值无关</b>，<b>不开发票</b>，作为独立扣减项进当期结算单。<br><b>罚款与平台补采互不关联</b>——只要清点出少送就计罚，自营无货未补采时同样计罚。到仓后<b>品质不合格</b>的件数不算少货，<b>不罚款</b>。<br>对少送件数有异议，可在<b>罚款单生成后 ${FA_DAYS} 天内、推送财务前</b>在线申诉；申诉期间本单暂不推送财务。</div>`;
+            head.innerHTML=`<div class="rp-intro" style="background:var(--red-soft);color:var(--red)">送货到仓被清点出<b>少货</b>时，按 <b>计罚件数 × 罚款标准（${money(FINES[0].rate)}/件）</b>计罚；计罚件数 = 少送 − 截单前报缺件数 − 平台运营撤销件数。<b>一张送货单一张罚款单</b>，同单多 SKU 缺货合并计罚。罚款<b>按件计、与货值无关</b>，<b>不开发票</b>，作为独立扣减项进当期结算单。<br><b>罚款与平台补采互不关联</b>——只要清点出少送就计罚，自营无货未补采时同样计罚。到仓后<b>品质不合格</b>、<b>客户已取消</b>的件数不算少货，<b>不罚款</b>。<br>对少送件数有异议，可在<b>罚款单生成后 ${FA_DAYS} 天内、推送财务前</b>在线申诉；申诉期间本单暂不推送财务。</div>`;
             list.innerHTML=FINES.length?FINES.map(fineCard).join(''):`<div class="empty"><div class="ei">${svg('alert')}</div><h4>暂无罚款单</h4><p>足额送货到仓即不会产生罚款单</p></div>`;
             list.querySelectorAll('[data-fine]').forEach(c=>c.onclick=()=>openFineDetail(c.dataset.fine));
           } else if(_fnTab==='cp'){

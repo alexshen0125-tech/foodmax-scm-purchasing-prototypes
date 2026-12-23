@@ -260,7 +260,7 @@ PAGES['m-replenish']=()=>{
       <td style="white-space:nowrap"><button class="btn btn-o btn-sm" onclick="repl_detail('${r.no}')">详情</button></td>
     </tr>`).join('')}
     </tbody></table></div></div>
-  <div class="card-bd" style="border-top:1px solid var(--bd2);font-size:12.5px;color:var(--ts)">口径：<b>平台补采单</b>＝缺口由平台<b>自营现货</b>补齐的部分，按<b>自营商品原定价</b>计价（<b>不加价</b>），视同你向平台采购，在当期结算单中扣减。客户订单按<b>应送数量</b>足额计入 GMV 与平台佣金，缺口部分不冲减。<br><b>两种来源规则不同：</b>① <b>到仓少货</b>——送货到仓清点实收少于应送（含品质不合格没收的）；自营现货<b>不足以全额覆盖</b>时不生成补采单，按实收出库并标缺货；<b>少送部分另计缺货罚款</b>（见「财务 › 罚款单」，与本单各自独立），<b>品质问题不罚款</b>。② <b>售后补货</b>——客户签收后发现缺货、判你责且客户要补货不退款；<b>允许部分补发</b>，自营不足的部分转<b>退款</b>（按客户成交价走逆向扣减）；<b>不计缺货罚款</b>；归期按<b>补发出库时间</b>。</div>
+  <div class="card-bd" style="border-top:1px solid var(--bd2);font-size:12.5px;color:var(--ts)">口径：<b>平台补采单</b>＝缺口由平台<b>自营现货</b>补齐的部分，按<b>自营商品原定价</b>计价（<b>不加价</b>），视同你向平台采购，在当期结算单中扣减。客户订单按<b>应送数量</b>足额计入 GMV 与平台佣金，缺口部分不冲减。<br><b>两种来源规则不同：</b>① <b>到仓少货</b>——送货到仓清点实收少于应送（含品质不合格没收的）；自营现货<b>不足以全额覆盖</b>时不生成补采单，按实收出库并标缺货；<b>少送部分另计缺货罚款</b>（见「财务 › 罚款单」，与本单各自独立），<b>品质问题不罚款</b>；客户已取消又没送到的，<b>不罚款也不补采</b>。② <b>售后补货</b>——客户签收后发现缺货、判你责且客户要补货不退款；<b>允许部分补发</b>，自营不足的部分转<b>退款</b>（按客户成交价走逆向扣减）；<b>不计缺货罚款</b>；归期按<b>补发出库时间</b>。</div>
   </div>`;
 };
 
@@ -547,7 +547,7 @@ PAGES['p-replcfg']=()=>{
     <div class="ib ib-b"><span class="i">ℹ️</span>只对<b>之后生成</b>的罚款单生效，已生成的按原截止时间。推送财务后的罚款单即使在期限内也不能再申诉。</div>
     <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn btn-p" onclick="repl_saveApd()">保存申诉期限</button></div>
   </div></div>
-  <div class="card"><div class="card-bd" style="font-size:12.5px;color:var(--ts)">缺货同时产生两张单：<b>平台补采单</b>（按自营商品原定价计价，<b>不加价</b>）与<b>缺货罚款单</b>（少送件数 × 本罚款标准，到仓品质问题不罚）。本期<b>不支持</b>按商家 / 品类 / SKU / 货值分档配置；已生成的罚款单按其快照标准结算，不受此处调整影响。</div></div>`;
+  <div class="card"><div class="card-bd" style="font-size:12.5px;color:var(--ts)">缺货同时产生两张单：<b>平台补采单</b>（按自营商品原定价计价，<b>不加价</b>）与<b>缺货罚款单</b>（少送件数 × 本罚款标准，到仓品质问题、客户已取消的不罚）。本期<b>不支持</b>按商家 / 品类 / SKU / 货值分档配置；已生成的罚款单按其快照标准结算，不受此处调整影响。</div></div>`;
 };
 window.repl_saveApd=function(){
   const raw=String((document.getElementById('rcfg-apd')||{}).value||'').trim(), v=+raw;
@@ -1133,7 +1133,7 @@ PAGES['m-fine']=()=>{
   const pendCnt=gs.filter(g=>g.status=='pending').length;
   return `<div class="ib ib-r" style="margin-bottom:12px"><span class="i">⚖️</span><div>
     <b>罚款单</b>＝你送货到仓被清点出<b>少货</b>时，按 <b>计罚件数 × 罚款标准（${money(replFineRate())}/件）</b>计罚；计罚件数 = 少送 − 截单前报缺件数 − 平台运营撤销件数。<b>一张送货单一张罚款单</b>，同单多个 SKU 缺货合并计罚、点详情看逐个商品。罚款<b>按件计、与货值无关</b>，<b>不开发票</b>，作为独立扣减项进当期结算单。
-    <br><b>罚款与平台补采互不关联</b>——只要清点出少送就计罚；是否由自营现货补齐是另一回事，<b>自营无货未补采时同样计罚</b>。到仓后<b>品质不合格</b>的件数不算少货，<b>不罚款</b>。
+    <br><b>罚款与平台补采互不关联</b>——只要清点出少送就计罚；是否由自营现货补齐是另一回事，<b>自营无货未补采时同样计罚</b>。到仓后<b>品质不合格</b>、<b>客户已取消</b>的件数不算少货，<b>不罚款</b>。
     <br>对少送件数有异议，可在<b>罚款单生成后 ${DB.replCfg.appealDays||3} 天内、推送财务前</b>在线申诉（按商品填件数，附说明和凭证）；申诉期间本单暂不推送财务，平台审核后按核定件数减少罚款。
   </div></div>
   <div class="card"><div class="card-hd"><h3>罚款单</h3><span class="sub">待结算 ${pendCnt} 单 · 共 ${gs.length} 单 / ${DB.replOrders.length} 项 · 按送货单合并</span></div>
