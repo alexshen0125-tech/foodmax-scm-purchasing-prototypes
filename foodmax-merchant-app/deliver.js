@@ -718,7 +718,7 @@ function openSignDetail(d){
       row('送货单号',d.id)+row('来源单号(备货单)',d.pickId||'—')+row('入库仓库',d.warehouse)+row('送达时段',d.window||'—')+
       row('应送货',tot)+row('已入库',inb?totIn:0)+
       row('清点时间',inb?(d.receiptTime||''):'')+row('收货结果',res)+
-      row('补采数量',!inb?'待清点':dvReplQty(d)>0?`少货 ${dvReplQty(d)}`:'0')+row('缺货罚款',fine)+
+      row('补采数量',!inb?'待清点':dvReplQty(d))+row('缺货罚款',fine)+
       row('签到时间',(d.signed||inb)?`${dvFullA(d.deliver)} ${d.signTime||'00:12'}`:'未签到')+
       row('交接时间',inb?(d.receiptTime||dvFullA(d.deliver)):'未交接')+
       (ck?row('核货',ckHtml):''))}

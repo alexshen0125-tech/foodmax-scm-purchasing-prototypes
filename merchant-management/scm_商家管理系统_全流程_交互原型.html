@@ -830,11 +830,11 @@ const DB = {
   billsHistory:[
     {period:'2026年5月', no:'ST202605-M0815-R3', range:'2026-05-01 ~ 05-31', genDate:'2026-06-01', status:'paid', updatedAt:'2026-06-02 16:20',
       // 结算单重出（BR-15）：被替换的旧版本不进列表/导出/勾选，只挂在有效版本详情「历史版本」里；对商家不出现「作废」字样
-      prev:[{no:'ST202605-M0815-R2', genAt:'2026-06-01 18:00', updatedAt:'2026-06-02 16:20', reason:'缺货罚款单 FN20260515003（2 件 S$80.00）经核实撤销，平台重新出单', net:41533.20},
-            {no:'ST202605-M0815', genAt:'2026-06-01 09:00', updatedAt:'2026-06-01 18:00', reason:'业务调整单 ADJ-SG-20260520-001（S$80.00）漏归本期，平台重新出单', net:41453.20}], gross:44180.00, reverse:210.00, fee:1767.20, feeSvc:1104.50, feeLogi:662.70, repl:118.60, replCnt:2, fine:560.00, fineCnt:2, net:41613.20,
+      prev:[{no:'ST202605-M0815-R2', genAt:'2026-06-01 18:00', updatedAt:'2026-06-02 16:20', reason:'缺货罚款单 FN20260515003（2 件 S$80.00）经核实撤销，平台重新出单', net:41733.20},
+            {no:'ST202605-M0815', genAt:'2026-06-01 09:00', updatedAt:'2026-06-01 18:00', reason:'业务调整单 ADJ-SG-20260520-001（S$80.00）漏归本期，平台重新出单', net:41653.20}], gross:44180.00, reverse:210.00, fee:1767.20, feeSvc:1104.50, feeLogi:662.70, repl:118.60, replCnt:2, fine:360.00, fineCnt:1, net:41813.20,
       adjust:[{no:'ADJ-SG-20260520-001',type:'错账补回',dir:1,amt:80.00,ded:'账扣',biz:'#SG20260512033',at:'2026-05-20 11:02'}],
       comp:[{no:'RC-20260521-208',amt:9.00,biz:'SH20260518001',at:'2026-05-21 10:05'}],
-      items:[['订单货款（含历史）',88,44180.00],['逆向扣减（售后判商家责）',1,-210.00],['平台抽佣·服务佣金（按品类佣金率）',86,-1104.50],['物流抽佣·物流佣金（按品类佣金率）',86,-662.70],['平台补采扣款（含税）',2,-118.60],['缺货罚款',2,-560.00],['业务调整 · 平台补款',1,80.00],['退货赔付',1,9.00]], payTime:'2026-06-03 09:12 已到账 DBS ****8821'},
+      items:[['订单货款（含历史）',88,44180.00],['逆向扣减（售后判商家责）',1,-210.00],['平台抽佣·服务佣金（按品类佣金率）',86,-1104.50],['物流抽佣·物流佣金（按品类佣金率）',86,-662.70],['平台补采扣款（含税）',2,-118.60],['缺货罚款',1,-360.00],['业务调整 · 平台补款',1,80.00],['退货赔付',1,9.00]], payTime:'2026-06-03 09:12 已到账 DBS ****8821'},
     {period:'2026年4月', no:'ST202604-M0815', range:'2026-04-01 ~ 04-30', genDate:'2026-05-01', status:'paid', gross:39650.00, reverse:0, fee:1586.00, feeSvc:991.25, feeLogi:594.75, net:38064.00,
       items:[['订单货款（含历史）',80,39650.00],['逆向扣减（售后判商家责）',0,0],['平台抽佣·服务佣金（按品类佣金率）',80,-991.25],['物流抽佣·物流佣金（按品类佣金率）',80,-594.75]], payTime:'2026-05-06 09:08 已到账 DBS ****8821'},
   ],
@@ -3549,7 +3549,7 @@ function rcSumBody(v,opts){
       ${rcLine('',opts.settleLabel||'结算合计（货款）','左侧算式结果',v.settle)}
       ${rcLine('−','平台补采','到仓少货由平台自营补足，按自营含税价计（GST 9%）',v.rpl,{tag:'单独开票',tagCls:'inv'})}
       ${rcLine('−','耗材订单','耗材商城下单，送货单「已交付」当日计费',v.sup,{tag:'单独开票',tagCls:'inv'})}
-      ${rcLine('−','缺货罚款',`缺口件数 × ${money(fineUnit)}/件，缺货即罚、与是否补采无关`,v.fine,{tag:'不开发票',tagCls:'noinv'})}
+      ${rcLine('−','缺货罚款',`少送件数 × ${money(fineUnit)}/件，品质问题不罚、与是否补采无关`,v.fine,{tag:'不开发票',tagCls:'noinv'})}
       ${rcLine('−','取货运费','平台去批发市场帮你取货的运费，按周出账、推送当日计入（未税 + 9% GST）',v.pick||0,{tag:'物流服务费发票',tagCls:'inv'})}
       ${rcLine('+','退货赔付','退货申诉核定成立的赔付，平台补给你，推送当日计入',v.comp||0)}
       ${rcLine('=',opts.heroLabel||'预计实付（本期到账）',`${money(v.settle)} − ${money(v.rpl)} − ${money(v.sup)} − ${money(v.fine)} − ${money(v.pick||0)} + ${money(v.comp||0)} = <b>${money(net)}</b>`,net,{total:true})}
@@ -3732,7 +3732,7 @@ function act_reconDetail(no){
   <div class="drawer-bd">
     <div style="margin-bottom:16px;padding:14px 16px;border:1px solid var(--bd);border-radius:10px;background:#fff">${rcSumBody({paidG:dPaidG(d),plat:dPlat(d),fee:dFee(d),sub:dSub(d),incFwd:dInc(d),aft:dRevInc(d),settle:dSettle(d),revPaid:dRevPaid(d),revPlat:dRevPlat(d),revFee:dRevFee(d),revSub:dRevSub(d),rpl:dRpl(d),sup:dSup(d),fine:dFine(d),pick:dPick(d),comp:dComp(d)},{
       noHero:true,heroLabel:'预估当日结算',settleLabel:'当日结算（货款）',ledgerSub:'本单各行累计',
-      warnExtra:'<br>补采与罚款<b>互不关联</b>：补采只在自营有货补齐时产生，罚款只要清点出缺口就计。'
+      warnExtra:'<br>补采与罚款<b>互不关联</b>：补采只在自营有货补齐时产生，罚款只算少送、品质问题不罚。'
     })}</div>
     <div class="tabs">
       <div class="tab ${tab=='sku'?'active':''}" onclick="DB.rcTab='sku';act_reconDetail('${no}')">SKU 维度</div>
@@ -3792,7 +3792,7 @@ function act_reconDetail(no){
         <td>${x.repl?'<span class="tag t-gr" style="font-size:10.5px">已补采</span>':'<span class="tag t-y" style="font-size:10.5px">未补采</span>'}</td>
         <td><span class="tag t-b"><span class="dot"></span>${x.status}</span></td></tr>`;}).join('')}
       <tr style="font-weight:700;background:var(--gl)"><td colspan="8">合计（另行结算）</td><td style="text-align:right">${rcNeg(dFine(d))}</td><td colspan="2"></td></tr>
-      </tbody></table><div style="font-size:11.5px;color:var(--ts);margin-top:8px">缺货罚款 = 缺口件数 × 罚款标准（S$${DB.replCfg?DB.replCfg.finePerUnit:40}/件），<b>按件计、与货值无关</b>；<b>只要清点出缺口就计罚，与是否由自营补采无关</b>——「未补采」的行同样计罚。罚款<b>不开发票</b>，作为独立扣减项进结算单。</div></div>`:`<div class="empty" style="padding:28px 0"><div class="e-ic">⚖️</div><div class="e-t">当日无缺货罚款</div><div class="e-s">收货清点足额，未产生缺口。</div></div>`)
+      </tbody></table><div style="font-size:11.5px;color:var(--ts);margin-top:8px">缺货罚款 = 少送件数 × 罚款标准（S$${DB.replCfg?DB.replCfg.finePerUnit:40}/件），<b>按件计、与货值无关</b>；<b>只要清点出少送就计罚，与是否由自营补采无关</b>；到仓品质问题不罚——「未补采」的行同样计罚。罚款<b>不开发票</b>，作为独立扣减项进结算单。</div></div>`:`<div class="empty" style="padding:28px 0"><div class="e-ic">⚖️</div><div class="e-t">当日无缺货罚款</div><div class="e-s">收货清点足额，未产生缺口。</div></div>`)
     :tab=='repl'?(rpl.length?`<div style="overflow-x:auto"><table><thead><tr><th>补采单号</th><th>关联子单</th><th>SKU 编码</th><th>商品名称</th>${TH('应送')}${TH('实收')}${TH('缺口')}${TH('补采数量')}${TH('单价','含税')}${TH('补采金额','未税')}${TH('补采金额','含税')}${TH('缺货罚款')}<th>状态</th></tr></thead><tbody>
       ${rpl.map(r=>{const l=rcLn(d,r.sku);return `<tr><td class="mono">${r.id}</td><td class="mono">${r.sub}</td><td class="mono">${r.sku}</td><td><b>${l.name}</b></td>
         <td style="text-align:right">${r.should}</td><td style="text-align:right">${r.recv}</td>
@@ -3803,7 +3803,7 @@ function act_reconDetail(no){
         <td style="text-align:right;color:var(--r);font-weight:700">${rcNeg(rplFine(r))}<div style="font-size:11px;color:var(--ts);font-weight:400">${r.fineNo||''}</div></td>
         <td><span class="tag t-b"><span class="dot"></span>${r.status}</span></td></tr>`;}).join('')}
       <tr style="font-weight:700;background:var(--gl)"><td colspan="9">合计（另行结算）</td><td style="text-align:right">${rcNeg(sum(rpl,rplNet))}</td><td style="text-align:right">${rcNeg(dRpl(d))}</td><td></td></tr>
-      </tbody></table><div style="font-size:11.5px;color:var(--ts);margin-top:8px">补采金额（含税）= ROUND(自营商品原定价 × 补采数量, 2)，<b>不加价</b>；缺货罚款 = 缺口件数 × 罚款标准（S$${DB.replCfg?DB.replCfg.finePerUnit:40}/件），与货值无关、不开发票。缺口由平台自营现货全额补足，客户订单无感。</div></div>`:`<div class="empty" style="padding:28px 0"><div class="e-ic">📦</div><div class="e-t">当日无平台补采</div><div class="e-s">收货清点无少货，或缺口未由自营补足。</div></div>`)
+      </tbody></table><div style="font-size:11.5px;color:var(--ts);margin-top:8px">补采金额（含税）= ROUND(自营商品原定价 × 补采数量, 2)，<b>不加价</b>；缺货罚款 = 少送件数 × 罚款标准（S$${DB.replCfg?DB.replCfg.finePerUnit:40}/件），与货值无关、不开发票。缺口由平台自营现货全额补足，客户订单无感。</div></div>`:`<div class="empty" style="padding:28px 0"><div class="e-ic">📦</div><div class="e-t">当日无平台补采</div><div class="e-s">收货清点无少货，或缺口未由自营补足。</div></div>`)
     :tab=='pick'?rcPickTab(d):tab=='comp'?rcCompTab(d)
     :tab=='adjust'?(adj.length?`<div style="overflow-x:auto"><table><thead><tr><th>调整单号</th><th>调整类型</th><th>抵扣方式</th><th>方向</th><th>关联业务单号 / 原发票号</th><th>生效时间</th>${TH('金额','未税')}${TH('GST')}${TH('金额','含税')}<th>发票</th><th>状态</th></tr></thead><tbody>
       ${adj.map(r=>{const sg=rcAdjSign(r),iv=r.deductionType=='INVOICE';return `<tr><td class="mono">${r.adjustNo}</td>
@@ -6697,7 +6697,7 @@ function act_billDetail(key){
     </div>
     <div class="ib ib-b" style="margin-bottom:14px"><span class="i">🧮</span>口径同清结算平台结算单：<b>应清算给供应商 = 汇总总额 − 逆向扣减 − 平台抽佣 − 物流抽佣 − 耗材采购扣款 − 平台补采扣款 − 缺货罚款${(sel.pick||0)>0?' − 取货运费':''}${(sel.adjust||[]).length?' ± 业务调整':''}${billComp(sel)>0?' + 退货赔付':''}</b>；平台就抽佣部分向你开具佣金税票，就耗材部分开具耗材销售发票，就平台补采部分开具补采销售发票；<b>罚款不开发票</b>，仅作结算扣减项。
       <br>少货由平台补采的订单，<b>GMV 与抽佣仍按应送数量足额计</b>，不因少货下调。</div>
-    ${(sel.repl||0)>0?`<div class="ib ib-y" style="margin-bottom:14px"><span class="i">🔁</span><div>本期含<b>平台补采扣款 ${money(sel.repl)}</b>（${sel.replCnt} 单，按<b>自营商品原定价</b>计，<b>不加价</b>）${(sel.fine||0)>0?` 与 <b>缺货罚款 ${money(sel.fine)}</b>（${sel.fineCnt} 单，缺口件数 × ${money(DB.replCfg?DB.replCfg.finePerUnit:40)}/件）`:''}——均因你送货到仓少货产生，<b>两者相互独立、无关联</b>：补采只在自营有货补齐时产生，罚款只要清点出缺口就计。<br><button class="btn btn-link" style="padding-left:0" onclick="closeDrawer();nav('m-replenish')">查看平台补采单 →</button><button class="btn btn-link" onclick="closeDrawer();nav('m-fine')">查看罚款单 →</button></div></div>`:''}
+    ${(sel.repl||0)>0?`<div class="ib ib-y" style="margin-bottom:14px"><span class="i">🔁</span><div>本期含<b>平台补采扣款 ${money(sel.repl)}</b>（${sel.replCnt} 单，按<b>自营商品原定价</b>计，<b>不加价</b>）${(sel.fine||0)>0?` 与 <b>缺货罚款 ${money(sel.fine)}</b>（${sel.fineCnt} 单，少送件数 × ${money(DB.replCfg?DB.replCfg.finePerUnit:40)}/件）`:''}——均因你送货到仓后实收不足产生，<b>两者相互独立、无关联</b>：补采只在自营有货补齐时产生，罚款只算少送、品质问题不罚。<br><button class="btn btn-link" style="padding-left:0" onclick="closeDrawer();nav('m-replenish')">查看平台补采单 →</button><button class="btn btn-link" onclick="closeDrawer();nav('m-fine')">查看罚款单 →</button></div></div>`:''}
     ${isCur&&(sel.supply||0)>0?`<div class="ib ib-y" style="margin-bottom:14px"><span class="i">🖨️</span><div>本期含耗材采购扣款 <b>${money(sel.supply)}</b>（已交付 ${sel.supplyCnt} 单，按含税金额扣）；当期应清算不足以覆盖时，差额结转下期继续扣。<br><button class="btn btn-link" style="padding-left:0" onclick="closeDrawer();nav('m-supply-order')">查看耗材订单 →</button></div></div>`:''}
     ${isCur&&sel.status=='generated'?`<div class="ib ib-y"><span class="i">📝</span>本单<b>待你认可</b>。核对无误后回<b>结算单列表</b>点「<b>认可账单</b>」——认可后账单推送平台财务打款${sel.feeSvc>0?'，并自动开具服务费发票':''}，<b>不可撤回</b>；如有异议请<b>线下联系平台运营 / 客服</b>核查，先不要认可。<br><span style="color:var(--ts);font-size:12px">本抽屉仅供核对，认可入口只在列表行。</span></div>`:''}
     ${isCur&&sel.status=='confirmed'?`<div class="ib ib-g"><span class="i">✅</span>你已于 <b>${sel.confirmAt||'—'}</b> 认可本期账单${sel.confirmBy?`（${sel.confirmBy}）`:''}，已推送平台财务：打款流程进行中，<b>预计 ${sel.expectedPayDate||'—'} 前到账</b> ${DB.merchant&&DB.merchant.bank?DB.merchant.bank:'DBS ****8821'}。${sel.feeSvc>0?`服务费发票已自动开具。<br><button class="btn btn-link" style="padding-left:0" onclick="closeDrawer();DB.invTab='svc';nav('m-invoice')">查看服务费发票 →</button>`:'本期免佣，无服务费发票。'}${(sel.pick||0)>0&&window.pfStInv&&pfStInv(sel.no)?`<button class="btn btn-link" onclick="closeDrawer();DB.invTab='logi';nav('m-invoice')">查看物流服务费发票 →</button>`:''}</div>`:''}
@@ -7134,14 +7134,14 @@ goHome();
 <script src="pc-modules/stock.js?v=20260917a"></script>
 <script src="pc-modules/pick.js?v=20261120a"></script>
 <script src="pc-modules/weigh.js?v=20261014a"></script>
-<script src="pc-modules/delivery.js?v=20261223c"></script>
+<script src="pc-modules/delivery.js?v=20261223d"></script>
 <script src="pc-modules/checkgoods.js?v=20261223c"></script>
 <script src="pc-modules/biz.js?v=20260730f"></script>
 <script src="pc-modules/price.js?v=20260730f"></script>
 <script src="pc-modules/analysis.js?v=20260730f"></script>
 <script src="pc-modules/quality.js?v=20260730f"></script>
 <script src="pc-modules/supply.js?v=20260831a"></script>
-<script src="pc-modules/replenish.js?v=20261223a"></script>
+<script src="pc-modules/replenish.js?v=20261223d"></script>
 <script src="pc-modules/cpfine.js?v=20261105e"></script>
 <script src="pc-modules/consign.js?v=20260819b"></script>
 <script src="pc-modules/message.js?v=20260924a"></script>

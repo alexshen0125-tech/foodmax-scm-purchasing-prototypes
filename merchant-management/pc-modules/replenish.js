@@ -1,6 +1,6 @@
 /* PC · 平台补采（商家端）+ 缺货罚款标准配置（运营平台端）+ 罚款单（商家端）
    ▍补采单有【两种来源】，共用同一单据模型（source 字段区分），计价/结算/发票口径一致：
-   ① source='receipt'  到仓少货：出库前·仓内收货清点，实收 < 应送。自营全额覆盖才补，且【照计缺货罚款】。
+   ① source='receipt'  到仓少货：出库前·仓内收货清点，实收 < 应送。自营全额覆盖才补，且【少送部分照计缺货罚款】；品质问题（货到但不合格）照补、不罚（沈亮 2026-12-23 拍板）。
    ② source='aftersale' 售后补货：客户签收后（次日）发现缺货、判【商家责】、客户要货不要退款，
       平台以自营现货补发给客户，挂在售后工单上。【允许部分补发】，不足部分转退款（按客户成交价走逆向扣减）；
       【不计缺货罚款】（沈亮 2026-08-31 拍板）。补发立即执行、不等申诉窗口，补货类不开放线上申诉。
@@ -13,7 +13,7 @@
    口径（2026-08-13 流程变更）：
    - 客户订单完全无感：商品/金额/发票不变；商家 GMV 与平台佣金按【应送数量】足额计，不因少货下调。
    - 补采单价(含税) = 【自营商品原定价】，**不做加价**（原 30% 加价方案作废）。
-   - 缺货罚款 = 缺口件数 × 罚款标准（默认 S$40/件），全平台统一、平台可配、生成时快照；
+   - 缺货罚款 = 少送件数（应送 − 实收 − 品质问题）× 罚款标准（默认 S$40/件），全平台统一、平台可配、生成时快照；
      按件计罚、与货值无关；罚款【不开发票】，仅作结算扣减项。
    - 补采单与罚款单【同时生成、各自独立】：1 张补采单 ↔ 1 张罚款单。
    - 自营现货不足以【全额覆盖】缺口 → 两张单都不生成，按实收数量出库并标缺货。
@@ -75,7 +75,7 @@ DB.replInvoices = DB.replInvoices || [
 DB.replTab = DB.replTab || 'all';
 
 /* ===== 罚款单：独立数据源，与补采单【无关联】=====
-   罚款针对的是「到仓少货」这一事实本身，只要清点出缺口就罚；
+   罚款针对的是「到仓少货」这一事实本身，只要清点出少送就罚，品质问题不算少货、不罚；
    补采只在自营现货可全额覆盖缺口时才发生 —— 因此存在「有罚款单、无补采单」的情况
    （如下 FN20260701008：自营无货未补采，但缺货照罚）。两者不互为前置、不互相引用。 */
 // 演示用：距现在 h 小时的时间（YYYY-MM-DD HH:mm），让申诉截止时间落在「还没过期」的范围
@@ -103,11 +103,8 @@ DB.fineOrders = DB.fineOrders || [
   {no:'FN20260630007', merchant:'M2026-0815', merchantName:'绿鲜源蔬果', deliveryNo:'SH20260630007', warehouse:'大巴窑DC', at:'2026-06-30 04:11', rate:40, push:'pushed', pushedAt:'2026-07-01 02:05', batchNo:'FB-20260701-001',
    items:[{sku:'SKU8802',name:'白菜',  spec:'1kg/件',unit:'件',should:40,received:37,qty:3}],
    status:'deducted', billNo:'ST202606-M0815'},
-  {no:'FN20260522001', merchant:'M2026-0815', merchantName:'绿鲜源蔬果', deliveryNo:'SH20260522001', warehouse:'盛港DC', at:'2026-05-22 13:42', rate:40, push:'pushed', pushedAt:'2026-06-01 02:05', batchNo:'FB-20260601-001',
-   items:[{sku:'SKU8803',name:'菠菜',  spec:'1kg/件',unit:'件',should:12,received:10,qty:2}],
-   status:'deducted', billNo:'ST202605-M0815-R3'},
   {no:'FN20260518001', merchant:'M2026-0815', merchantName:'绿鲜源蔬果', deliveryNo:'SH20260518001', warehouse:'裕廊DC', at:'2026-05-18 02:18', rate:40, push:'pushed', pushedAt:'2026-06-01 02:05', batchNo:'FB-20260601-001',
-   items:[{sku:'SKU8811',name:'鲜鸡蛋',spec:'30枚/盘',unit:'盘',should:60,received:48,qty:12}],
+   items:[{sku:'SKU8811',name:'鲜鸡蛋',spec:'30枚/盘',unit:'盘',should:60,received:48,quality:3,qty:9}],
    status:'deducted', billNo:'ST202605-M0815-R3'},
   // 全部撤销：所有 SKU 缺口都撤完 → 整单「已撤销」，罚款 0，不再推送、不进结算
   {no:'FN20260627003', merchant:'M2026-0815', merchantName:'绿鲜源蔬果', deliveryNo:'SH20260627003', warehouse:'裕廊DC', at:'2026-06-27 02:15', rate:40, push:'pending', pushedAt:'', batchNo:'',
@@ -148,7 +145,8 @@ function rGapTxt(r){const q=r.quality||0,s=rGap(r)-q;return [s?`少送 ${s} ${r.
 const rGap  = r => r.source=='aftersale' ? (r.gap||r.qty) : Math.max(0, r.should - r.received);
 const rSrc  = r => r.source||'receipt';                                   // 兼容存量数据，缺省视为到仓少货
 const R_SRC = {receipt:['到仓少货','t-gr'], aftersale:['售后补货','t-b']};
-function srcTag(r){const[t,c]=R_SRC[rSrc(r)]||R_SRC.receipt;return `<span class="tag ${c}" style="font-size:10.5px"><span class="dot"></span>${t}</span>`;}
+const rQualOnly=r=>rSrc(r)=='receipt'&&(+r.quality||0)>0&&rGap(r)<=(+r.quality||0);   // 差额全是品质问题：不算少货
+function srcTag(r){const[t,c]=rQualOnly(r)?['到仓品质问题','t-y']:(R_SRC[rSrc(r)]||R_SRC.receipt);return `<span class="tag ${c}" style="font-size:10.5px"><span class="dot"></span>${t}</span>`;}
 window.replSrc=rSrc;
 window.replByAfter=function(no){return DB.replOrders.filter(r=>r.afterNo==no);};
 const rUnit = r => +(r.selfPrice).toFixed(2);                             // 补采单价（含税）= 自营商品原定价，无加价
@@ -216,7 +214,7 @@ PAGES['m-replenish']=()=>{
   const ff=DB.replFilter||{};
   const rows=all
     .filter(r=>t=='all'||r.status==t)
-    .filter(r=>!ff.src||rSrc(r)==ff.src)
+    .filter(r=>!ff.src||(rQualOnly(r)?'quality':rSrc(r))==ff.src)
     .filter(r=>hit(r.no,ff.no)
              && (!ff.dl||hit(r.deliveryNo,ff.dl)||hit(r.afterNo,ff.dl))   // 关联单据号：送货单 或 售后工单
              && hit(r.subOrderNo,ff.od));
@@ -231,7 +229,7 @@ PAGES['m-replenish']=()=>{
   const filt=`<div class="card" style="margin-bottom:14px"><div class="card-bd" style="padding:16px 20px 12px">
     <div class="fg3" style="grid-template-columns:repeat(4,1fr)">
       <div class="fr"><label class="fl">补采单号</label><input id="rf-no" value="${f.no}" placeholder="如 RPL-20260628-003"></div>
-      <div class="fr"><label class="fl">来源</label><select id="rf-src"><option value=""${f.src?'':' selected'}>全部来源</option><option value="receipt"${f.src=='receipt'?' selected':''}>到仓少货</option><option value="aftersale"${f.src=='aftersale'?' selected':''}>售后补货</option></select></div>
+      <div class="fr"><label class="fl">来源</label><select id="rf-src"><option value=""${f.src?'':' selected'}>全部来源</option><option value="receipt"${f.src=='receipt'?' selected':''}>到仓少货</option><option value="quality"${f.src=='quality'?' selected':''}>到仓品质问题</option><option value="aftersale"${f.src=='aftersale'?' selected':''}>售后补货</option></select></div>
       <div class="fr"><label class="fl">关联单据号（送货单 / 售后工单）</label><input id="rf-dl" value="${f.dl}" placeholder="如 SH20260628004 或 AS-26070206"></div>
       <div class="fr"><label class="fl">原订单号（供应商子单）</label><input id="rf-od" value="${f.od}" placeholder="如 #SG20260628011"></div>
     </div>
@@ -243,7 +241,7 @@ PAGES['m-replenish']=()=>{
 
   const tip=flowTip('');
 
-  if(!rows.length) return tip+filt+tabs+`<div class="empty"><div class="e-ic">🔁</div><div class="e-t">${(f.no||f.dl||f.od||f.src)?'没有符合筛选条件的补采单':(t=='all'?'暂无平台补采单':'该状态下暂无补采单')}</div><div class="e-s">${(f.no||f.dl||f.od||f.src)?'换个条件试试，或点「重置」查看全部。':(t=='all'?'两种情况会生成补采单：① 送货到仓清点少货、自营有货补齐；② 客户签收后缺货判你责、客户要补货不要退款，由自营补发。':'切换上方状态查看其它补采单。')}</div></div>`;
+  if(!rows.length) return tip+filt+tabs+`<div class="empty"><div class="e-ic">🔁</div><div class="e-t">${(f.no||f.dl||f.od||f.src)?'没有符合筛选条件的补采单':(t=='all'?'暂无平台补采单':'该状态下暂无补采单')}</div><div class="e-s">${(f.no||f.dl||f.od||f.src)?'换个条件试试，或点「重置」查看全部。':(t=='all'?'两种情况会生成补采单：① 送货到仓清点少货或品质不合格、自营有货补齐；② 客户签收后缺货判你责、客户要补货不要退款，由自营补发。':'切换上方状态查看其它补采单。')}</div></div>`;
 
   return tip+filt+tabs+`
   <div class="card">
@@ -262,7 +260,7 @@ PAGES['m-replenish']=()=>{
       <td style="white-space:nowrap"><button class="btn btn-o btn-sm" onclick="repl_detail('${r.no}')">详情</button></td>
     </tr>`).join('')}
     </tbody></table></div></div>
-  <div class="card-bd" style="border-top:1px solid var(--bd2);font-size:12.5px;color:var(--ts)">口径：<b>平台补采单</b>＝缺口由平台<b>自营现货</b>补齐的部分，按<b>自营商品原定价</b>计价（<b>不加价</b>），视同你向平台采购，在当期结算单中扣减。客户订单按<b>应送数量</b>足额计入 GMV 与平台佣金，缺口部分不冲减。<br><b>两种来源规则不同：</b>① <b>到仓少货</b>——送货到仓清点实收少于应送；自营现货<b>不足以全额覆盖</b>时不生成补采单，按实收出库并标缺货；<b>另计缺货罚款</b>（见「财务 › 罚款单」，与本单各自独立）。② <b>售后补货</b>——客户签收后发现缺货、判你责且客户要补货不退款；<b>允许部分补发</b>，自营不足的部分转<b>退款</b>（按客户成交价走逆向扣减）；<b>不计缺货罚款</b>；归期按<b>补发出库时间</b>。</div>
+  <div class="card-bd" style="border-top:1px solid var(--bd2);font-size:12.5px;color:var(--ts)">口径：<b>平台补采单</b>＝缺口由平台<b>自营现货</b>补齐的部分，按<b>自营商品原定价</b>计价（<b>不加价</b>），视同你向平台采购，在当期结算单中扣减。客户订单按<b>应送数量</b>足额计入 GMV 与平台佣金，缺口部分不冲减。<br><b>两种来源规则不同：</b>① <b>到仓少货</b>——送货到仓清点实收少于应送（含品质不合格没收的）；自营现货<b>不足以全额覆盖</b>时不生成补采单，按实收出库并标缺货；<b>少送部分另计缺货罚款</b>（见「财务 › 罚款单」，与本单各自独立），<b>品质问题不罚款</b>。② <b>售后补货</b>——客户签收后发现缺货、判你责且客户要补货不退款；<b>允许部分补发</b>，自营不足的部分转<b>退款</b>（按客户成交价走逆向扣减）；<b>不计缺货罚款</b>；归期按<b>补发出库时间</b>。</div>
   </div>`;
 };
 
@@ -373,7 +371,7 @@ window.repl_invPreview=function(no){
   const r=rOf(iv.repl); if(!r) return;
   drawer(`<div class="drawer-hd"><div><h3>补采发票预览</h3><div style="font-size:12.5px;color:var(--ts);margin-top:2px">${iv.no} · 平台已开具</div></div><span class="x" onclick="closeDrawer()">×</span></div>
   <div class="drawer-bd">
-    <div class="ib ib-b" style="margin-bottom:12px"><span class="i">ℹ️</span>本发票由<b>平台</b>就补采单 <span class="mono">${r.no}</span>（${rSrc(r)=='aftersale'?'售后补货·自营现货补发给客户':'到仓少货·自营现货补齐'} ${r.qty} ${r.unit}）向<b>你（商家）</b>开具，开票方＝平台、收票方＝商家。</div>
+    <div class="ib ib-b" style="margin-bottom:12px"><span class="i">ℹ️</span>本发票由<b>平台</b>就补采单 <span class="mono">${r.no}</span>（${rSrc(r)=='aftersale'?'售后补货·自营现货补发给客户':(rQualOnly(r)?'到仓品质问题·自营现货补齐':'到仓少货·自营现货补齐')} ${r.qty} ${r.unit}）向<b>你（商家）</b>开具，开票方＝平台、收票方＝商家。</div>
     <div class="card" style="box-shadow:none;border:1px solid var(--bd)"><div class="card-bd">
       <div style="text-align:center;font-size:18px;font-weight:700;margin-bottom:2px">平台补采销售发票 · TAX INVOICE</div>
       <div style="text-align:center;font-size:12px;color:var(--ts);margin-bottom:16px">Food Max 平台就平台补采商品向商家开具（GST ${gst()}%）</div>
@@ -461,7 +459,7 @@ PAGES['p-fine']=()=>{
     <div class="card-bd flush"><div style="overflow-x:auto"><table>
       <thead><tr>
         <th style="width:34px"><input type="checkbox" class="skuchk" title="全选待推送" ${allSel?'checked':''} onclick="fineOps_selAll()"></th>
-        <th>罚款单号</th><th>商家编码</th><th>商家名称</th><th>事由</th><th>来源送货单</th><th>缺货商品</th><th style="text-align:right">缺口件数</th><th style="text-align:right">报缺免罚</th><th>报缺时间<span class="fn-tip" tabindex="0">i<span class="fn-tip-b">截单前报缺的件数才免罚，截单后报缺照罚</span></span></th><th style="text-align:right">撤销件数</th><th style="text-align:right">计罚件数</th><th style="text-align:right">罚款标准</th><th style="text-align:right">罚款金额</th><th>状态</th><th>申诉</th><th>操作</th>
+        <th>罚款单号</th><th>商家编码</th><th>商家名称</th><th>事由</th><th>来源送货单</th><th>缺货商品</th><th style="text-align:right">少送件数</th><th style="text-align:right">报缺免罚</th><th>报缺时间<span class="fn-tip" tabindex="0">i<span class="fn-tip-b">截单前报缺的件数才免罚，截单后报缺照罚</span></span></th><th style="text-align:right">撤销件数</th><th style="text-align:right">计罚件数</th><th style="text-align:right">罚款标准</th><th style="text-align:right">罚款金额</th><th>状态</th><th>申诉</th><th>操作</th>
       </tr></thead><tbody>
       ${rows.map(g=>`<tr>
         <td>${fineCanPush(g)?`<input type="checkbox" class="skuchk" ${DB.fineSel.includes(g.no)?'checked':''} onclick="fineOps_toggle('${g.no}')">`:''}</td>
@@ -549,7 +547,7 @@ PAGES['p-replcfg']=()=>{
     <div class="ib ib-b"><span class="i">ℹ️</span>只对<b>之后生成</b>的罚款单生效，已生成的按原截止时间。推送财务后的罚款单即使在期限内也不能再申诉。</div>
     <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn btn-p" onclick="repl_saveApd()">保存申诉期限</button></div>
   </div></div>
-  <div class="card"><div class="card-bd" style="font-size:12.5px;color:var(--ts)">缺货同时产生两张单：<b>平台补采单</b>（按自营商品原定价计价，<b>不加价</b>）与<b>缺货罚款单</b>（缺口件数 × 本罚款标准）。本期<b>不支持</b>按商家 / 品类 / SKU / 货值分档配置；已生成的罚款单按其快照标准结算，不受此处调整影响。</div></div>`;
+  <div class="card"><div class="card-bd" style="font-size:12.5px;color:var(--ts)">缺货同时产生两张单：<b>平台补采单</b>（按自营商品原定价计价，<b>不加价</b>）与<b>缺货罚款单</b>（少送件数 × 本罚款标准，到仓品质问题不罚）。本期<b>不支持</b>按商家 / 品类 / SKU / 货值分档配置；已生成的罚款单按其快照标准结算，不受此处调整影响。</div></div>`;
 };
 window.repl_saveApd=function(){
   const raw=String((document.getElementById('rcfg-apd')||{}).value||'').trim(), v=+raw;
@@ -874,7 +872,7 @@ const faQtyChanged=sel=>[...document.querySelectorAll(sel)].some(i=>faNorm(i.val
 window.fineAppealSec=(g,sec)=>{
   const a=g.appeal, ops=DB.role=='shop_ops';
   if(!a){
-    if(fnCanAppeal(g))return `<div class="ib ib-b" style="margin-bottom:16px"><span class="i">📣</span><div>${ops?`商家可在 <b>${g.apDl}</b> 前对本单申诉。商家提交后到「罚款申诉」审核，审核完才能推送财务。`:`对缺口有异议可在 <b>${g.apDl}</b> 前申诉；每张罚款单只能申诉 1 次，申诉期间本单暂不推送财务。`}</div></div>`;
+    if(fnCanAppeal(g))return `<div class="ib ib-b" style="margin-bottom:16px"><span class="i">📣</span><div>${ops?`商家可在 <b>${g.apDl}</b> 前对本单申诉。商家提交后到「罚款申诉」审核，审核完才能推送财务。`:`对少送件数有异议可在 <b>${g.apDl}</b> 前申诉；每张罚款单只能申诉 1 次，申诉期间本单暂不推送财务。`}</div></div>`;
     return '';
   }
   const done=a.status!='pending', rate=g.rate||0;
@@ -1131,16 +1129,16 @@ PAGES['p-fineappeal']=()=>{
 };
 PAGES['m-fine']=()=>{
   const gs=fineGroups();
-  if(!gs.length) return `<div class="empty"><div class="e-ic">⚖️</div><div class="e-t">暂无罚款单</div><div class="e-s">足额送货到仓即不会产生罚款单。到仓清点少货时，按缺口件数计罚并在此生成单据。</div></div>`;
+  if(!gs.length) return `<div class="empty"><div class="e-ic">⚖️</div><div class="e-t">暂无罚款单</div><div class="e-s">足额送货到仓即不会产生罚款单。到仓清点少货时，按少送件数计罚并在此生成单据。</div></div>`;
   const pendCnt=gs.filter(g=>g.status=='pending').length;
   return `<div class="ib ib-r" style="margin-bottom:12px"><span class="i">⚖️</span><div>
-    <b>罚款单</b>＝你送货到仓被清点出<b>少货</b>时，按 <b>计罚件数 × 罚款标准（${money(replFineRate())}/件）</b>计罚；计罚件数 = 缺口 − 截单前报缺件数 − 平台运营撤销件数。<b>一张送货单一张罚款单</b>，同单多个 SKU 缺货合并计罚、点详情看逐个商品。罚款<b>按件计、与货值无关</b>，<b>不开发票</b>，作为独立扣减项进当期结算单。
-    <br><b>罚款与平台补采互不关联</b>——只要清点出缺口就计罚；缺口是否由自营现货补齐是另一回事，<b>自营无货未补采时同样计罚</b>。
-    <br>对缺口有异议，可在<b>罚款单生成后 ${DB.replCfg.appealDays||3} 天内、推送财务前</b>在线申诉（按商品填件数，附说明和凭证）；申诉期间本单暂不推送财务，平台审核后按核定件数减少罚款。
+    <b>罚款单</b>＝你送货到仓被清点出<b>少货</b>时，按 <b>计罚件数 × 罚款标准（${money(replFineRate())}/件）</b>计罚；计罚件数 = 少送 − 截单前报缺件数 − 平台运营撤销件数。<b>一张送货单一张罚款单</b>，同单多个 SKU 缺货合并计罚、点详情看逐个商品。罚款<b>按件计、与货值无关</b>，<b>不开发票</b>，作为独立扣减项进当期结算单。
+    <br><b>罚款与平台补采互不关联</b>——只要清点出少送就计罚；是否由自营现货补齐是另一回事，<b>自营无货未补采时同样计罚</b>。到仓后<b>品质不合格</b>的件数不算少货，<b>不罚款</b>。
+    <br>对少送件数有异议，可在<b>罚款单生成后 ${DB.replCfg.appealDays||3} 天内、推送财务前</b>在线申诉（按商品填件数，附说明和凭证）；申诉期间本单暂不推送财务，平台审核后按核定件数减少罚款。
   </div></div>
   <div class="card"><div class="card-hd"><h3>罚款单</h3><span class="sub">待结算 ${pendCnt} 单 · 共 ${gs.length} 单 / ${DB.replOrders.length} 项 · 按送货单合并</span></div>
   <div class="card-bd flush"><div style="overflow-x:auto"><table>
-    <thead><tr><th>罚款单号</th><th>事由</th><th>来源送货单</th><th>缺货商品</th><th style="text-align:right">缺口件数</th><th style="text-align:right">报缺免罚</th><th>报缺时间<span class="fn-tip" tabindex="0">i<span class="fn-tip-b">截单前报缺的件数才免罚，截单后报缺照罚</span></span></th><th style="text-align:right">撤销件数</th><th style="text-align:right">计罚件数</th><th style="text-align:right">罚款标准</th><th style="text-align:right">罚款金额</th><th>状态</th><th>申诉</th><th>操作</th></tr></thead><tbody>
+    <thead><tr><th>罚款单号</th><th>事由</th><th>来源送货单</th><th>缺货商品</th><th style="text-align:right">少送件数</th><th style="text-align:right">报缺免罚</th><th>报缺时间<span class="fn-tip" tabindex="0">i<span class="fn-tip-b">截单前报缺的件数才免罚，截单后报缺照罚</span></span></th><th style="text-align:right">撤销件数</th><th style="text-align:right">计罚件数</th><th style="text-align:right">罚款标准</th><th style="text-align:right">罚款金额</th><th>状态</th><th>申诉</th><th>操作</th></tr></thead><tbody>
     ${gs.map(g=>`<tr>
       <td class="mono" style="white-space:nowrap">${g.no}</td>
       <td style="white-space:nowrap"><span class="tag t-r" style="font-size:10.5px"><span class="dot"></span>到仓少货</span><div style="font-size:11px;color:var(--ts);margin-top:2px">${g.at}</div></td>
@@ -1185,11 +1183,12 @@ window.fine_detail=function(no){
 
     ${sec('缺货明细 · 逐 SKU')}
     <div style="overflow-x:auto;margin-bottom:14px"><table>
-      <thead><tr><th>商品</th><th style="text-align:right">应送</th><th style="text-align:right">实收</th><th style="text-align:right">缺口</th><th style="text-align:right">报缺免罚</th><th>报缺时间<span class="fn-tip" tabindex="0">i<span class="fn-tip-b">截单前报缺的件数才免罚，截单后报缺照罚</span></span></th><th>撤销状态</th><th style="text-align:right">撤销件数</th><th style="text-align:right">计罚件数</th><th style="text-align:right">罚款标准</th><th style="text-align:right">罚款金额</th></tr></thead><tbody>
+      <thead><tr><th>商品</th><th style="text-align:right">应送</th><th style="text-align:right">实收</th><th style="text-align:right">品质问题</th><th style="text-align:right">少送</th><th style="text-align:right">报缺免罚</th><th>报缺时间<span class="fn-tip" tabindex="0">i<span class="fn-tip-b">截单前报缺的件数才免罚，截单后报缺照罚</span></span></th><th>撤销状态</th><th style="text-align:right">撤销件数</th><th style="text-align:right">计罚件数</th><th style="text-align:right">罚款标准</th><th style="text-align:right">罚款金额</th></tr></thead><tbody>
       ${g.items.map(x=>`<tr>
         <td style="white-space:nowrap"><b>${x.name}</b><div style="font-size:11px;color:var(--ts);margin-top:2px">${x.sku} · ${x.spec}</div></td>
         <td style="text-align:right">${x.should}</td>
         <td style="text-align:right;color:var(--r);font-weight:600">${x.received}</td>
+        <td style="text-align:right">${x.quality?x.quality+' '+x.unit:'—'}</td>
         <td style="text-align:right;color:var(--r);font-weight:600">${x.qty} ${x.unit}</td>
         <td style="text-align:right">${x.waived?x.waived+' '+x.unit:'—'}</td>
         <td style="white-space:nowrap">${x.waived&&x.reportedAt?x.reportedAt:'—'}</td>
@@ -1199,7 +1198,7 @@ window.fine_detail=function(no){
         <td style="text-align:right">${money(g.rate)}</td>
         <td style="text-align:right;white-space:nowrap">${fnLiable(x)?`<span style="color:var(--r);font-weight:700">-${money(+(fnLiable(x)*g.rate).toFixed(2))}</span>`:`<span style="color:var(--tt)">${money(0)}</span>`}</td>
       </tr>`).join('')}
-      <tr style="font-weight:700;background:var(--gl)"><td>合计</td><td style="text-align:right">—</td><td style="text-align:right">—</td><td style="text-align:right;color:var(--r)">${g.qty}</td><td style="text-align:right">${g.wq||'—'}</td><td></td><td></td><td style="text-align:right">${g.rq||'—'}</td><td style="text-align:right">${g.lq}</td><td style="text-align:right">—</td><td style="text-align:right;font-size:15px">${fineAmtCell(g)}</td></tr>
+      <tr style="font-weight:700;background:var(--gl)"><td>合计</td><td style="text-align:right">—</td><td style="text-align:right">—</td><td style="text-align:right">${g.items.reduce((a,x)=>a+(+x.quality||0),0)||'—'}</td><td style="text-align:right;color:var(--r)">${g.qty}</td><td style="text-align:right">${g.wq||'—'}</td><td></td><td></td><td style="text-align:right">${g.rq||'—'}</td><td style="text-align:right">${g.lq}</td><td style="text-align:right">—</td><td style="text-align:right;font-size:15px">${fineAmtCell(g)}</td></tr>
       </tbody></table></div>
     ${fineAppealSec(g,sec)}
     ${fineRevokeSec(g,sec)}

@@ -101,13 +101,13 @@ const CUR={period:'2026年6月',no:'ST202606-M0815',range:'2026-06-01 ~ 06-30',g
 const HIST=[
   {period:'2026年5月',no:'ST202605-M0815-R3',range:'2026-05-01 ~ 05-31',genDate:'2026-06-01',status:'paid',updatedAt:'2026-06-02 16:20',
    // 结算单重出（BR-15）：旧版本不进列表，只在详情「历史版本」可查；对商家不出现「作废」字样（与 PC prev[] 同）
-   prev:[{no:'ST202605-M0815-R2',genAt:'2026-06-01 18:00',updatedAt:'2026-06-02 16:20',reason:'缺货罚款单 FN20260515003（2 件 S$80.00）经核实撤销，平台重新出单',net:41478.00},
-         {no:'ST202605-M0815',genAt:'2026-06-01 09:00',updatedAt:'2026-06-01 18:00',reason:'业务调整单 ADJ-SG-20260520-001（S$80.00）漏归本期，平台重新出单',net:41398.00}],
+   prev:[{no:'ST202605-M0815-R2',genAt:'2026-06-01 18:00',updatedAt:'2026-06-02 16:20',reason:'缺货罚款单 FN20260515003（2 件 S$80.00）经核实撤销，平台重新出单',net:41678.00},
+         {no:'ST202605-M0815',genAt:'2026-06-01 09:00',updatedAt:'2026-06-01 18:00',reason:'业务调整单 ADJ-SG-20260520-001（S$80.00）漏归本期，平台重新出单',net:41598.00}],
    
-   gross:44180.00,reverse:210.00,feeSvc:1104.50,feeLogi:662.70,repl:118.60,replCnt:2,fine:560.00,fineCnt:2,fill:55.20,fillCnt:1,net:41558.00,
+   gross:44180.00,reverse:210.00,feeSvc:1104.50,feeLogi:662.70,repl:118.60,replCnt:2,fine:360.00,fineCnt:1,fill:55.20,fillCnt:1,net:41758.00,
    adjust:[{no:'ADJ-SG-20260520-001',type:'错账补回',dir:1,amt:80.00,ded:'账扣',biz:'#SG20260512033',at:'2026-05-20 11:02'}],
    comp:[{no:'RC-20260521-208',amt:9.00,biz:'SH20260518001',at:'2026-05-21 10:05'}],payTime:'2026-06-03 09:12 已到账 DBS ****8821',
-   items:[['订单货款（含历史）',88,44180.00],['逆向扣减（售后判商家责）',1,-210.00],['平台抽佣·服务佣金（按品类佣金率）',86,-1104.50],['物流抽佣·物流佣金（按品类佣金率）',86,-662.70],['平台补采扣款（含税）',2,-118.60],['缺货罚款',2,-560.00],['售后补货扣款（含税）',1,-55.20],['业务调整 · 平台补款',1,80.00],['退货赔付',1,9.00]]},
+   items:[['订单货款（含历史）',88,44180.00],['逆向扣减（售后判商家责）',1,-210.00],['平台抽佣·服务佣金（按品类佣金率）',86,-1104.50],['物流抽佣·物流佣金（按品类佣金率）',86,-662.70],['平台补采扣款（含税）',2,-118.60],['缺货罚款',1,-360.00],['售后补货扣款（含税）',1,-55.20],['业务调整 · 平台补款',1,80.00],['退货赔付',1,9.00]]},
   {period:'2026年4月',no:'ST202604-M0815',range:'2026-04-01 ~ 04-30',genDate:'2026-05-01',status:'paid',
    gross:39650.00,reverse:0,feeSvc:991.25,feeLogi:594.75,net:38064.00,payTime:'2026-05-06 09:08 已到账 DBS ****8821',
    items:[['订单货款（含历史）',80,39650.00],['逆向扣减（售后判商家责）',0,0],['平台抽佣·服务佣金（按品类佣金率）',80,-991.25],['物流抽佣·物流佣金（按品类佣金率）',80,-594.75]]},
@@ -222,7 +222,7 @@ function openDetail(b){
       <div class="se-row"><span class="k">平台抽佣（服务佣金）${b.feeSvc>0?'':'· 免佣期'}</span><span class="v neg">-${money(b.feeSvc)}</span></div>
       <div class="se-row"><span class="k">物流抽佣（物流佣金）${b.feeLogi>0?'':'· 免佣期'}</span><span class="v neg">-${money(b.feeLogi)}</span></div>
       ${(b.repl||0)>0?`<div class="se-row"><span class="k">平台补采扣款（含税 · ${b.replCnt} 单）</span><span class="v neg">-${money(b.repl)}<span class="eq">自营商品原定价，不加价</span></span></div>`:''}
-      ${(b.fine||0)>0?`<div class="se-row"><span class="k">缺货罚款（${b.fineCnt} 单）</span><span class="v neg">-${money(b.fine)}<span class="eq">缺口件数 × S$40/件</span></span></div>`:''}
+      ${(b.fine||0)>0?`<div class="se-row"><span class="k">缺货罚款（${b.fineCnt} 单）</span><span class="v neg">-${money(b.fine)}<span class="eq">少送件数 × S$40/件</span></span></div>`:''}
       ${(b.fill||0)>0?`<div class="se-row"><span class="k">售后补货扣款（含税 · ${b.fillCnt} 单）</span><span class="v neg">-${money(b.fill)}<span class="eq">自营商品原定价，不加价 · 不计罚款</span></span></div>`:''}
       ${adjSum(b,1)>0?`<div class="se-row"><span class="k">业务调整 · 平台补款（${adjOf(b,1).length} 单）</span><span class="v" style="color:var(--emerald-2)">+${money(adjSum(b,1))}</span></div>`:''}
       ${adjSum(b,-1)>0?`<div class="se-row"><span class="k">业务调整 · 平台扣款（${adjOf(b,-1).length} 单）</span><span class="v neg">-${money(adjSum(b,-1))}</span></div>`:''}

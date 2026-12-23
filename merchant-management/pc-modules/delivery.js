@@ -87,7 +87,7 @@
   function dvRepl(d){return (typeof replByDelivery=='function')?replByDelivery(d.id):[];}
   function dvReplQty(d){return dvRepl(d).reduce((a,r)=>a+(+r.qty||0),0);}
   function dvReplSku(d,sku){return dvRepl(d).filter(r=>r.sku==sku).reduce((a,r)=>a+(+r.qty||0),0);}
-  // 缺货罚款：来自独立的罚款单数据源，只要清点出缺口就有，与是否补采无关
+  // 缺货罚款：来自独立的罚款单数据源，只要清点出少送就有（品质问题不罚），与是否补采无关
   function dvFine(d){return ((DB.fineOrders||[]).find(f=>f.deliveryNo==d.id&&f.status!='revoked'&&f.status!='waived'))||null;}  // 已撤销 / 已免罚的罚款单不计入送货单
   function dvFineWaived(d){const f=(DB.fineOrders||[]).find(x=>x.deliveryNo==d.id&&x.status!='revoked');return f?{all:f.status=='waived',qty:f.items.reduce((a,x)=>a+(+x.waived||0),0)}:{all:false,qty:0};}   // 报缺免罚件数；整单免罚=已免罚
   // 罚款按计罚件数（缺口 − 运营撤销件数）
@@ -329,7 +329,7 @@
         ${fld('入库仓库',d.warehouse||'-')}
         ${fld('清点时间',inbound?(d.receiptTime||''):'')}
         ${fld('收货结果',inbound?(dvGapQty(d)?dvGapTags(d):'<span class="tag t-g"><span class="dot"></span>足额收货</span>'):'待清点')}
-        ${fld('补采数量',!inbound?'待清点':(dvReplQty(d)>0?`少货 ${dvReplQty(d)}`:'0'))}
+        ${fld('补采数量',!inbound?'待清点':dvReplQty(d))}
         ${fld('缺货罚款',fine)}
         ${ck?fld('核货',ckHtml,';grid-column:1/-1'):''}
       </div>
