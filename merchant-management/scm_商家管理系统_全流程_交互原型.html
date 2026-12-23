@@ -4756,14 +4756,11 @@ function retKindTag(a){return a.pre?'<span class="tag" style="font-size:11px;bac
 PAGES['m-after-return']=()=>{
   const rt=DB.retSrcTab||'cust';
   const whrWait=(DB.whReturns||[]).filter(r=>r.status=='待取回').length;
-  const prWait=(DB.poReturns||[]).filter(r=>r.returnStatus=='待提货').length;
   const srcTabs=`<div class="tabs" style="margin-bottom:14px">
     <div class="tab ${rt=='cust'?'active':''}" onclick="DB.retSrcTab='cust';render()">客户退货</div>
     <div class="tab ${rt=='wh'?'active':''}" onclick="DB.retSrcTab='wh';render()">仓库退回${whrWait?`<span class="tb">${whrWait}</span>`:''}</div>
-    <div class="tab ${rt=='po'?'active':''}" onclick="DB.retSrcTab='po';render()">退供${prWait?`<span class="tb">${prWait}</span>`:''}</div>
   </div>`;
   if(rt=='wh') return srcTabs+(typeof deliv_whReturnContent=='function'?deliv_whReturnContent():'');
-  if(rt=='po') return srcTabs+prListContent();
   retSweep();
   // 筛选（对齐 dev /merchant-pc/aftersale/return：退货单号 / 工单号 + 查询 / 重置，点查询或回车才生效）
   // 状态由 dev 的「全部状态」下拉改成 Tab（11-16 沈亮），点 Tab 立即切换；Tab 数字 = 当前单号条件下各状态单数
@@ -4810,26 +4807,6 @@ DB.poReturns.forEach(a=>{a._po=true;a._title=a.id;a._priceLabel='采购单价(�
 function prIncl(n){return r2q(n*(1+GST_DEFAULT/100));}
 function prItemsName(a){const l=a.retItems;return l[0].name+(l.length>1?` 等${l.length}种`:'');}
 function prOrderLink(no){const i=DB.orders.findIndex(o=>o.id==no);return i<0?`<span class="mono">${no}</span>`:`<a href="javascript:void(0)" class="mono" style="color:var(--g)" onclick="closeDrawer();ord_detail(${i})">${no}</a>`;}
-function prListContent(){
-  DB.poReturns.forEach(retRecalc);
-  const f=DB.prF||{},stK=DB.prStTab||'';
-  const kw=DB.poReturns.filter(a=>(!f.no||a.id.toLowerCase().includes(f.no.toLowerCase()))&&(!f.po||a.order.toLowerCase().includes(f.po.toLowerCase())));
-  const rs=kw.filter(a=>!stK||a.returnStatus==stK);
-  const EN=`onkeydown="if(event.key=='Enter')prFQuery()"`;
-  const filterBar=`<div class="card" style="margin-bottom:14px"><div class="card-bd" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 16px">
-    <input id="pf-no" value="${f.no||''}" placeholder="退供单号" style="width:200px" ${EN}>
-    <input id="pf-po" value="${f.po||''}" placeholder="采购单号" style="width:200px" ${EN}>
-    <button class="btn btn-p btn-sm" onclick="prFQuery()">查询</button><button class="btn btn-o btn-sm" onclick="DB.prF={};DB.prStTab='';render()">重置</button>
-  </div></div>`;
-  const TABS=['','待仓库入库','待提货','部分提货','已提货','无法取回','逾期未提'];
-  const stTabs=`<div class="tabs" style="margin:0 16px">${TABS.map(k=>{const n=k?kw.filter(a=>a.returnStatus==k).length:kw.length;
-    return `<div class="tab ${stK==k?'active':''}" onclick="DB.prStTab='${k}';render()">${k||'全部'}${n?`<span class="tb" style="background:var(--bd2);color:var(--ts)">${n}</span>`:''}</div>`;}).join('')}</div>`;
-  const rows=rs.map(a=>{const i=DB.poReturns.indexOf(a),amt=retAmt(a);
-    return `<tr><td class="mono" style="white-space:nowrap">${a.id}</td><td class="mono" style="white-space:nowrap">${a.order}</td><td>${prItemsName(a)}</td><td style="text-align:right">${retQtyCell(a)}</td><td style="text-align:right">${pickQtyCell(a)}</td><td style="text-align:right">${diffQtyCell(a)}</td><td style="text-align:right">${money(amt)}</td><td style="text-align:right">${money(prIncl(amt))}</td><td style="font-size:12px;color:var(--ts);white-space:nowrap">${a.arriveAt||'—'}</td><td style="font-size:12px;white-space:nowrap">${pickDlCell(a)}</td><td style="font-size:12px;color:var(--ts);white-space:nowrap">${pickupCell(a)}</td><td>${retStTag(a.returnStatus)}</td><td style="font-size:12px;white-space:nowrap">${retAppealCell(a)}</td><td style="font-size:12px;white-space:nowrap">${apDlCell(a)}</td><td style="white-space:nowrap"><button class="btn btn-o btn-sm" onclick="prDetail(${i})">详情</button>${a.returnStatus=='待提货'?` <button class="btn btn-p btn-sm" onclick="prShowCode(${i})">提货码</button>`:''}${retAppealOpen(a)?` <button class="btn btn-o btn-sm" onclick="prAppeal(${i})">申诉</button>`:''}</td></tr>`;}).join('');
-  return filterBar+`<div class="card"><div class="card-hd"><h3>退供</h3><span class="sub">采购订单的退货，货在平台仓，凭提货码到仓提走</span></div>${stTabs}<div class="card-bd flush">${rs.length?`<div style="overflow-x:auto"><table><thead><tr><th>退供单号</th><th>采购单号</th><th>退供商品</th><th style="text-align:right">应取回数量</th><th style="text-align:right">实际取回数量</th><th style="text-align:right">差异数量</th><th style="text-align:right">退供金额(未税)</th><th style="text-align:right">退供金额(含税)</th><th>到仓时间</th><th>提货截止</th><th>提货时间</th><th>状态</th><th>申诉状态</th><th>申诉截止</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table></div>`
-    :`<div class="empty"><div class="e-ic">📦</div><div class="e-t">${(f.no||f.po||stK)?'没有符合条件的退供单':'暂无退供单'}</div><div class="e-s">${(f.no||f.po||stK)?'换个单号或状态试试，或点「重置」':'采购订单发生退货时会在此生成退供单'}</div></div>`}</div></div>`;
-}
-function prFQuery(){const v=id=>(document.getElementById(id).value||'').trim();DB.prF={no:v('pf-no'),po:v('pf-po')};render();}
 function prAppeal(i){const a=DB.poReturns[i];if(!retAppealOpen(a))return toast('该单不能申诉','err');DB._ra={t:a,photo:false,busy:false};raModal();}
 function prShowCode(i){const a=DB.poReturns[i],code=retPickCode(a),d=retPickDeadline(a),wh=a.ware;
   modalWide(`<div class="mc-hd"><h3>提货码 · ${a.id}</h3><p>${wh} · 到仓后出示给仓库扫码</p><button class="mc-x" onclick="closeModal()">×</button></div>
@@ -6662,7 +6639,7 @@ function ord_poDetail(i){const o=DB.orders[i],rej=o.status=='canceled',map={pend
       <dt>送达时间</dt><dd>${o.deliver||'—'} ${o.deliverWindow||''}</dd>
       <dt>送达仓库</dt><dd>${o.warehouse||'—'}</dd>
       ${o.deliveryId?`<dt>送货单号</dt><dd class="mono">${o.deliveryId}</dd>`:''}
-      ${(()=>{const rs=(DB.poReturns||[]).filter(r=>r.order==o.id);return rs.length?`<dt>退供单</dt><dd>${rs.map(r=>`<a href="javascript:void(0)" class="mono" style="color:var(--g)" onclick="closeDrawer();DB.retSrcTab='po';nav('m-after-return');setTimeout(()=>prDetail(${DB.poReturns.indexOf(r)}),60)">${r.id}</a>`).join('、')}</dd>`:'';})()}
+      ${(()=>{const rs=(DB.poReturns||[]).filter(r=>r.order==o.id);return rs.length?`<dt>退供单</dt><dd>${rs.map(r=>`<a href="javascript:void(0)" class="mono" style="color:var(--g)" onclick="closeDrawer();setTimeout(()=>prDetail(${DB.poReturns.indexOf(r)}),60)">${r.id}</a>`).join('、')}</dd>`:'';})()}
     </dl></div></div>
     ${o.labels&&o.labels.length?`<div class="ib ib-b" style="margin-top:12px"><span class="i">🏷️</span>SKU 标签 ${o.labels.length} 张：${o.labels.map(p=>`<span class="mono">${p.code}</span>`).join('、')}</div>`:''}
   </div><div class="drawer-ft"><button class="btn btn-o" onclick="closeDrawer()">关闭</button></div>`);
