@@ -1418,7 +1418,7 @@ function openReturn(todo){
     </div>
     <div id="rt-cust">
     <div id="rt-panel" style="margin:8px 16px 0;background:#fff;border-radius:10px;padding:12px"><div id="dl-rtab" style="display:flex;gap:8px;overflow-x:auto;scrollbar-width:none"></div></div>
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 16px"><span id="rt-total" style="font-size:12px;color:var(--sub);white-space:nowrap"></span><div id="rt-kind" style="display:flex;gap:6px"></div></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 16px"><span id="rt-total" style="font-size:12px;color:var(--sub);white-space:nowrap"></span><div id="rt-kind" role="button" style="min-height:44px;padding-left:20px;display:flex;align-items:center;gap:5px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap"></div></div>
     <div class="dl-list" id="dl-rtl"></div></div>
     <div id="rt-whr" style="display:none"></div>`,
     mount:(p)=>{
@@ -1457,17 +1457,17 @@ function openReturn(todo){
       const RT_DESC={'待仓库入库':'货正在送往平台仓或等仓库清点放好，仓库确认后变为待提货。客户取消的订单，应退回数量以仓库清点到的为准。','待提货':'货已到仓，请在提货截止前凭提货码到仓提货；超过截止没来提会变为逾期未提（只适用于去仓库取货的商家，司机送货上门的没有提货截止）。',
         '部分提货':`已提货但少拿了一部分，少拿的部分已按原订单你应得的钱直接赔付；取回的货有问题可在提货后 ${raDays()} 天内申诉。`,'已提货':`应取回的货已全部拿走；取回的货有问题可在提货后 ${raDays()} 天内申诉。`,
         '无法取回':'货没能取回，已按应取回数量整单直接赔付，不需要申诉。','逾期未提':'超过提货截止没来提货，责任在你，不赔付、不能申诉。','已取消':'客户退款被驳回，或取消的货没有送到仓，退货单作废，不需要提货，也没有赔付。'};
-      /* 12-15 按线上 ReturnOrderListScreen：状态 chip + 「可申诉」开关 chip；退货类型筛选（全部 / 售前退货 / 售后退货）放条数右侧常驻，不混在状态行里（12-23 沈亮） */
+      /* 12-15 按线上 ReturnOrderListScreen：状态 chip + 「可申诉」开关 chip；退货类型筛选放条数右侧，与订单列表的下拉同形态：点开底部弹层选，选中后显示类型名并变绿（12-23 沈亮，按 mobile-ux-design：44 高、不再叠一排胶囊、不出现两个「全部」） */
       let kind='',ap=false;const RK=()=>RETURN.filter(g=>!kind||retKind(g)===kind);
       const chip=(on,txt,attr)=>`<span ${attr} style="flex-shrink:0;height:32px;display:flex;align-items:center;padding:0 14px;border-radius:999px;border:1px solid ${on?'#059669':'#E2E8F0'};background:${on?'#ECFDF5':'#fff'};color:${on?'#047857':'#475569'};font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer">${txt}</span>`;
       const drawTabs=()=>{retSweep();const box=p.querySelector('#dl-rtab');
         if(cur==='appeal'){ap=true;cur='all';}
         box.innerHTML=RT.map(k=>{const n=k==='all'?RK().length:RK().filter(g=>g.st===k).length;return chip(cur===k,`${k==='all'?'全部':k}${n?` ${n}`:''}`,`data-t="${k}"`);}).join('')
           +chip(ap,'可申诉','data-ap="1"');
-        const kb=p.querySelector('#rt-kind');kb.innerHTML=['','售前退货','售后退货'].map(k=>chip(kind===k,k||'全部',`data-k="${k}"`).replace('padding:0 14px','padding:0 11px')).join('');
+        const kb=p.querySelector('#rt-kind');kb.style.color=kind?'var(--emerald-2)':'#27433A';kb.innerHTML=`${kind||'退货类型'}${svg('back','style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.4;transform:rotate(-90deg)"')}`;
         box.querySelectorAll('[data-t]').forEach(t=>t.onclick=()=>{cur=t.dataset.t;drawTabs();draw(cur);});
         box.querySelector('[data-ap]').onclick=()=>{ap=!ap;drawTabs();draw(cur);};
-        kb.querySelectorAll('[data-k]').forEach(c=>c.onclick=()=>{kind=c.dataset.k;drawTabs();draw(cur);});
+        kb.onclick=()=>sheet(['','售前退货','售后退货'].map(k=>({label:`<span style="${kind===k?'color:var(--emerald-2);font-weight:700':''}">${k||'全部类型'}（${RETURN.filter(g=>(!k||retKind(g)===k)&&(cur==='all'||g.st===cur)&&(!ap||raOpen(g))).length}）</span>`,onClick:()=>{kind=k;drawTabs();draw(cur);}})));
         let tip=p.querySelector('#dl-rtip');if(!tip){tip=document.createElement('div');tip.id='dl-rtip';p.querySelector('#rt-panel').after(tip);}
         // 状态说明块：底色随状态色（与 PC .ib 同口径），线性图标 + 状态名加粗
         const TONE={'待仓库入库':['var(--muted)','var(--sub)'],'待提货':['#E1EBFF','#2563EB'],'部分提货':['var(--amber-soft)','#B45309'],'已提货':['var(--mint-soft)','var(--emerald-2)'],'无法取回':['var(--red-soft)','var(--red)'],'逾期未提':['var(--muted)','var(--sub)'],'已取消':['var(--muted)','var(--sub)']};
