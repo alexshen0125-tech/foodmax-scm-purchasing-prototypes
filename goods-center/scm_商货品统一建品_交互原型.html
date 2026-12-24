@@ -1722,8 +1722,8 @@ const swFit=(small,big)=>Number(small.per)<Number(big.per)&&!!small.st===!!big.s
 /* 示例库存固定为需求文档里的例子 */
 const IV_FIX={'item202612240001':25,'item202612240002':12,'item202612240003':6,'item202612240004':1,
   'item202612240011':30,'item202612240012':20,'item202612240013':8,'item202612240014':1};
-/* 白名单原料的占用按货品记（含拿去凑大规格的）；示例 = 先买 10kg 1 箱、再买 3 箱之后 */
-const IV_FIX_OCC={'item202612240001':20,'item202612240002':0,'item202612240003':5,'item202612240004':1,
+/* 白名单原料的占用按货品记（含拿去凑大规格的）；示例 = 先买 10kg 1 箱、再买 2 箱之后 */
+const IV_FIX_OCC={'item202612240001':20,'item202612240002':0,'item202612240003':0,'item202612240004':1,
   'item202612240011':0,'item202612240012':0,'item202612240013':0,'item202612240014':0};
 const WH_CODE={'SG 大仓':'WH-SG01','SG 冷库':'WH-SG02'};
 function hnum(str,mod){let h=0;for(const c of str)h=(h*31+c.charCodeAt(0))%100000;return h%mod}
@@ -1737,14 +1737,14 @@ function invGroups(){const out=[];
       const fold=r2n(lines.reduce((a,x)=>a+x.fold,0)),un=r2n(rawUn+lines.reduce((a,x)=>a+x.un*x.per,0)),occ=r2n(lines.reduce((a,x)=>a+x.occRaw,0)),phys=r2n(raw+fold),left=r2n(phys-occ);
       const val=r2n(raw*rawCost+lines.reduce((a,x)=>a+x.qty*x.cost,0));
       /* 共享库存白名单内：先占本规格成品，再占原料，最后用小规格凑；大规格不拆给小规格。
-         SKU 可售份数 = 成品剩余 + 原料可做 + 小规格可凑；实物可售只是合计，各规格不能相加 */
+         同一单同一规格不能既有原料做的、又有小规格凑的，所以 SKU 可售份数 = 成品剩余 + 原料可做与小规格可凑中较大的；实物可售只是合计，各规格不能相加 */
       const sw=swGet(r.code);
       if(sw){lines.forEach(x=>{x.finLeft=Math.max(0,x.qty-x.occ);x.occOver=Math.max(0,x.occ-x.qty)});
         const rawOcc=fx?IV_FIX_OCC[r.code]:r2n(lines.reduce((a,x)=>a+x.occOver*x.per,0)),rawLeft=r2n(raw-rawOcc);
         lines.forEach(x=>{x.rawCan=Math.max(0,Math.floor(rawLeft/x.per+1e-9));x.smallCan=0;
           if(swOff(sw,x.item,'raw'))x.rawCan=0;
             if(!swOff(sw,x.item,'make'))x.smallCan=swSmallCan(Math.round(x.per*1000),lines.filter(y=>swFit(y,x)&&y.itemStatus==='启用'&&y.skuStatus!=='已下架'&&!swOff(sw,y.item,'give')).map(y=>({g:Math.round(y.per*1000),n:y.finLeft})));
-          x.can=x.finLeft+x.rawCan+x.smallCan});
+          x.can=x.finLeft+Math.max(x.rawCan,x.smallCan)});
         out.push({key:r.code+'|'+w,attr:'非标品',share:true,small:swMakes(r.code),wh:w,code:r.code,name:r.name,spus:users,cat:r.cat,unit:r.unit,raw,rawUn,rawCost,fold,phys,un,occ:fx?r2n(occ+rawOcc):occ,rawOcc,rawLeft,left:r2n(rawLeft+lines.reduce((a,x)=>a+x.finLeft*x.per,0)),val,lines});return}
       lines.forEach(x=>x.can=Math.max(0,Math.floor(left/x.per+1e-9)));
       out.push({key:r.code+'|'+w,attr:'非标品',wh:w,code:r.code,name:r.name,spus:users,cat:r.cat,unit:r.unit,raw,rawUn,rawCost,fold,phys,un,occ,left,val,lines})})});
@@ -1766,7 +1766,7 @@ function ivFiltered(){const q=id=>($(id).value||'').trim(),sk=q('ivStock');
 /* 设置虚拟库存时校验：货品虚拟库存 ≤ 实物合计；设置后实物减少（出库、转不良品等）会变成超出，列表标红 */
 const ivOver=g=>!!g.virt&&g.vStock>g.phys;
 const ivTip=(t,tip)=>`${t} <span title="${tip}" style="cursor:help;color:var(--tt)">ⓘ</span>`;
-const IV_TIP={shareLeft:'实物可售 = 原料可售 + 各规格成品剩余（折合原料）。只是合计，每个规格能卖几份看下表',share:'在「共享库存白名单」里：先卖本规格成品，再用原料做，最后用小规格凑；大规格不拆给小规格',smallCan:'本规格成品剩余 + 原料可做 + 小规格可凑。原料和小规格各规格共用，各规格可售不能相加',one:'在「共享库存白名单」里，各规格都没开「用小规格凑」：先卖本规格成品，再用原料做；成品不给其他规格卖',pcs:'标品各规格共用同一个货品的库存：这里是把货品库存按该规格折成几份（向下取整），各规格不能相加',un:'仓库里不能发货的库存：不良品、退货、越库、中转、包装物退货库位（取 WMS 库位）；非标品成品按每份用原料折合。已含在实物合计里',fold:'已加工成品折合成原料 = Σ（成品实物 × 每份用原料）',phys:'实物合计 = 未加工原料 + 已加工成品（折合）；标品 = 货品实物',occ:'已下单还没出库的数量；非标品 = Σ（各 SKU 占用份数 × 每份用原料）。虚拟库存的货品，订单占的是虚拟库存',left:'实物可售 = 实物合计 − 订单占用；非标品是原料和所有成品、所有关联商品共用的一本账。虚拟库存的货品不按实物卖，这里不显示',vleft:'虚拟可售 = 虚拟库存 − 订单占用，单位同货品库存单位',val:'库存货值 = 成本均价 × 实物；非标品 = 原料与各成品各自的货值相加',can:'可售份数 = 可售（实物可售或虚拟可售）÷ 每份用量，向下取整；同一货品下各 SKU 共用库存，份数不能相加',vstock:'按货品 × 仓库一份，同一货品下所有规格共用。两种来源：运营在商品详情「修改销售库存」手工填，手工设置时不能超过实物合计，超出的标红；仓库质检完成后系统自动开（不受实物合计限制），明细见「库存管理 › 虚拟库存」',mode:'按货品 × 仓库设置，同一货品下所有规格共用。虚拟库存按虚拟库存数卖，不看仓库实物。两种来源：运营手工切换，或仓库质检完成后系统自动开（见「库存管理 › 虚拟库存」）；原料池自动开等库存服务改造上线后开放'};
+const IV_TIP={shareLeft:'实物可售 = 原料可售 + 各规格成品剩余（折合原料）。只是合计，每个规格能卖几份看下表',share:'在「共享库存白名单」里：先卖本规格成品，不够的全用原料做；原料不够做，再全用小规格凑；大规格不拆给小规格',smallCan:'一单最多能买几份 = 成品剩余 + 「原料可做」和「小规格可凑」中较大的一个（同一单里不能两种都用）。原料和小规格各规格共用，各规格可售不能相加',one:'在「共享库存白名单」里，各规格都没开「用小规格凑」：先卖本规格成品，再用原料做；成品不给其他规格卖',pcs:'标品各规格共用同一个货品的库存：这里是把货品库存按该规格折成几份（向下取整），各规格不能相加',un:'仓库里不能发货的库存：不良品、退货、越库、中转、包装物退货库位（取 WMS 库位）；非标品成品按每份用原料折合。已含在实物合计里',fold:'已加工成品折合成原料 = Σ（成品实物 × 每份用原料）',phys:'实物合计 = 未加工原料 + 已加工成品（折合）；标品 = 货品实物',occ:'已下单还没出库的数量；非标品 = Σ（各 SKU 占用份数 × 每份用原料）。虚拟库存的货品，订单占的是虚拟库存',left:'实物可售 = 实物合计 − 订单占用；非标品是原料和所有成品、所有关联商品共用的一本账。虚拟库存的货品不按实物卖，这里不显示',vleft:'虚拟可售 = 虚拟库存 − 订单占用，单位同货品库存单位',val:'库存货值 = 成本均价 × 实物；非标品 = 原料与各成品各自的货值相加',can:'可售份数 = 可售（实物可售或虚拟可售）÷ 每份用量，向下取整；同一货品下各 SKU 共用库存，份数不能相加',vstock:'按货品 × 仓库一份，同一货品下所有规格共用。两种来源：运营在商品详情「修改销售库存」手工填，手工设置时不能超过实物合计，超出的标红；仓库质检完成后系统自动开（不受实物合计限制），明细见「库存管理 › 虚拟库存」',mode:'按货品 × 仓库设置，同一货品下所有规格共用。虚拟库存按虚拟库存数卖，不看仓库实物。两种来源：运营手工切换，或仓库质检完成后系统自动开（见「库存管理 › 虚拟库存」）；原料池自动开等库存服务改造上线后开放'};
 let IV_OPEN={};
 function renderInv(){const rows=IV_ROWS=ivFiltered();
   $('ivSum').innerHTML=`共 ${rows.length} 行`;
