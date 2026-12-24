@@ -150,6 +150,7 @@ tbody tr:hover>td{background:#f5f9f5}
 .thumb .ops span:hover{text-decoration:underline}
 .thumb.over{outline:2px dashed var(--p);outline-offset:2px}
 .up span{margin-top:4px}
+#tipBox{display:none;position:fixed;z-index:200;max-width:300px;padding:8px 12px;border-radius:4px;background:#303133;color:#fff;font-size:12.5px;line-height:1.6;box-shadow:0 4px 14px rgba(0,0,0,.2);pointer-events:none}
 #dwSpec{width:560px;max-width:100vw;z-index:70;box-shadow:-10px 0 30px rgba(0,0,0,.18)}
 .thumb[draggable=true]{cursor:grab}
 .thumb.first{outline:2px solid var(--p);outline-offset:-2px}
@@ -499,6 +500,7 @@ html.embed .dw:not(.on),html.embed #dwSpec:not(.on){box-shadow:none}html.embed m
   <div class="dw-ft" id="bFt"></div>
 </div>
 <div class="toast" id="toast"></div>
+<div id="tipBox" role="tooltip"></div>
 
 <script>
 /* ============ 字典（取值来源见原型 PRD；运行时由字典接口返回） ============ */
@@ -1988,6 +1990,18 @@ function renderSwRoute(){const on=location.hash==='#share-whitelist';$('shareWhi
   else{if($('dwSwAdd').classList.contains('on'))closeSwAdd();if($('dwSwSet').classList.contains('on'))closeSwSet()}
   $('swNav').classList.toggle('on',on)}
 window.addEventListener('hashchange',renderSwRoute);renderSwRoute();
+
+/* 说明气泡：浏览器自带的 title 要停留才出、嵌在 iframe 里常不出，统一换成移上去（或点一下）立即显示 */
+(function(){const box=$('tipBox'),hide=()=>{box.style.display='none'};
+  const show=e=>{const el=e.target.closest&&e.target.closest('[title],[data-tip]');if(!el||el.tagName==='IFRAME')return hide();
+    if(el.title){el.dataset.tip=el.title;el.removeAttribute('title')}
+    if(!el.dataset.tip)return hide();
+    box.textContent=el.dataset.tip;box.style.display='block';
+    const r=el.getBoundingClientRect(),w=box.offsetWidth,h=box.offsetHeight;
+    box.style.left=Math.max(8,Math.min(r.left+r.width/2-w/2,innerWidth-w-8))+'px';
+    box.style.top=(r.bottom+8+h>innerHeight?Math.max(8,r.top-h-8):r.bottom+8)+'px'};
+  document.addEventListener('mouseover',show);document.addEventListener('click',show);
+  document.addEventListener('mouseleave',hide);document.addEventListener('scroll',hide,true)})();
 
 </script></body>
 </html>
