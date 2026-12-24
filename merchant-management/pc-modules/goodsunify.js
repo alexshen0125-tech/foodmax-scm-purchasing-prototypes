@@ -9,5 +9,6 @@
   PAGES['p-goods-list']=()=>frame('product-list');
   PAGES['p-goods-inv']=()=>frame('item-inventory');
   PAGES['p-raw-share']=()=>frame('raw-share-list');   // 不逆向共享原料名单
+  PAGES['p-share-white']=()=>frame('share-whitelist');   // 共享库存白名单（小规格凑大规格）+ 规格设置
   PAGES['p-virtual-stock']=()=>frame('virtual-stock');   // 虚拟库存记录 + 自动开黑名单
 })();
