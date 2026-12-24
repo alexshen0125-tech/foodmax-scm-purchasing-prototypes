@@ -535,6 +535,7 @@ const EN_MAP={'三文鱼':'Salmon','块':'Cubes','片':'Slices','猪':'Pork','�
 /* ============ 示例业务数据 ============ */
 let RAWS=[
   {code:'item202612240001',name:'红洋葱原料',en:'Red Onion Raw',unit:'kg',cat:'根茎类',status:'启用',purch:'是'},
+  {code:'item202612240011',name:'胡萝卜原料',en:'Carrot Raw',unit:'kg',cat:'根茎类',status:'启用',purch:'是'},
   {code:'item202610200031',name:'三文鱼块原料',en:'Salmon Cubes Raw',unit:'kg',cat:'三文鱼',status:'启用',purch:'是'},
   {code:'item202610210007',name:'三文鱼片原料',en:'Salmon Slices Raw',unit:'kg',cat:'三文鱼',status:'启用',purch:'是'},
   {code:'item202609120011',name:'大白菜原料',en:'Napa Cabbage Raw',unit:'kg',cat:'叶菜',status:'启用',purch:'是'},
@@ -550,6 +551,11 @@ let SPUS=[
    skus:[{sku:'SKU261224100011',qty:'1',su:'袋',st:false,item:'item202612240002',bom:'BM2612240001',status:'在售'},
          {sku:'SKU261224100012',qty:'2',su:'袋',st:false,item:'item202612240003',bom:'BM2612240002',status:'在售'},
          {sku:'SKU261224100013',qty:'10',su:'箱',st:false,item:'item202612240004',bom:'BM2612240003',status:'在售'}]},
+  {spu:'SPU261224100002',name:'胡萝卜',en:'Carrot',cat:'根茎类',part:'',attr:'非标品',src:'自营',stockUnit:'kg',rawCode:'item202612240011',creator:'沈亮',at:'2026-12-24 18:00',status:'在售',
+   base:{origin:'中国',brand:'',storage:'冷藏',fulfil:'冷链履约',validP:'是',period:'7',periodUnit:'天',halal:'非HALAL',halalShow:'是',appExp:'不展示',sale:'销售品'},
+   skus:[{sku:'SKU261224100111',qty:'1',su:'袋',st:false,item:'item202612240012',bom:'BM2612240011',status:'在售'},
+         {sku:'SKU261224100112',qty:'2',su:'袋',st:true,item:'item202612240013',bom:'BM2612240012',status:'在售'},
+         {sku:'SKU261224100113',qty:'10',su:'箱',st:false,item:'item202612240014',bom:'BM2612240013',status:'在售'}]},
   {spu:'SPU261020150003',pl:['示例报价单 1'],name:'三文鱼块',en:'Salmon Cubes',cat:'三文鱼',part:'',attr:'非标品',src:'自营',stockUnit:'kg',rawCode:'item202610200031',creator:'王帅',at:'2026-10-20 15:12',status:'在售',
    base:{origin:'挪威',brand:'',storage:'冷冻',fulfil:'冷链履约',validP:'是',period:'180',periodUnit:'天',halal:'非HALAL',halalShow:'是',appExp:'展示',sale:'销售品'},
    skus:[{sku:'SKU261020150011',qty:'0.5',su:'袋',st:false,item:'item202610200032',bom:'BM2610200041',status:'在售'},
@@ -1692,11 +1698,12 @@ window.addEventListener('hashchange',renderCreationRoute);renderCreationRoute();
    设置时虚拟库存 ≤ 实物合计；原料池（非标品）禁止切虚拟库存，只有标品货品可能是虚拟库存
    ============ */
 /* 共享库存白名单（页面见下方 shareWhitePage）。off 存关掉的开关：{成品货品编码:{raw:1 不用原料做, make:1 不用小规格凑, give:1 不拿去凑大规格}}，没存的就是开 */
-const SW_KEY='shareWhite_v2';
+const SW_KEY='shareWhite_v3';
 let SW=(()=>{try{const v=JSON.parse(localStorage.getItem(SW_KEY)||'null');if(Array.isArray(v))return v}catch(e){}
   /* 后三个：成品只卖自己规格，所以「用小规格凑」都关掉（原「不逆向共享原料」名单 12-24 并入） */
   const noMake=c=>Object.fromEntries(spusOfRaw(c).filter(s=>s.src==='自营').flatMap(s=>s.skus.map(k=>[k.item,{make:1}])));
-  return[{code:'item202612240001',by:'沈亮',at:'2026-12-24 18:00',off:{}},
+  /* 胡萝卜：2kg 袋开了多退少补、另外两个没开，演示设置不同不能互相凑 */
+  return[{code:'item202612240011',by:'沈亮',at:'2026-12-24 18:10',off:{}},{code:'item202612240001',by:'沈亮',at:'2026-12-24 18:00',off:{}},
     ...[['item202609220005','2026-12-17 10:31'],['item202610280007','2026-12-17 10:30'],['item202610080014','2026-12-17 10:30']].map(([code,at])=>({code,by:'李南凯',at,off:noMake(code)}))]})();
 function swSave(){try{localStorage.setItem(SW_KEY,JSON.stringify(SW))}catch(e){}}
 function swGet(code){return SW.find(x=>x.code===code)}
@@ -1713,9 +1720,11 @@ function swSmallCan(need,ps){const b=ps.map(p=>({...p}));let n=0,u;while((u=swCo
 /* 能不能互相凑：小规格凑大规格，且多退少补设置相同 */
 const swFit=(small,big)=>Number(small.per)<Number(big.per)&&!!small.st===!!big.st;
 /* 示例库存固定为需求文档里的例子 */
-const IV_FIX={'item202612240001':25,'item202612240002':12,'item202612240003':6,'item202612240004':1};
+const IV_FIX={'item202612240001':25,'item202612240002':12,'item202612240003':6,'item202612240004':1,
+  'item202612240011':30,'item202612240012':20,'item202612240013':8,'item202612240014':1};
 /* 白名单原料的占用按货品记（含拿去凑大规格的）；示例 = 先买 10kg 1 箱、再买 3 箱之后 */
-const IV_FIX_OCC={'item202612240001':20,'item202612240002':0,'item202612240003':5,'item202612240004':1};
+const IV_FIX_OCC={'item202612240001':20,'item202612240002':0,'item202612240003':5,'item202612240004':1,
+  'item202612240011':0,'item202612240012':0,'item202612240013':0,'item202612240014':0};
 const WH_CODE={'SG 大仓':'WH-SG01','SG 冷库':'WH-SG02'};
 function hnum(str,mod){let h=0;for(const c of str)h=(h*31+c.charCodeAt(0))%100000;return h%mod}
 const r2n=v=>+Number(v).toFixed(2);
@@ -1977,11 +1986,16 @@ function swAskRemove(code){const del=code?[code]:Object.keys(SW_SEL);if(!del.len
 function openSwSet(code){SW_CUR=code;SW_DRAFT=JSON.parse(JSON.stringify(swGet(code).off));$('swSetTitle').textContent='规格设置 · '+rslRaw(code).name;renderSwSet();$('mask').classList.add('on');$('dwSwSet').classList.add('on')}
 function closeSwSet(){$('dwSwSet').classList.remove('on');$('mask').classList.remove('on');SW_CUR=null}
 function renderSwSet(){const ks=swSkus(SW_CUR),u=rslRaw(SW_CUR).unit;
-  const bx=(x,k,ok,why)=>ok?`<td style="text-align:center"><button class="sw ${SW_DRAFT[x.item]&&SW_DRAFT[x.item][k]?'':'on'}" aria-label="${k}-${x.item}" onclick="swSetTog('${x.item}','${k}',!this.classList.contains('on'));renderSwSet()"></button></td>`:`<td style="text-align:center;color:var(--tt)" title="${why}">—</td>`;
+  const nm=x=>skuNameOf(x.s,x.k).replace(x.s.name,'').trim()||x.k.qty+u+'/'+x.k.su,dOff=(x,k)=>!!(SW_DRAFT[x.item]&&SW_DRAFT[x.item][k]);
+  /* 开关提示：能和哪些规格凑、不能和哪些凑及原因（按当前未保存的开关算） */
+  const tip=(x,k)=>{if(k==='raw')return'';const mk=k==='make',ok=[],no=[];
+    ks.filter(y=>mk?y.per<x.per:y.per>x.per).forEach(y=>{const why=!!y.st!==!!x.st?'多退少补设置不同':dOff(y,mk?'give':'make')?(mk?'关了「拿去凑大规格」':'关了「用小规格凑」'):'';why?no.push(nm(y)+'（'+why+'）'):ok.push(nm(y))});
+    return[ok.length?(mk?'可用：':'可凑：')+ok.join('、'):'',no.length?(mk?'不可用：':'不可凑：')+no.join('、'):''].filter(Boolean).join('；')};
+  const bx=(x,k,ok,why)=>ok?`<td style="text-align:center"><button title="${tip(x,k)}" class="sw ${SW_DRAFT[x.item]&&SW_DRAFT[x.item][k]?'':'on'}" aria-label="${k}-${x.item}" onclick="swSetTog('${x.item}','${k}',!this.classList.contains('on'));renderSwSet()"></button></td>`:`<td style="text-align:center;color:var(--tt)" title="${why}">—</td>`;
   const H=['关联商品','规格','成品货品编码','净含量','多退少补',ivTip('用原料做','关掉后不占原料，只卖已有的成品（和小规格凑的）'),ivTip('用小规格凑','关掉后不拿小规格来凑这个规格'),ivTip('拿去凑大规格','关掉后这个规格只卖给买它的客户')];
   let h=`<table><thead><tr>${H.map((x,i)=>`<th${i>4?' style="text-align:center"':''}>${x}</th>`).join('')}</tr></thead><tbody>`;
   if(!ks.length)h+=`<tr><td colspan="${H.length}" style="text-align:center;color:var(--tt);padding:30px">这个原料还没有关联成品</td></tr>`;
-  ks.forEach(x=>{h+=`<tr><td>${esc(x.s.name)}</td><td>${esc(skuNameOf(x.s,x.k).replace(x.s.name,'').trim()||x.k.qty+u+'/'+x.k.su)}</td><td class="mono">${x.item}</td><td class="mono">${x.k.qty}${u}</td><td>${x.st?'是':'否'}</td>${bx(x,'raw',true)}${bx(x,'make',ks.some(y=>swFit(y,x)),ks.some(y=>y.per<x.per)?'多退少补设置不同，不能凑':'没有更小的规格')}${bx(x,'give',ks.some(y=>swFit(x,y)),ks.some(y=>y.per>x.per)?'多退少补设置不同，不能凑':'没有更大的规格')}</tr>`});
+  ks.forEach(x=>{h+=`<tr><td>${esc(x.s.name)}</td><td>${esc(nm(x))}</td><td class="mono">${x.item}</td><td class="mono">${x.k.qty}${u}</td><td>${x.st?'是':'否'}</td>${bx(x,'raw',true)}${bx(x,'make',ks.some(y=>swFit(y,x)),ks.some(y=>y.per<x.per)?'多退少补设置不同，不能凑':'没有更小的规格')}${bx(x,'give',ks.some(y=>swFit(x,y)),ks.some(y=>y.per>x.per)?'多退少补设置不同，不能凑':'没有更大的规格')}</tr>`});
   $('swSetBody').innerHTML=h+'</tbody></table>'}
 function swSetTog(item,k,on){const o=SW_DRAFT[item]=SW_DRAFT[item]||{};if(on)delete o[k];else o[k]=1;if(!Object.keys(o).length)delete SW_DRAFT[item]}
 function swSetSave(){swGet(SW_CUR).off=SW_DRAFT;swSave();closeSwSet();renderSw();toast('已保存，之后的新订单按新设置')}
@@ -1993,7 +2007,7 @@ window.addEventListener('hashchange',renderSwRoute);renderSwRoute();
 
 /* 说明气泡：浏览器自带的 title 要停留才出、嵌在 iframe 里常不出，统一换成移上去（或点一下）立即显示 */
 (function(){const box=$('tipBox'),hide=()=>{box.style.display='none'};
-  const show=e=>{const el=e.target.closest&&e.target.closest('[title],[data-tip]');if(!el||el.tagName==='IFRAME')return hide();
+  const show=e=>{const el=e.target.closest&&e.target.closest('[title],[data-tip]');if(!el||!el.isConnected||el.tagName==='IFRAME')return hide();
     if(el.title){el.dataset.tip=el.title;el.removeAttribute('title')}
     if(!el.dataset.tip)return hide();
     box.textContent=el.dataset.tip;box.style.display='block';

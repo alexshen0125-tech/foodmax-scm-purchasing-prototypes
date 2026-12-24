@@ -4,7 +4,7 @@
    部署仓里两者是兄弟目录：merchant-management/ 与 goods-center/。 */
 (function(){
   const FILE='scm_商货品统一建品_交互原型.html';
-  const VER='20261224c';   // 改了源文件就改这里，否则浏览器会用旧缓存
+  const VER='20261224d';   // 改了源文件就改这里，否则浏览器会用旧缓存
   const base=()=>location.pathname.includes('/merchant-management/')?'../goods-center/':'../../Goods%20Center/prototype%20design/';
   const frame=hash=>`<iframe src="${base()}${encodeURIComponent(FILE)}?embed=1&v=${VER}#${hash}" title="商货品统一建品" style="display:block;width:100%;height:calc(100vh - 110px);min-height:640px;border:1px solid #ebeef5;border-radius:4px;background:#f5f7fa"></iframe>`;
   PAGES['p-goods-list']=()=>frame('product-list');
