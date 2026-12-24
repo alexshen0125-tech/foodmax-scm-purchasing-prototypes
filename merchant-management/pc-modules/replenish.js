@@ -824,7 +824,7 @@ const FA_PH_IC='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stro
 `;document.head.appendChild(st);})();
 const FA_PH_BG=['#E8F1EA','#FDF1E1','#E6EEF9','#F5E9EE','#EEF0E2','#E5F3F3','#F1ECF8','#FBEFE6','#E9EFE4'];
 const faBg=seed=>FA_PH_BG[(seed-1)%FA_PH_BG.length];
-// 只读缩略图（审核弹窗 / 详情申诉小节）：点击全屏预览
+// 只读缩略图（审核抽屉 / 详情申诉小节）：点击全屏预览
 window.faThumbs=n=>`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px">${Array.from({length:n||0},(_,i)=>`<div class="fa-th" title="凭证 ${i+1}" style="background:${faBg(i+1)}" onclick="fa_preview(${n||0},${i})">${FA_PH_IC}</div>`).join('')}</div>`;
 // 全屏预览：深色遮罩 + 凭证 i / n + 左右切换；点遮罩或 × 关闭
 let FA_PV={n:0,i:0,seeds:[]};
@@ -864,7 +864,7 @@ window.fa_confirmDiscard=function(onOk){
   document.body.appendChild(m);
 };
 // 申诉 / 审核弹窗：填过内容后点 ×、取消或遮罩，先确认
-window.fine_modalClose=function(k){const dirty=k=='fa'?faDirty():fvDirty();if(!dirty){closeModal();return;}fa_confirmDiscard(closeModal);};
+window.fine_modalClose=function(k){const dirty=k=='fa'?faDirty():fvDirty();const close=k=='fv'?()=>document.getElementById('mo').classList.remove('open'):closeModal;if(!dirty){close();return;}fa_confirmDiscard(close);};   /* 审核二次弹窗关闭后留在审核抽屉 */
 (function(){const mo=document.getElementById('mo');if(!mo||mo._faGuard)return;mo._faGuard=1;
   mo.addEventListener('click',e=>{if(e.target.id!='mo')return;const k=document.getElementById('fa-ok')?'fa':document.getElementById('fv-ok')?'fv':'';if(!k)return;e.stopImmediatePropagation();fine_modalClose(k);},true);})();
 const faQtyChanged=sel=>[...document.querySelectorAll(sel)].some(i=>faNorm(i.value,+i.dataset.max,i.dataset.dec=='1')!=+i.dataset.def);
@@ -883,7 +883,7 @@ window.fineAppealSec=(g,sec)=>{
       ${kv('申诉时间',a.at)}${kv('申诉原因',a.reason)}
       <div style="grid-column:1/-1">${kv('申诉说明',a.note)}</div>
       <div style="grid-column:1/-1">${kv('凭证',faThumbs(a.photos))}</div>
-      ${done?kv('审核时间',a.reviewAt)+kv('审核人',ops?a.reviewBy:'平台运营')+`<div style="grid-column:1/-1">${kv('审核说明',a.reviewNote)}</div>`:''}
+      ${done?kv('审核时间',a.reviewAt)+kv('审核人',ops?a.reviewBy:'平台运营')+(a.status=='full'?'':`<div style="grid-column:1/-1">${kv('驳回原因',a.reviewNote)}</div>`):''}
     </div>
     <div style="overflow-x:auto;margin-bottom:20px"><table>
       <thead><tr><th>商品</th><th style="text-align:right">申诉件数</th><th style="text-align:right">核定件数</th><th style="text-align:right">减少罚款</th></tr></thead><tbody>
@@ -992,71 +992,84 @@ window.fine_appealDo=function(no){
   toast(`已提交申诉 ${o.appeal.no}，平台审核期间本单暂不推送财务`,'ok');
 };
 
-/* —— 运营：审核申诉（核定件数默认 = 申诉件数，可改小；按核定结果自动 通过 / 部分通过 / 驳回）—— */
+/* —— 运营：审核申诉 —— 右侧抽屉只看申诉信息；底部「驳回」「通过」各弹二次确认
+   通过 = 全部通过，不填内容；驳回 = 驳回件数默认全部、可改小为部分驳回，驳回原因必填 */
 let FV_NO='';
 function fvDirty(){const n=((document.getElementById('fv-note')||{}).value||'').trim();return faQtyChanged('.fv-q')||!!n;}
 window.fine_reviewAsk=function(no){
   const o=faFind(no); if(!o||!fnAppealing(o)){toast('该申诉已审核，请刷新后查看','err');return;}
-  FV_NO=no; const a=o.appeal;
-  const lq=o.items.reduce((s,x)=>s+fnLiable(x),0);
-  modalWide(`<div class="mc-hd"><h3>审核罚款申诉</h3><div class="frv-meta"><span>申诉单<b class="mono">${a.no}</b></span><span>商家<b>${o.merchantName}</b></span><span>罚款标准<b>${money(o.rate)}/件</b></span><span>申诉时间<b>${a.at}</b></span></div><button class="mc-x" onclick="fine_modalClose('fv')">×</button></div>
-  <div class="mc-bd">
-    <div style="border:1px solid var(--bd);border-radius:12px;padding:12px 16px;margin-bottom:14px;background:#FAFCF8">
-      <div style="display:flex;gap:8px;align-items:center;font-size:13px"><span class="tag t-b" style="font-size:11px">${a.reason}</span><span style="color:var(--ts)">商家说明</span></div>
-      <div style="font-size:13.5px;margin-top:6px;line-height:1.6">${a.note}</div>
-      <div style="margin-top:10px">${faThumbs(a.photos)}</div>
+  const a=o.appeal;
+  const kv=(k,v)=>`<div style="min-width:0"><div style="font-size:12px;color:var(--ts);margin-bottom:4px">${k}</div><div style="font-size:13.5px;color:var(--tp);font-weight:500;word-break:break-word">${v||'—'}</div></div>`;
+  const sec=t=>`<div style="display:flex;align-items:center;gap:10px;margin:2px 0 14px"><span style="width:4px;height:16px;background:var(--g);border-radius:2px"></span><h3 style="font-size:14.5px;font-weight:700">${t}</h3></div>`;
+  drawer(`<div class="drawer-hd"><h3>审核罚款申诉</h3><span class="x" onclick="closeDrawer()">×</span></div>
+  <div class="drawer-bd" id="fv-drawer">
+    ${sec('单据信息')}
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px 24px;margin-bottom:24px">
+      ${kv('申诉单号',`<span class="mono">${a.no}</span>`)}${kv('申诉状态',fnAppealTag(a))}
+      ${kv('罚款单号',`<span class="mono">${o.no}</span>`)}${kv('来源送货单',`<span class="mono">${o.deliveryNo}</span>`)}
+      ${kv('商家',o.merchantName)}${kv('申诉时间',a.at)}
     </div>
-    <div class="frv-st"><h4>核定件数<span class="h">默认等于申诉件数；核实后只认一部分就改小，改成 0 即不认</span></h4></div>
-    <div class="frv-tb"><table>
-      <thead><tr><th>商品</th><th>计罚件数</th><th>申诉件数</th><th style="width:210px">核定件数</th><th style="width:130px">减少罚款</th></tr></thead><tbody>
-      ${a.lines.map(l=>{const x=o.items.find(i=>i.sku==l.sku)||{},mx=faR4(Math.min(l.qty,fnLiable(x)));return `<tr data-fvrow="${l.sku}">
-        <td style="white-space:nowrap"><b>${l.name}</b><div style="font-size:11.5px;color:var(--ts);margin-top:3px">${l.sku}</div></td>
-        <td>${fnLiable(x)}</td><td>${l.qty}</td>
-        <td><div class="frv-q"><div class="frv-step"><button type="button" onclick="fine_reviewStep('${l.sku}',-1)">−</button><input class="fv-q" data-sku="${l.sku}" data-ask="${l.qty}" ${faQtyAttr(x,mx,mx)} oninput="fine_reviewCalc()"><button type="button" onclick="fine_reviewStep('${l.sku}',1)">+</button></div><span class="frv-unit">${l.unit}</span></div></td>
-        <td><span class="frv-after" id="fv-cut-${l.sku}"></span></td></tr>`;}).join('')}
+    ${sec('申诉内容')}
+    <div style="display:grid;gap:14px;margin-bottom:24px">
+      ${kv('申诉原因',a.reason)}${kv('申诉说明',a.note)}${kv('凭证',faThumbs(a.photos))}
+    </div>
+    ${sec('申诉商品')}
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>商品</th><th style="text-align:right">计罚件数</th><th style="text-align:right">申诉件数</th><th style="text-align:right">罚款标准</th></tr></thead><tbody>
+      ${a.lines.map(l=>{const x=o.items.find(i=>i.sku==l.sku)||{};return `<tr><td style="white-space:nowrap"><b>${l.name}</b><div style="font-size:11.5px;color:var(--ts);margin-top:3px">${l.sku}</div></td>
+        <td style="text-align:right">${fnLiable(x)} ${l.unit}</td><td style="text-align:right">${l.qty} ${l.unit}</td><td style="text-align:right">${money(o.rate)} / 件</td></tr>`;}).join('')}
       </tbody></table></div>
-    <div class="frv-sum">
-      <div><div class="k">核定件数</div><div class="v" id="fv-s-n">0<small>件</small></div></div>
-      <div><div class="k">减少罚款</div><div class="v" id="fv-s-amt">${money(0)}</div></div>
-      <div><div class="k">审核后本单罚款</div><div class="v r" id="fv-s-left">${money(+(lq*o.rate).toFixed(2))}</div></div>
-    </div>
-    <div class="fr" style="margin-bottom:14px"><label class="fl"><b id="fv-note-star" style="display:none">*</b>审核说明<span style="color:var(--tt);font-weight:400;margin-left:6px">商家可见 · 核定少于申诉时必填</span></label>
-      <textarea id="fv-note" maxlength="200" rows="2" placeholder="写给商家看的审核依据，如：调监控核对，菜心实装 13 件" oninput="document.getElementById('fv-cnt').textContent=this.value.length;fine_reviewCalc()"></textarea>
-      <div class="frv-cnt"><span id="fv-cnt">0</span> / 200</div></div>
-    <div class="frv-warn">${FRV_WARN_IC}<div>审核结果<b>不可修改</b>。核定件数自动撤销（原因「罚款减免申请通过」），罚款按剩余件数重算；审核完本单回到「待推送」（全部撤完则为「已撤销」）。</div></div>
   </div>
-  <div class="mc-ft"><button class="btn btn-o" onclick="fine_modalClose('fv')">取消</button><button class="btn btn-p" id="fv-ok" onclick="fine_reviewDo('${no}')">通过申诉</button></div>`);
+  <div class="drawer-ft"><button class="btn btn-o" style="color:var(--r);border-color:var(--r)" onclick="fine_rejectAsk('${no}')">驳回</button><button class="btn btn-p" onclick="fine_passAsk('${no}')">通过</button></div>`);
+};
+const fvNote=(label,hint,ph)=>`<div class="fr" style="margin-bottom:14px"><label class="fl"><b id="fv-note-star">*</b>${label}<span style="color:var(--tt);font-weight:400;margin-left:6px">${hint}</span></label>
+      <textarea id="fv-note" maxlength="200" rows="3" placeholder="${ph}" oninput="document.getElementById('fv-cnt').textContent=this.value.length;fine_reviewCalc()"></textarea>
+      <div class="frv-cnt"><span id="fv-cnt">0</span> / 200</div></div>`;
+const fvLeft=(o,ok)=>{const left=faR4(o.items.reduce((s,x)=>s+fnLiable(x),0)-ok);return `罚款减少 ${money(+(ok*o.rate).toFixed(2))}，本单罚款${left>0?`剩 <b style="color:var(--tp)">${money(+(left*o.rate).toFixed(2))}</b>`:'<b style="color:var(--tp)">全部撤销</b>'}`;};
+/* 二次弹窗：通过 = 全部通过，不填任何内容 */
+window.fine_passAsk=function(no){
+  const o=faFind(no); if(!o||!fnAppealing(o)){closeModal();render();toast('该申诉已审核，请刷新后查看','err');return;}
+  FV_NO=no; const a=o.appeal, ask=faR4(a.lines.reduce((s,l)=>s+l.qty,0));
+  modal(`<div class="mc-hd"><h3>通过申诉</h3><button class="mc-x" onclick="fine_modalClose('fv')">×</button></div>
+  <div class="mc-bd" style="font-size:14px;line-height:1.7;color:var(--ts)">申诉的 <b style="color:var(--tp)">${ask} 件</b>全部通过，${fvLeft(o,ask)}。确认后不可修改。</div>
+  <div class="mc-ft"><button class="btn btn-o" onclick="fine_modalClose('fv')">取消</button><button class="btn btn-p" id="fv-ok" data-kind="pass" onclick="fine_reviewDo('${no}')">确认通过</button></div>`);
+};
+/* 二次弹窗：驳回 = 驳回件数默认全部，可改小为部分驳回；驳回原因必填 */
+window.fine_rejectAsk=function(no){
+  const o=faFind(no); if(!o||!fnAppealing(o)){closeModal();render();toast('该申诉已审核，请刷新后查看','err');return;}
+  FV_NO=no; const a=o.appeal;
+  modal(`<div class="mc-hd"><h3>驳回申诉</h3><button class="mc-x" onclick="fine_modalClose('fv')">×</button></div>
+  <div class="mc-bd">
+    <div style="font-size:12.5px;color:var(--ts);margin-bottom:12px">驳回件数<span style="color:var(--tt);margin-left:6px">默认全部驳回，只驳回一部分就改小</span></div>
+    ${a.lines.map(l=>{const x=o.items.find(i=>i.sku==l.sku)||{};return `<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px">
+      <span style="font-size:14px">${l.name}</span>
+      <div class="frv-q"><div class="frv-step"><button type="button" onclick="fine_reviewStep('${l.sku}',-1)">−</button><input class="fv-q" data-sku="${l.sku}" data-ask="${l.qty}" ${faQtyAttr(x,l.qty,l.qty)} oninput="fine_reviewCalc()"><button type="button" onclick="fine_reviewStep('${l.sku}',1)">+</button></div><span class="frv-unit">${l.unit}</span></div></div>`;}).join('')}
+    <div id="fv-sum" style="font-size:13.5px;color:var(--ts);line-height:1.6;margin-bottom:16px"></div>
+    ${fvNote('驳回原因','商家可见','写清楚不认的依据，如：监控显示装车 12 件')}
+  </div>
+  <div class="mc-ft"><button class="btn btn-o" onclick="fine_modalClose('fv')">取消</button><button class="btn btn-p frv-ok" id="fv-ok" data-kind="reject" disabled onclick="fine_reviewDo('${no}')">确认驳回</button></div>`);
   fine_reviewCalc();
 };
 window.fine_reviewStep=function(sku,d){const i=document.querySelector(`.fv-q[data-sku="${sku}"]`);if(!i)return;faStepInp(i,d);fine_reviewCalc();};
-function fvResult(){let ok=0,ask=0;document.querySelectorAll('.fv-q').forEach(i=>{ok+=faNorm(i.value,+i.dataset.max,i.dataset.dec=='1');ask+=+i.dataset.ask;});ok=faR4(ok);ask=faR4(ask);return {ok,ask,st:ok==0?'reject':ok>=ask?'full':'partial'};}
+/* 弹窗里填的是驳回件数 no；核定件数 ok = 申诉件数 − 驳回件数 */
+function fvResult(){let no=0,ask=0;document.querySelectorAll('.fv-q').forEach(i=>{no+=faNorm(i.value,+i.dataset.max,i.dataset.dec=='1');ask+=+i.dataset.ask;});no=faR4(no);ask=faR4(ask);const ok=faR4(ask-no);return {no,ok,ask,st:no>=ask?'reject':no>0?'partial':'none'};}
 window.fine_reviewCalc=function(){
-  const o=faFind(FV_NO); if(!o)return;
+  const o=faFind(FV_NO), b=document.getElementById('fv-ok'); if(!o||!b||b.dataset.busy||b.dataset.kind!='reject')return;
   document.querySelectorAll('.fv-q').forEach(inp=>{
-    const max=+inp.dataset.max, v=faFix(inp);
-    const st=inp.parentNode.querySelectorAll('button'); st[0].disabled=v<=0; st[1].disabled=v>=max;
-    const tr=document.querySelector(`tr[data-fvrow="${inp.dataset.sku}"]`); if(tr)tr.classList.toggle('on',v>0);
-    const c=document.getElementById('fv-cut-'+inp.dataset.sku); if(c){c.textContent=money(+(v*o.rate).toFixed(2));c.classList.toggle('zero',v==0);}
+    const v=faFix(inp), st=inp.parentNode.querySelectorAll('button'); st[0].disabled=v<=0; st[1].disabled=v>=+inp.dataset.max;
   });
-  const r=fvResult(), lq=o.items.reduce((s,x)=>s+fnLiable(x),0), left=faR4(lq-r.ok);
-  const set=(id,h)=>{const e=document.getElementById(id);if(e)e.innerHTML=h;};
-  set('fv-s-n',`${r.ok}<small>件</small>`); set('fv-s-amt',money(+(r.ok*o.rate).toFixed(2)));
-  set('fv-s-left',left>0?money(+(left*o.rate).toFixed(2)):`${money(0)}<span class="tag t-gr">整单撤销</span>`);
-  const l=document.getElementById('fv-s-left'); if(l)l.classList.toggle('r',left>0);
-  const need=r.st!='full', note=((document.getElementById('fv-note')||{}).value||'').trim();
-  document.getElementById('fv-note-star').style.display=need?'':'none';
-  const b=document.getElementById('fv-ok'); if(b.dataset.busy)return;
-  b.textContent=r.st=='full'?'通过申诉':r.st=='partial'?`部分通过（${r.ok}/${r.ask} 件）`:'驳回申诉';
-  b.classList.toggle('frv-ok',r.st=='reject');      // 驳回用危险色
-  b.disabled=need&&!note;
+  const r=fvResult(), note=document.getElementById('fv-note').value.trim();
+  document.getElementById('fv-sum').innerHTML=(r.st=='reject'?'全部驳回，罚款不变':`通过 ${r.ok} 件，${fvLeft(o,r.ok)}`)+'。确认后不可修改，商家不能再次申诉。';
+  b.textContent=r.st=='partial'?`确认部分驳回（${r.no}/${r.ask} 件）`:r.st=='none'?'驳回件数不能全为 0':'确认驳回';
+  b.disabled=r.st=='none'||!note;
 };
 window.fine_reviewDo=function(no){
-  const b=document.getElementById('fv-ok'); if(b&&b.dataset.busy)return;
+  const b=document.getElementById('fv-ok'); if(!b||b.dataset.busy||b.disabled)return;
   const o=faFind(no); if(!o||!fnAppealing(o)){closeModal();render();toast('该申诉已审核，请刷新后查看','err');return;}
-  const r=fvResult(), note=document.getElementById('fv-note').value.trim();
-  if(r.st!='full'&&!note){toast('核定少于申诉件数时请填写审核说明','err');return;}
-  const oks={}; document.querySelectorAll('.fv-q').forEach(i=>{oks[i.dataset.sku]=faNorm(i.value,+i.dataset.max,i.dataset.dec=='1');});
-  if(b){b.dataset.busy='1';b.disabled=true;b.innerHTML='<span class="fa-spin"></span>提交中';}
+  const a0=o.appeal, pass=b.dataset.kind=='pass', ask=faR4(a0.lines.reduce((s,l)=>s+l.qty,0));
+  const r=pass?{ok:ask,no:0,ask,st:'full'}:fvResult(), note=pass?'':document.getElementById('fv-note').value.trim();
+  const oks={}; a0.lines.forEach(l=>{const i=document.querySelector(`.fv-q[data-sku="${l.sku}"]`);oks[l.sku]=pass?l.qty:faR4(l.qty-faNorm(i.value,+i.dataset.max,i.dataset.dec=='1'));});
+  b.dataset.busy='1';b.disabled=true;b.innerHTML='<span class="fa-spin"></span>提交中';
   setTimeout(()=>{
     if(!fnAppealing(o)){closeModal();render();toast('该申诉已审核，请刷新后查看','err');return;}
     const a=o.appeal, now=ts();
@@ -1068,12 +1081,12 @@ window.fine_reviewDo=function(no){
       (o.revokes=o.revokes||[]).push(rec);
       if(o.items.every(x=>fnLiable(x)==0))o.status='revoked';
     }
-    const fromDrawer=!!document.querySelector('#drawerc.open');
-    closeModal(); fineSettleSync(); render(); if(fromDrawer)fine_detail(no);
+    closeModal(); fineSettleSync(); render();
     const tail=o.status=='revoked'?'，本单已撤销':'，本单已回到待推送';
-    toast((r.st=='full'?`已通过申诉 ${a.no}，撤销 ${r.ok} 件`:r.st=='partial'?`已部分通过申诉 ${a.no}，撤销 ${r.ok} 件`:`已驳回申诉 ${a.no}，罚款不变`)+tail,'ok');
+    toast((r.st=='full'?`已通过申诉 ${a.no}，撤销 ${r.ok} 件`:r.st=='partial'?`已部分驳回申诉 ${a.no}，驳回 ${r.no} 件，撤销 ${r.ok} 件`:`已驳回申诉 ${a.no}，罚款不变`)+tail,'ok');
   },600);
 };
+
 /* ================= 运营平台端 · 罚款申诉（侧栏单独菜单） =================
    一条申诉一行；Tab 待审核 / 已审核 / 全部，默认待审核、按申诉时间先到先审（升序）；其余 Tab 按申诉时间倒序
    审核沿用 fine_reviewAsk；详情沿用罚款单详情抽屉 */

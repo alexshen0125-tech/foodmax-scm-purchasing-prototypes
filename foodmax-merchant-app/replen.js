@@ -390,7 +390,7 @@ function fnAppealCard(g){
         ${cell('核定件数',done?`${l.ok} ${l.unit}`:'<span style="color:var(--sub);font-weight:400">待审核</span>')}
         ${cell('减少罚款',done?(l.ok?money(+(l.ok*g.rate).toFixed(2)):`<span style="color:var(--sub);font-weight:400">${money(0)}</span>`):'<span style="color:var(--sub);font-weight:400">—</span>')}
       </div></div>`).join('')}
-    ${done?row('审核时间',a.reviewAt)+row('审核人','平台运营')+`<div class="rp-row" style="display:block"><span class="k">审核说明</span><div style="margin-top:4px;font-size:13px;color:#27433A;line-height:1.6">${a.reviewNote||'—'}</div></div>`:''}
+    ${done?row('审核时间',a.reviewAt)+row('审核人','平台运营')+(a.status=='full'?'':`<div class="rp-row" style="display:block"><span class="k">驳回原因</span><div style="margin-top:4px;font-size:13px;color:#27433A;line-height:1.6">${a.reviewNote||'—'}</div></div>`):''}
   </div>`;
 }
 /* 罚款申诉表单（同 PC fine_appealAsk）：按商品填申诉件数（≤ 计罚件数）→ 原因 → 说明 → 凭证 → 提交
