@@ -6875,9 +6875,25 @@ function doJudge(i,liable){const a=DB.afterSales[i];
   else{a.refundType=liable=='商家'?'退款不退货·扣商家货款':'平台承担·退款至餐厅';a.status='closed';}
   closeModal();render();toast(`已判定为${liable}责`,liable=='商家'?'info':'ok');
 }
-// 商家端：申诉
-function act_appeal(i){const a=DB.afterSales[i];
-  modal(`<div class="mc-hd"><h3>申诉 · ${a.id}</h3><p>${a.item} · 判${a.liable}责</p><button class="mc-x" onclick="closeModal()">×</button></div><div class="mc-bd"><div class="ib ib-b"><span class="i">📣</span><div>判商家责后可申诉，平台客服将<b>二次判责</b>。申诉窗口 <b>24 小时</b>（平台可配），<b style="color:var(--r)">剩 ${cdSpan(a.appealDeadline||Date.now()+24*3600*1000)}</b> 截止，逾期入口关闭；<b>仅可申诉 1 次</b>。用户退款不受申诉影响。</div></div><div class="fr"><label class="fl">申诉理由</label><textarea id="ap-reason">出库前已拍照留证，货品无质量问题，疑为配送环节导致，申请重新判责。</textarea></div><div class="fr"><label class="fl">上传证据照片 <span style="font-weight:400;color:var(--ts);font-size:12px">（选填）</span></label><div class="up" onclick="this.classList.add('done');this.querySelector('.uic').textContent='✓';this.querySelector('.ut').textContent='已上传 3 张'"><div class="uic">📷</div><div class="ut">点击上传照片</div><div class="us">选填 · 支持 jpg/png，最多 9 张 · 出库品相 / 分拣记录 / 配送签收等证据</div></div></div></div><div class="mc-ft"><button class="btn btn-o" onclick="closeModal()">取消</button><button class="btn btn-p" onclick="DB.afterSales[${i}].status='appealing';DB.afterSales[${i}].appeal=document.getElementById('ap-reason').value;closeModal();render();toast('申诉已提交，平台客服二次判责中','ok')">提交申诉</button></div>`);
+// 商家端：申诉（12-29：凭证改必填 1~9 张，与退货申诉、罚款申诉一致；宫格样式与预览复用 replenish.js 的 .fa-* / fa_preview）
+const AP_IC='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="m21 17-5-5-9 7"/></svg>';
+let AP_PH=[],AP_SEQ=0;
+function apCalc(){const b=document.getElementById('ap-ok');if(!b)return;
+  b.disabled=!((document.getElementById('ap-reason').value||'').trim()&&AP_PH.length&&!AP_PH.some(p=>p.st=='up'));}
+function apDraw(){const w=document.getElementById('ap-ph');if(!w)return;
+  w.innerHTML=AP_PH.map(p=>p.st=='up'
+    ?`<div class="fa-th up"><span class="fa-spin"></span><span>上传中</span><span class="x" onclick="apDel(${p.id},event)">×</span></div>`
+    :`<div class="fa-th" style="background:#E8F1EA" onclick="apView(${p.id})">${AP_IC}<span class="x" onclick="apDel(${p.id},event)">×</span></div>`).join('')
+    +(AP_PH.length<9?'<div class="fa-ph-add" onclick="apAdd()"><b>+</b><span>上传照片</span></div>':'');
+  document.getElementById('ap-cnt').textContent=`${AP_PH.length} / 9`;apCalc();}
+function apAdd(){if(AP_PH.length>=9)return;const p={id:++AP_SEQ,st:'up'};AP_PH.push(p);apDraw();
+  setTimeout(()=>{if(AP_PH.includes(p)){p.st='ok';apDraw();}},600);}
+function apDel(id,ev){ev.stopPropagation();AP_PH=AP_PH.filter(p=>p.id!=id);apDraw();}
+function apView(id){const ok=AP_PH.filter(p=>p.st=='ok');fa_preview(ok.length,ok.findIndex(p=>p.id==id),ok.map(p=>p.id));}
+function apSubmit(i){const a=DB.afterSales[i];a.status='appealing';a.appeal=document.getElementById('ap-reason').value.trim();a.appealPhotos=AP_PH.length;closeModal();render();toast('申诉已提交，平台客服二次判责中','ok');}
+function act_appeal(i){const a=DB.afterSales[i];AP_PH=[];AP_SEQ=0;
+  modal(`<div class="mc-hd"><h3>申诉 · ${a.id}</h3><p>${a.item} · 判${a.liable}责</p><button class="mc-x" onclick="closeModal()">×</button></div><div class="mc-bd"><div class="ib ib-b"><span class="i">📣</span><div>判商家责后可申诉，平台客服将<b>二次判责</b>。申诉窗口 <b>24 小时</b>（平台可配），<b style="color:var(--r)">剩 ${cdSpan(a.appealDeadline||Date.now()+24*3600*1000)}</b> 截止，逾期入口关闭；<b>仅可申诉 1 次</b>。用户退款不受申诉影响。</div></div><div class="fr"><label class="fl">申诉理由 <span style="font-weight:400;color:var(--r);font-size:12px">必填</span></label><textarea id="ap-reason" oninput="apCalc()">出库前已拍照留证，货品无质量问题，疑为配送环节导致，申请重新判责。</textarea></div><div class="fr"><label class="fl">上传证据照片 <span style="font-weight:400;color:var(--r);font-size:12px">必传，1~9 张</span></label><div style="font-size:12.5px;color:var(--r);margin-bottom:4px">请务必上传真实的申诉凭证，不得上传虚假、伪造的凭证</div><div class="fa-ph-grid" id="ap-ph"></div><div class="fa-ph-meta"><span>支持 jpg/png · 出库品相 / 分拣记录 / 配送签收等证据</span><span id="ap-cnt">0 / 9</span></div></div></div><div class="mc-ft"><button class="btn btn-o" onclick="closeModal()">取消</button><button class="btn btn-p" id="ap-ok" disabled onclick="apSubmit(${i})">提交申诉</button></div>`);
+  apDraw();
 }
 // 商家端：认可判责（BR-12）——明确是自己责任时不必等 24h 倒计时，立刻认可：申诉入口即时关闭、不可撤销；售后金额按原判责逆向扣减，退货退款类退货单流程不受影响
 function act_acceptLiab(i){

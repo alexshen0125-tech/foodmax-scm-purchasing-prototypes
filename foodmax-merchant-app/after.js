@@ -454,20 +454,36 @@ function openAppeal(d){
       <div id="rsn" style="display:flex;flex-wrap:wrap;gap:9px">
         ${['商品无质量问题','司机配送错货','疑似恶意客诉','其它原因'].map((r,i)=>`<span class="q-acts" style="padding:0"><span class="b rsn-o" data-r="${r}" style="${i===0?'background:var(--mint-soft);color:var(--emerald-2)':''}">${r}</span></span>`).join('')}
       </div></div>
-    <div class="as-dblock"><div class="bt"><span>申诉描述</span></div>
+    <div class="as-dblock"><div class="bt"><span>申诉描述</span><span style="font-size:12px;color:var(--red);font-weight:400">必填</span></div>
       <textarea id="desc" placeholder="请填写申诉理由，说明商品规格、配送等情况" style="width:100%;min-height:90px;border:1.5px solid var(--line);border-radius:12px;padding:11px;font-size:14px;font-family:inherit;outline:none;resize:none"></textarea></div>
-    <div class="as-dblock"><div class="bt"><span>申诉凭证</span><span style="font-size:12px;color:var(--sub);font-weight:400">选填</span></div>
-      <div class="as-imgs"><div class="im" style="width:72px;height:72px;cursor:pointer">${svg('box')}</div></div>
-      <div style="font-size:12px;color:var(--sub);margin-top:6px">选填 · 上传商品货标、配送记录等凭证图片（最多 6 张）</div></div>
+    <div class="as-dblock"><div class="bt"><span>申诉凭证</span><span style="font-size:12px;color:var(--red);font-weight:400">必传，1~9 张</span></div>
+      <div style="font-size:12.5px;line-height:1.5;color:var(--red);margin-bottom:4px">请务必上传真实的申诉凭证，不得上传虚假、伪造的凭证</div>
+      <div class="fa-grid" id="ap-ph"></div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-top:8px"><span>出库品相 / 分拣记录 / 配送签收等证据</span><span id="ap-cnt">0 / 9</span></div></div>
     <div style="height:6px"></div>`,
-    footer:`<button class="btn primary" id="sub">提交申诉</button>`,
+    footer:`<button class="btn primary" id="sub" disabled>提交申诉</button>`,
     mount:(p)=>{
       let reason='商品无质量问题';
       p.querySelectorAll('.rsn-o').forEach(o=>o.onclick=()=>{p.querySelectorAll('.rsn-o').forEach(x=>x.style.cssText='');o.style.cssText='background:var(--mint-soft);color:var(--emerald-2)';reason=o.dataset.r;});
+      // 12-29：凭证改必填 1~9 张（同 PC act_appeal）；宫格样式与预览复用 replen.js 的 .fa-* / fnPreview
+      let phs=[],seq=0;
+      const calc=()=>{p.querySelector('#sub').disabled=!(p.querySelector('#desc').value.trim()&&phs.length&&!phs.some(x=>x.st==='up'));};
+      const drawPh=()=>{
+        p.querySelector('#ap-ph').innerHTML=phs.map(x=>x.st==='up'
+          ?`<div class="fa-th up"><span class="fa-spin"></span><span>上传中</span><span class="x" data-del="${x.id}">×</span></div>`
+          :`<div class="fa-th" data-view="${x.id}" style="background:#E8F1EA">${svg('box')}<span class="x" data-del="${x.id}">×</span></div>`).join('')
+          +(phs.length<9?'<div class="fa-add" id="ap-add"><b>+</b><span>上传</span></div>':'');
+        p.querySelector('#ap-cnt').textContent=`${phs.length} / 9`;
+        const add=p.querySelector('#ap-add');if(add)add.onclick=()=>{const x={id:++seq,st:'up'};phs.push(x);drawPh();
+          setTimeout(()=>{if(phs.includes(x)){x.st='ok';drawPh();}},600);};
+        p.querySelectorAll('[data-del]').forEach(b=>b.onclick=e=>{e.stopPropagation();phs=phs.filter(x=>x.id!==+b.dataset.del);drawPh();});
+        p.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{const ok=phs.filter(x=>x.st==='ok');fnPreview(ok.length,ok.findIndex(x=>x.id===+b.dataset.view),ok.map(x=>x.id));});
+        calc();
+      };
+      p.querySelector('#desc').oninput=calc;
+      drawPh();
       p.querySelector('#sub').onclick=()=>{
-        const desc=p.querySelector('#desc').value.trim();
-        if(!desc)return toast('请填写申诉描述');
-        const b=p.querySelector('#sub');b.classList.add('loading');
+        const b=p.querySelector('#sub');if(b.disabled||b.classList.contains('loading'))return;b.classList.add('loading');
         setTimeout(()=>{b.classList.remove('loading');toast('申诉已提交，客服将二次判责');setTimeout(()=>{popPage();popPage();},700);},700);
       };
     }});
