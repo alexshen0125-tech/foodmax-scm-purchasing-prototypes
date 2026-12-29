@@ -536,6 +536,7 @@ const EN_MAP={'三文鱼':'Salmon','块':'Cubes','片':'Slices','猪':'Pork','�
 let RAWS=[
   {code:'item202612240001',name:'红洋葱原料',en:'Red Onion Raw',unit:'kg',cat:'根茎类',status:'启用',purch:'是'},
   {code:'item202612240011',name:'胡萝卜原料',en:'Carrot Raw',unit:'kg',cat:'根茎类',status:'启用',purch:'是'},
+  {code:'item202612240021',name:'蒜肉原料',en:'Peeled Garlic Raw',unit:'kg',cat:'根茎类',status:'启用',purch:'是'},
   {code:'item202610200031',name:'三文鱼块原料',en:'Salmon Cubes Raw',unit:'kg',cat:'三文鱼',status:'启用',purch:'是'},
   {code:'item202610210007',name:'三文鱼片原料',en:'Salmon Slices Raw',unit:'kg',cat:'三文鱼',status:'启用',purch:'是'},
   {code:'item202609120011',name:'大白菜原料',en:'Napa Cabbage Raw',unit:'kg',cat:'叶菜',status:'启用',purch:'是'},
@@ -556,6 +557,10 @@ let SPUS=[
    skus:[{sku:'SKU261224100111',qty:'1',su:'袋',st:false,item:'item202612240012',bom:'BM2612240011',status:'在售'},
          {sku:'SKU261224100112',qty:'2',su:'袋',st:true,item:'item202612240013',bom:'BM2612240012',status:'在售'},
          {sku:'SKU261224100113',qty:'10',su:'箱',st:false,item:'item202612240014',bom:'BM2612240013',status:'在售'}]},
+  {spu:'SPU261224100003',name:'蒜肉',en:'Peeled Garlic',cat:'根茎类',part:'',attr:'非标品',src:'自营',stockUnit:'kg',rawCode:'item202612240021',creator:'沈亮',at:'2026-12-24 18:00',status:'在售',
+   base:{origin:'中国',brand:'',storage:'冷藏',fulfil:'冷链履约',validP:'是',period:'7',periodUnit:'天',halal:'非HALAL',halalShow:'是',appExp:'不展示',sale:'销售品'},
+   skus:[{sku:'SKU261224100211',qty:'1',su:'袋',st:false,item:'item202612240022',bom:'BM2612240021',status:'在售'},
+         {sku:'SKU261224100212',qty:'5',su:'箱',st:false,item:'item202612240023',bom:'BM2612240022',status:'在售'}]},
   {spu:'SPU261020150003',pl:['示例报价单 1'],name:'三文鱼块',en:'Salmon Cubes',cat:'三文鱼',part:'',attr:'非标品',src:'自营',stockUnit:'kg',rawCode:'item202610200031',creator:'王帅',at:'2026-10-20 15:12',status:'在售',
    base:{origin:'挪威',brand:'',storage:'冷冻',fulfil:'冷链履约',validP:'是',period:'180',periodUnit:'天',halal:'非HALAL',halalShow:'是',appExp:'展示',sale:'销售品'},
    skus:[{sku:'SKU261020150011',qty:'0.5',su:'袋',st:false,item:'item202610200032',bom:'BM2610200041',status:'在售'},
@@ -1698,13 +1703,13 @@ window.addEventListener('hashchange',renderCreationRoute);renderCreationRoute();
    设置时虚拟库存 ≤ 实物合计；原料池（非标品）禁止切虚拟库存，只有标品货品可能是虚拟库存
    ============ */
 /* 共享库存白名单（页面见下方 shareWhitePage）。off 存关掉的开关：{成品货品编码:{raw:1 不用原料做, make:1 不用小规格凑, give:1 不拿去凑大规格}}，没存的就是开 */
-const SW_KEY='shareWhite_v3';
+const SW_KEY='shareWhite_v4';
 let SW=(()=>{try{const v=JSON.parse(localStorage.getItem(SW_KEY)||'null');if(Array.isArray(v))return v}catch(e){}
-  /* 后三个：成品只卖自己规格，所以「用小规格凑」都关掉（原「不逆向共享原料」名单 12-24 并入） */
+  /* 蒜肉：成品只卖自己规格，所以「用小规格凑」都关掉（原「不逆向共享原料」名单 12-24 并入）；示例只放蔬菜，采购单「是否有小包装」共用这份名单（12-29） */
   const noMake=c=>Object.fromEntries(spusOfRaw(c).filter(s=>s.src==='自营').flatMap(s=>s.skus.map(k=>[k.item,{make:1}])));
   /* 胡萝卜：2kg 袋开了多退少补、另外两个没开，演示设置不同不能互相凑 */
   return[{code:'item202612240011',by:'沈亮',at:'2026-12-24 18:10',off:{}},{code:'item202612240001',by:'沈亮',at:'2026-12-24 18:00',off:{}},
-    ...[['item202609220005','2026-12-17 10:31'],['item202610280007','2026-12-17 10:30'],['item202610080014','2026-12-17 10:30']].map(([code,at])=>({code,by:'李南凯',at,off:noMake(code)}))]})();
+    {code:'item202612240021',by:'李南凯',at:'2026-12-24 17:50',off:noMake('item202612240021')}]})();
 function swSave(){try{localStorage.setItem(SW_KEY,JSON.stringify(SW))}catch(e){}}
 function swGet(code){return SW.find(x=>x.code===code)}
 function swOff(w,item,k){return !!(w.off[item]&&w.off[item][k])}
@@ -1721,10 +1726,12 @@ function swSmallCan(need,ps){const b=ps.map(p=>({...p}));let n=0,u;while((u=swCo
 const swFit=(small,big)=>Number(small.per)<Number(big.per)&&!!small.st===!!big.st;
 /* 示例库存固定为需求文档里的例子 */
 const IV_FIX={'item202612240001':25,'item202612240002':12,'item202612240003':6,'item202612240004':1,
-  'item202612240011':30,'item202612240012':20,'item202612240013':8,'item202612240014':1};
+  'item202612240011':30,'item202612240012':20,'item202612240013':8,'item202612240014':1,
+  'item202612240021':20,'item202612240022':10,'item202612240023':2};
 /* 白名单原料的占用按货品记（含拿去凑大规格的）；示例 = 先买 10kg 1 箱、再买 2 箱之后 */
 const IV_FIX_OCC={'item202612240001':20,'item202612240002':0,'item202612240003':0,'item202612240004':1,
-  'item202612240011':0,'item202612240012':0,'item202612240013':0,'item202612240014':0};
+  'item202612240011':0,'item202612240012':0,'item202612240013':0,'item202612240014':0,
+  'item202612240021':0,'item202612240022':0,'item202612240023':0};
 const WH_CODE={'SG 大仓':'WH-SG01','SG 冷库':'WH-SG02'};
 function hnum(str,mod){let h=0;for(const c of str)h=(h*31+c.charCodeAt(0))%100000;return h%mod}
 const r2n=v=>+Number(v).toFixed(2);
@@ -1977,10 +1984,10 @@ function swAddConfirm(){const codes=Object.keys(SW_ADD).filter(k=>SW_ADD[k]);if(
     if(!ks.length)return toast(`${n} 没有启用的成品，不能添加`,1);
     const bad=ks.find(x=>!(x.per>0)||!x.k.bom||x.k.bomStatus==='废弃');
     if(bad)return toast(`${n} 的 ${bad.k.qty||''}${rslRaw(c).unit}/${bad.k.su} 缺净含量或 BOM，补齐后再添加`,1)}
-  vsOpenDlg('添加原料',`确认添加「${codes.map(c=>esc(rslRaw(c).name)).join('、')}」？<br><span style="color:var(--ts);font-size:12.5px">添加后大规格不再算进小规格的可售，小规格可售可能变少</span>`,'确认添加',()=>{
+  vsOpenDlg('添加原料',`确认添加「${codes.map(c=>esc(rslRaw(c).name)).join('、')}」？<br><span style="color:var(--ts);font-size:12.5px">添加后大规格不再算进小规格的可售，小规格可售可能变少；采购单选到它时，必须选「是否有小包装」</span>`,'确认添加',()=>{
     const at=rslNow();codes.forEach(c=>SW.unshift({code:c,by:'当前账号',at,off:{}}));swSave();vsCloseDlg();closeSwAdd();renderSw();toast(`已添加 ${codes.length} 个原料`)})}
 function swAskRemove(code){const del=code?[code]:Object.keys(SW_SEL);if(!del.length)return;
-  vsOpenDlg('移除原料',`确认移除「${del.map(c=>esc(rslRaw(c).name)).join('、')}」？<br><span style="color:var(--ts);font-size:12.5px">移除后规格设置一起清空，所有规格恢复按原料合计一起卖</span>`,'确认移除',()=>{
+  vsOpenDlg('移除原料',`确认移除「${del.map(c=>esc(rslRaw(c).name)).join('、')}」？<br><span style="color:var(--ts);font-size:12.5px">移除后规格设置一起清空，所有规格恢复按原料合计一起卖；采购单不再显示「是否有小包装」</span>`,'确认移除',()=>{
     SW=SW.filter(x=>!del.includes(x.code));del.forEach(c=>delete SW_SEL[c]);swSave();vsCloseDlg();renderSw();toast(`已移除 ${del.length} 个原料`)})}
 /* 规格设置：每个成品规格三个开关，默认都开；没有更小 / 更大的可凑规格时对应开关不可用 */
 function openSwSet(code){SW_CUR=code;SW_DRAFT=JSON.parse(JSON.stringify(swGet(code).off));$('swSetTitle').textContent='规格设置 · '+rslRaw(code).name;renderSwSet();$('mask').classList.add('on');$('dwSwSet').classList.add('on')}
