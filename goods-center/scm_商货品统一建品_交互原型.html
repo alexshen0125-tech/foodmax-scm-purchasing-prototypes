@@ -703,6 +703,10 @@ function renderTabs(){$('srcTabs').innerHTML=['自营','三方'].map(t=>`<span c
 function itemStTag(s,k){const v=s.attr==='非标品'?(k.itemStatus||'启用'):((s.std||{}).status||'启用');return v==='待启用'?'<span class="tag ty">待启用</span>':v==='停用'?'<span class="tag tgr">停用</span>':'<span class="tag tg">启用</span>'}
 function purchTag(s){const no=s.attr==='非标品'||((s.std||{}).purch==='否');return no?'<span class="tag ty">不可采</span>':'<span class="tag tg">可采</span>'}
 function skuStatusTag(s){if(s.itemStatus==='待启用')return'<span class="tag ty">货品待启用</span>';return s.status==='在售'?'<span class="tag tg">在售</span>':'<span class="tag tgr">已下架</span>'}
+/* 列表 SKU 行的规格图：缩略图取第 1 张，右下角是张数，点开大图预览（可翻页、下载） */
+function listSkuImg(s,i,k,ki){const m=k.mainImages||[];if(!m.length)return'—';
+  return`<button type="button" class="sth" style="padding:0;display:block" title="点击预览、下载" aria-label="预览 ${esc(k.sku)} 的规格图，共 ${m.length} 张" onclick="listSkuPrev(${i},${ki})"><img src="${m[0]}" alt="">${m.length>1?`<span class="n">${m.length}</span>`:''}</button>`}
+function listSkuPrev(i,ki){const k=SPUS[i].skus[ki];PD_GALLERY={urls:[...k.mainImages],index:0,title:'规格图 '+k.sku,file:k.sku};pdGalleryDraw();pdImageDialog.showModal()}
 function renderList(){renderTabs();const rows=filtered();const cq=codeQ();
   $('listBody').innerHTML=rows.length?rows.map(s=>{const i=SPUS.indexOf(s);const open=openRows[s.spu]||!!(cq.sku||cq.skuN||cq.item||cq.itemN||cq.raw||cq.rawN);
     const pend=s.skus.some(k=>k.itemStatus==='待启用')||(s.std&&s.std.status==='待启用');
@@ -711,8 +715,8 @@ function renderList(){renderTabs();const rows=filtered();const cq=codeQ();
       <td>${s.src==='自营'?'<span class="tag tg">自营</span>':'<span class="tag tgr">'+esc(s.creator.replace('商家 ',''))+'</span>'}</td>
       <td>${esc(s.src==='自营'?s.creator:'—')}</td><td class="mono">${s.at}</td><td>${esc((u=>s.src==='三方'&&u.who===s.creator?'—':u.who)(updOf(s)))}</td><td class="mono">${updOf(s).at}</td><td>${stTagK(s.status)}</td>
       <td style="white-space:nowrap"><button class="lk" onclick="openDetail(${i},'商品')">查看详情</button> &nbsp;<button class="lk" onclick="openLogs(${i},'货品')">日志</button>${s.src==='自营'?(canSpu()?` &nbsp;<button class="lk" onclick="openEdit(${i})">编辑</button>`:` &nbsp;${NOPERM('编辑商品')}编辑</span>`):''}</td></tr>`;
-    if(open){h+=`<tr class="sub"><td></td><td></td><td colspan="12" style="padding:8px 10px"><table><thead><tr><th>SKU 编码</th><th>SKU 名称</th><th>${s.attr==='非标品'?'成品货品编码':'货品编码'}</th>${s.attr==='非标品'?'<th>原料编码</th><th>BOM 编号</th>':''}<th>货品状态</th><th>是否可采</th><th>SKU 状态</th></tr></thead><tbody>`+
-      s.skus.map(k=>`<tr><td class="mono">${k.sku}</td><td>${esc(skuNameOf(s,k))}</td><td class="mono">${s.attr==='非标品'?k.item:s.std.item}</td>${s.attr==='非标品'?`<td class="mono">${s.rawCode}</td><td class="mono">${k.bom}</td>`:''}<td>${itemStTag(s,k)}</td><td>${purchTag(s)}</td><td>${stTagK(k.status)}</td></tr>`).join('')+`</tbody></table></td></tr>`}
+    if(open){h+=`<tr class="sub"><td></td><td></td><td colspan="12" style="padding:8px 10px"><table><thead><tr><th style="width:72px">规格图</th><th>SKU 编码</th><th>SKU 名称</th><th>${s.attr==='非标品'?'成品货品编码':'货品编码'}</th>${s.attr==='非标品'?'<th>原料编码</th><th>BOM 编号</th>':''}<th>货品状态</th><th>是否可采</th><th>SKU 状态</th></tr></thead><tbody>`+
+      s.skus.map((k,ki)=>`<tr><td>${listSkuImg(s,i,k,ki)}</td><td class="mono">${k.sku}</td><td>${esc(skuNameOf(s,k))}</td><td class="mono">${s.attr==='非标品'?k.item:s.std.item}</td>${s.attr==='非标品'?`<td class="mono">${s.rawCode}</td><td class="mono">${k.bom}</td>`:''}<td>${itemStTag(s,k)}</td><td>${purchTag(s)}</td><td>${stTagK(k.status)}</td></tr>`).join('')+`</tbody></table></td></tr>`}
     return h}).join(''):`<tr><td colspan="14" style="text-align:center;color:var(--tt);padding:40px">暂无数据</td></tr>`;renderSel();
   renderSel();$('btnNew').disabled=!canSpu()||SRC==='三方';$('btnNew').title=SRC==='三方'?'三方商品由商家在商家端新建':(canSpu()?'':'当前岗位没有新建商品权限');$('pager').innerHTML=`共 ${rows.length} 条 <select style="width:96px"><option>10 条/页</option></select>`}
 function toggleRow(k){openRows[k]=!openRows[k];renderList()}
@@ -1659,14 +1663,23 @@ $('pdEditForm').addEventListener('submit',e=>{
 });
 
 const pdImageDialog=document.createElement('dialog');pdImageDialog.id='pdImageViewer';pdImageDialog.setAttribute('aria-labelledby','pdGalleryTitle');
-pdImageDialog.innerHTML=`<div class="pd-gallery-head"><strong id="pdGalleryTitle">图片预览</strong><button class="lk" aria-label="关闭图片预览" onclick="pdImageDialog.close()">关闭</button></div><div class="pd-gallery-image"><img alt="图片预览"></div><div class="pd-gallery-foot"><button class="btn" id="pdGalleryPrev" onclick="pdGalleryMove(-1)">上一张</button><span id="pdGalleryCount" aria-live="polite"></span><button class="btn" id="pdGalleryNext" onclick="pdGalleryMove(1)">下一张</button></div>`;
+pdImageDialog.innerHTML=`<div class="pd-gallery-head"><strong id="pdGalleryTitle" style="margin-right:auto">图片预览</strong><button class="btn" onclick="pdGalleryDown()">下载</button><button class="lk" aria-label="关闭图片预览" onclick="pdImageDialog.close()">关闭</button></div><div class="pd-gallery-image"><img alt="图片预览"></div><div class="pd-gallery-foot"><button class="btn" id="pdGalleryPrev" onclick="pdGalleryMove(-1)">上一张</button><span id="pdGalleryCount" aria-live="polite"></span><button class="btn" id="pdGalleryNext" onclick="pdGalleryMove(1)">下一张</button></div>`;
 document.body.appendChild(pdImageDialog);
 let PD_GALLERY={urls:[],index:0,title:''};
 function pdGalleryDraw(){const g=PD_GALLERY,img=pdImageDialog.querySelector('img');img.src=g.urls[g.index];img.alt=g.title+' 第 '+(g.index+1)+' 张';$('pdGalleryTitle').textContent=g.title;$('pdGalleryCount').textContent='第 '+(g.index+1)+' 张 / 共 '+g.urls.length+' 张';$('pdGalleryPrev').disabled=g.index===0;$('pdGalleryNext').disabled=g.index===g.urls.length-1;}
+/* 下载当前这张，文件名 = SKU 编码（或图片名称）_第几张。
+   研发注意：图片 CDN 会给浏览器返回 WebP，要用 fetch(原图地址,{cache:'no-store',headers:{Accept:'*'+'/*'}}) 取原图再保存，保持 JPG / PNG；原图本身是 WebP 等其他格式的转成 JPG。
+   原型里是示例图，统一转 JPG 下载。 */
+function pdGalleryDown(){const g=PD_GALLERY,name=(g.file||g.title||'图片').replace(/[\\/:*?"<>|\s]+/g,'_')+'_'+(g.index+1)+'.jpg',im=new Image();
+  im.onload=()=>{const c=document.createElement('canvas');c.width=im.naturalWidth||800;c.height=im.naturalHeight||800;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+    c.toBlob(b=>{if(!b)return toast('下载失败，请重试',true);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},'image/jpeg',.95)};
+  im.onerror=()=>toast('下载失败，请重试',true);im.src=g.urls[g.index]}
 function pdGalleryMove(offset){PD_GALLERY.index=Math.max(0,Math.min(PD_GALLERY.urls.length-1,PD_GALLERY.index+offset));pdGalleryDraw();}
 pdImageDialog.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();pdGalleryMove(e.key==='ArrowLeft'?-1:1);}});
 document.addEventListener('click',e=>{const target=e.target.closest('.pd-images a,.pd-media-more');if(!target)return;e.preventDefault();const group=target.closest('.pd-images');PD_GALLERY={urls:[...group.querySelectorAll('a img')].map(img=>img.src),index:target.matches('.pd-media-more')?3:Number(target.dataset.imageIndex||0),title:group.closest('.pd-field')?.querySelector('.pd-label')?.textContent||'图片预览'};pdGalleryDraw();pdImageDialog.showModal();});
 
+/* 没配示例图的规格补一张，列表里都能预览、下载 */
+SPUS.forEach(s=>s.skus.forEach(k=>{if(!(k.mainImages||[]).length)k.mainImages=[pdDemoImage(s.name,s.pdKind||'','main','规格图 1')]}));
 renderList();
 
 /* 示例仓库信息（七喜、鸡大胸留空，演示「未维护」） */
