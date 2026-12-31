@@ -1198,7 +1198,7 @@ function selOne(c,v){v?SEL.add(c):SEL.delete(c);renderSel();const all=filtered()
 function selAll(v){filtered().forEach(x=>v?SEL.add(x.spu):SEL.delete(x.spu));renderList()}
 function renderSel(){const n=SEL.size;$('selbar').style.display=n?'flex':'none';$('selbar').innerHTML=`已选 ${n} 个商品 <button class="lk" onclick="SEL.clear();renderList()">清空</button>`;renderDd()}
 const BATCH_SPU=[{k:'shelfOn',t:'批量上架'},{k:'shelfOff',t:'批量下架'},{k:'valid',t:'批量设置效期管理'},{k:'excel',t:'Excel 批量修改',free:true}];
-const BATCH_ITEM=[{k:'itemOn',t:'批量启用'},{k:'itemOff',t:'批量停用'},{k:'purchY',t:'批量设为可采'},{k:'purchN',t:'批量设为不可采'},{k:'vendor',t:'批量设置默认供应商'},{k:'over',t:'批量设置入库超收'},{k:'qc',t:'批量设置质检扣点 / 拒收下限'}];
+const BATCH_ITEM=[{k:'itemOn',t:'批量启用'},{k:'itemOff',t:'批量停用'},{k:'purchY',t:'批量设为可采'},{k:'purchN',t:'批量设为不可采'},{k:'vendor',t:'批量设置默认供应商'},{k:'over',t:'批量设置入库超收',free:true},{k:'qc',t:'批量设置质检扣点 / 拒收下限'}];
 const BATCH_WH=[{k:'wh',t:'批量设置仓库信息'}];
 const BATCH=[...BATCH_SPU,...BATCH_ITEM,...BATCH_WH];
 function ddHtml(list,tip,perm){return`<div class="g">${tip}${perm?'':'<br><span style="color:var(--r)">当前岗位没有这类权限</span>'}</div>`+list.map(b=>{const on=perm&&(SEL.size||b.free);return`<a class="${on?'':'dis'}" onclick="${on?(b.k==='excel'?'closeDd();openExcel()':`openBatch('${b.k}')`):''}">${b.t}</a>`}).join('')}
@@ -1208,8 +1208,16 @@ function toggleDd(e,id){e.stopPropagation();const was=$(id).classList.contains('
 document.addEventListener('click',closeDd);
 
 let B=null;
+/* 作用范围：勾选了按勾选；入库超收没勾选时按当前筛选结果全部 */
+function batchSpus(kind){return kind==='over'&&!SEL.size?filtered():SPUS.filter(s=>SEL.has(s.spu))}
+/* 入库超收：只改填了的仓库，没填的仓库保持原值 */
+const overSet=w=>B.vals.over[w]!==''&&B.vals.over[w]!=null;
+const overRate=(o,w)=>{const x=ext(o).over.find(y=>y.wh===w);return x?String(x.rate):''};
+function overBad(){return WAREHOUSES.some(w=>overSet(w)&&!(/^\d+$/.test(B.vals.over[w])&&+B.vals.over[w]<=99))}
+function overDiff(o){return WAREHOUSES.map(w=>{const a=overRate(o,w),t=a===''?'未设置':a+'%';return overSet(w)&&!overBad()&&+B.vals.over[w]!==(a===''?NaN:+a)?`${w} ${t} → <b>${+B.vals.over[w]}%</b>`:`${w} ${t}`}).join('<br>')}
+function overIn(w,val){if(w==='*'){B.vals.overAll=val;WAREHOUSES.forEach((x,i)=>{B.vals.over[x]=val;$('ov'+i).value=val})}else{B.vals.over[w]=val;const f=B.vals.over[WAREHOUSES[0]];B.vals.overAll=WAREHOUSES.every(x=>B.vals.over[x]===f)?f:'';$('ovAll').value=B.vals.overAll}renderBatch(true)}
 /* 解析勾选商品 → 作用对象，并给出跳过原因 */
-function targets(kind){const spus=SPUS.filter(s=>SEL.has(s.spu));if(kind==='wh')return whTargets(spus);const out=[];const seenRaw={};
+function targets(kind){const spus=batchSpus(kind);if(kind==='wh')return whTargets(spus);const out=[];const seenRaw={};
   const isItem=['itemOn','itemOff','purchY','purchN','vendor','over','qc'].includes(kind);
   spus.forEach(s=>{const base={spu:s.name};
     if(s.src!=='自营'){out.push({...base,code:s.spu,type:'商品',cur:'—',skip:'三方商品，在商家端维护'});return}
@@ -1222,27 +1230,29 @@ function targets(kind){const spus=SPUS.filter(s=>SEL.has(s.spu));if(kind==='wh')
   return out}
 function curOf(kind,o,t){if(kind==='itemOn'||kind==='itemOff')return o.status||'启用';if(kind==='purchY'||kind==='purchN')return (o.purch||'是')==='是'?'可采':'不可采';
   const e=ext(o);if(kind==='vendor')return WAREHOUSES.map(w=>e.vendor[w]||'未设置').join(' / ');if(kind==='over')return e.over.map(x=>x.wh+' '+x.rate+'%').join(' / ')||'—';if(kind==='qc')return (e.fee||'—')+' / '+(e.rej||'—');return'—'}
-function skipOf(kind,o,t){const st=o.status||'启用',pu=o.purch||'是';if(kind==='itemOn'&&st==='启用')return'已是启用';if(kind==='itemOff'&&st==='停用')return'已是停用';if(kind==='purchY'&&pu==='是')return'已是可采';if(kind==='purchN'&&pu==='否')return'已是不可采';return''}
+function skipOf(kind,o,t){const st=o.status||'启用',pu=o.purch||'是';if(kind==='itemOn'&&st==='启用')return'已是启用';if(kind==='itemOff'&&st==='停用')return'已是停用';if(kind==='purchY'&&pu==='是')return'已是可采';if(kind==='purchN'&&pu==='否')return'已是不可采';if(kind==='over'&&WAREHOUSES.some(overSet)&&WAREHOUSES.every(w=>!overSet(w)||overRate(o,w)===String(+B.vals.over[w])))return'已是该比例';return''}
 function effectOf(kind,x){if(x.skip)return'';if(kind==='wh')return x.eff||'';if(kind==='itemOff'&&x.type==='标品货品'){const n=x.ref.s.skus.filter(k=>k.status==='在售').length;return n?`${n} 个在售 SKU 一起下架`:''}
   if(kind==='itemOff'&&x.type==='原料')return'成品不跟着停，库存卖完自动下架';if(kind==='purchN')return'库存不足 1 份时 SKU 自动下架';if(kind==='itemOn'||kind==='purchY')return'SKU 不自动上架';return''}
-function openBatch(kind){closeDd();if(SEL.size>200){toast('一次最多 200 个商品',true);return}B={kind,vals:{wh:{storage:'',fulfil:'',size:'',fragile:'',press:''},validP:'是',period:'',periodUnit:'天',vendor:{},over:Object.fromEntries(WAREHOUSES.map(w=>[w,99])),fee:'',rej:''},done:false};renderBatch()}
-function renderBatch(){const {kind}=B;const isI=BATCH_ITEM.some(b=>b.k===kind);const t=(kind==='wh'?'仓库信息':isI?'货品':'商品')+' · '+BATCH.find(b=>b.k===kind).t;const T=targets(kind);const ok=T.filter(x=>!x.skip);$('bTitle').textContent=t;
+function openBatch(kind){closeDd();if(SEL.size>200&&kind!=='over'){toast('一次最多 200 个商品',true);return}B={kind,vals:{wh:{storage:'',fulfil:'',size:'',fragile:'',press:''},validP:'是',period:'',periodUnit:'天',vendor:{},over:Object.fromEntries(WAREHOUSES.map(w=>[w,''])),overAll:'',fee:'',rej:''},done:false};renderBatch()}
+function renderBatch(part){const {kind}=B;const isI=BATCH_ITEM.some(b=>b.k===kind);const t=(kind==='wh'?'仓库信息':isI?'货品':'商品')+' · '+BATCH.find(b=>b.k===kind).t;const T=B.done?B.res:targets(kind);const ok=T.filter(x=>!x.skip);const ready=ok.length&&(kind!=='over'||(WAREHOUSES.some(overSet)&&!overBad()));$('bTitle').textContent=t;
   let form='';const v=B.vals;
   if(kind==='valid')form=`<div class="g3"><div class="fr"><label class="fl"><span class="rq">*</span>效期管理</label><div class="radios">${['是','否'].map(x=>`<label><input type="radio" name="bv" ${v.validP===x?'checked':''} onchange="B.vals.validP='${x}';renderBatch()">${x}</label>`).join('')}</div></div>${v.validP==='是'?`<div class="fr"><label class="fl"><span class="rq">*</span>保质期</label><div style="display:flex;gap:6px"><input type="number" min="1" value="${esc(v.period)}" onchange="B.vals.period=this.value"><select style="width:80px" onchange="B.vals.periodUnit=this.value">${['天','月','年'].map(u=>`<option${u===v.periodUnit?' selected':''}>${u}</option>`).join('')}</select></div></div>`:''}</div><div class="fh" style="margin-top:6px">商品和它的货品（标品货品、非标品的成品）一起改；原料的效期在原料上单独改</div>`;
   if(kind==='vendor')form=`<table style="max-width:560px"><thead><tr><th>仓库</th><th>默认供应商</th></tr></thead><tbody>${WAREHOUSES.map(w=>`<tr><td>${w}</td><td><select onchange="B.vals.vendor['${w}']=this.value">${opts(VENDORS,v.vendor[w],'不修改')}</select></td></tr>`).join('')}</tbody></table>`;
-  if(kind==='over')form=`<table style="max-width:560px"><thead><tr><th>仓库</th><th>入库超收比例</th></tr></thead><tbody>${WAREHOUSES.map(w=>`<tr><td>${w}</td><td><div style="display:flex;gap:6px;align-items:center"><input type="number" min="0" max="99" style="width:100px" value="${v.over[w]}" onchange="B.vals.over['${w}']=this.value">%</div></td></tr>`).join('')}</tbody></table>`;
+  if(kind==='over'){const inp=(id,k,val)=>`<div style="display:flex;gap:6px;align-items:center"><input id="${id}" type="number" min="0" max="99" step="1" style="width:120px" value="${esc(val)}" placeholder="不填不修改" ${B.done?'disabled':''} oninput="overIn('${k}',this.value)">%</div>`;
+    form=`<table style="max-width:560px"><thead><tr><th>仓库</th><th>入库超收比例</th></tr></thead><tbody><tr><td><b>全部仓库</b></td><td>${inp('ovAll','*',v.overAll)}</td></tr>${WAREHOUSES.map((w,i)=>`<tr><td>${w}</td><td>${inp('ov'+i,w,v.over[w])}</td></tr>`).join('')}</tbody></table><div class="fh" id="ovErr" style="color:var(--r);margin-top:6px"></div>`}
   if(kind==='wh')form=whBatchForm();
   if(kind==='qc')form=`<div class="g3"><div class="fr"><label class="fl">公司质检扣点</label><div style="display:flex;gap:6px;align-items:center"><input type="number" min="0" max="99" value="${esc(v.fee)}" placeholder="不填不修改" onchange="B.vals.fee=this.value">%</div></div><div class="fr"><label class="fl">质检拒收下限</label><div style="display:flex;gap:6px;align-items:center"><input type="number" min="0" max="99" value="${esc(v.rej)}" placeholder="不填不修改" onchange="B.vals.rej=this.value">%</div></div></div>`;
   let h=`${form?`<div class="sec"><div class="sec-hd">设置</div><div class="sec-bd">${form}</div></div>`:''}
-    <div class="sec"><div class="sec-hd">影响范围<span class="tip">已选 ${SEL.size} 个商品 → ${T.length} 个对象，将修改 ${ok.length} 个，跳过 ${T.length-ok.length} 个</span></div><div class="sec-bd" style="padding:0;overflow-x:auto">
-    <table><thead><tr><th>对象编码</th><th style="white-space:nowrap">类型</th><th>名称</th><th>所属商品</th>${kind==='wh'?Object.values(WH_F).map(t=>`<th style="white-space:nowrap">${t}</th>`).join(''):'<th>当前值</th>'}<th>结果</th></tr></thead><tbody>${T.map(x=>`<tr><td class="mono">${x.code}</td><td style="white-space:nowrap">${x.type}</td><td>${esc(x.name||'—')}</td><td>${esc(x.spu)}</td>${kind==='wh'?x.cols.map(c=>`<td>${c}</td>`).join(''):`<td>${esc(x.cur)}</td>`}
+    <div class="sec" id="bScope"><div class="sec-hd">影响范围<span class="tip">${SEL.size?'已选':'当前筛选'} ${B.done?B.n:batchSpus(kind).length} 个商品 → ${T.length} 个对象，将修改 ${ok.length} 个，跳过 ${T.length-ok.length} 个</span></div><div class="sec-bd" style="padding:0;overflow-x:auto">
+    <table><thead><tr><th>对象编码</th><th style="white-space:nowrap">类型</th><th>名称</th><th>所属商品</th>${kind==='wh'?Object.values(WH_F).map(t=>`<th style="white-space:nowrap">${t}</th>`).join(''):'<th>当前值</th>'}<th>结果</th></tr></thead><tbody>${T.map(x=>`<tr><td class="mono">${x.code}</td><td style="white-space:nowrap">${x.type}</td><td>${esc(x.name||'—')}</td><td>${esc(x.spu)}</td>${kind==='wh'?x.cols.map(c=>`<td>${c}</td>`).join(''):`<td${kind==='over'?' style="white-space:nowrap"':''}>${kind==='over'&&x.ref?(B.done?x.diff:overDiff(x.ref.o)):esc(x.cur)}</td>`}
       <td>${B.done?(x.skip?`<span class="res-skip">跳过：${x.skip}</span>`:'<span class="res-ok">✓ 已修改</span>'):(x.skip?`<span class="res-skip">跳过：${x.skip}</span>`:`<span class="res-ok">将修改</span>${effectOf(kind,x)?`<div class="fh">${effectOf(kind,x)}</div>`:''}`)}</td></tr>`).join('')}</tbody></table></div></div>`;
-  $('bBody').innerHTML=h;
-  $('bFt').innerHTML=B.done?`<button class="btn pr" onclick="closeBatch()">完成</button>`:`<button class="btn" onclick="closeBatch()">取消</button><button class="btn pr" ${ok.length?'':'disabled'} onclick="submitBatch()">确认修改（${ok.length} 个）</button>`;
+  if(part){const d=document.createElement('div');d.innerHTML=h;$('bScope').replaceWith(d.querySelector('#bScope'))}else $('bBody').innerHTML=h;
+  if($('ovErr'))$('ovErr').textContent=kind==='over'&&overBad()?'入库超收比例填 0～99 的整数':'';
+  $('bFt').innerHTML=B.done?`<button class="btn pr" onclick="closeBatch()">完成</button>`:`<button class="btn" onclick="closeBatch()">取消</button><button class="btn pr" ${ready?'':'disabled'} onclick="submitBatch()">确认修改（${ok.length} 个）</button>`;
   $('mask').classList.add('on');$('dwBatch').classList.add('on')}
-function submitBatch(){const {kind,vals:v}=B;if(kind==='valid'&&v.validP==='是'&&!v.period){toast('请输入保质期',true);return}
+function submitBatch(){const {kind,vals:v}=B;B.res=targets(kind);B.n=batchSpus(kind).length;if(kind==='over')B.res.forEach(x=>{if(x.ref)x.diff=overDiff(x.ref.o)});if(kind==='valid'&&v.validP==='是'&&!v.period){toast('请输入保质期',true);return}
   if(kind==='qc'&&v.fee===''&&v.rej===''){toast('至少填一项',true);return}
-  if(kind==='wh'){if(!Object.values(v.wh).some(Boolean)){toast('至少选一项要改的',true);return}targets(kind).filter(x=>!x.skip).forEach(x=>whApply(x,v.wh,'批量'));B.done=true;renderBatch();renderList();return}
+  if(kind==='wh'){if(!Object.values(v.wh).some(Boolean)){toast('至少选一项要改的',true);return}targets(kind).filter(x=>!x.skip).forEach(x=>whApply(x,v.wh,'批量'));{const f=targets(kind);B.res.forEach((x,i)=>{if(f[i])x.cols=f[i].cols})}B.done=true;renderBatch();renderList();return}
   if(kind==='vendor'&&!Object.values(v.vendor).some(Boolean)){toast('至少给一个仓库选供应商',true);return}
   targets(kind).filter(x=>!x.skip).forEach(x=>{const r=x.ref;
     if(kind==='shelfOn'){r.k.status='在售';log(r.s,'商品',r.k.sku,'批量上架');syncSpuStatus(r.s)}
@@ -1254,9 +1264,9 @@ function submitBatch(){const {kind,vals:v}=B;if(kind==='valid'&&v.validP==='是'
     if(kind==='purchY'){r.o.purch='是';L('批量设为可采')}
     if(kind==='purchN'){r.o.purch='否';L('批量设为不可采')}
     if(kind==='vendor'){const e=ext(r.o);WAREHOUSES.forEach(w=>{if(v.vendor[w])e.vendor[w]=v.vendor[w]});L('批量设置默认供应商')}
-    if(kind==='over'){const e=ext(r.o);e.over=WAREHOUSES.map(w=>({wh:w,rate:v.over[w]}));L('批量设置入仓超收')}
+    if(kind==='over'){const e=ext(r.o);const chg=WAREHOUSES.filter(w=>overSet(w)&&overRate(r.o,w)!==String(+v.over[w])).map(w=>`${w} ${overRate(r.o,w)||'未设置'}${overRate(r.o,w)?'%':''} → ${+v.over[w]}%`);e.over=WAREHOUSES.filter(w=>overSet(w)||overRate(r.o,w)!=='').map(w=>({wh:w,rate:overSet(w)?+v.over[w]:overRate(r.o,w)}));L('批量设置入库超收：'+chg.join('；'))}
     if(kind==='qc'){const e=ext(r.o);if(v.fee!=='')e.fee=v.fee;if(v.rej!=='')e.rej=v.rej;L('批量设置质检扣点/拒收下限')}});
-  B.done=true;toast('批量修改完成');renderList();renderBatch()}
+  {const f=targets(kind);B.res.forEach((x,i)=>{if(f[i])x.cur=f[i].cur})}B.done=true;toast('批量修改完成');renderList();renderBatch()}
 
 /* ============ Excel 批量修改 ============ */
 const XCOLS=[['SPU 编码','定位用，不能改'],['商品中文名称','能改；校验同建品，原料名、成品名、SKU 名一起联动'],['商品英文名称','能改；校验同建品'],['商品别名','能改'],['产地 / 品牌 / 商品描述','能改'],['效期管理 / 保质期','能改；货品同步'],['保存条件 / 履约方式','不在这个模板里，仓库在「货品 › 仓库信息」维护'],['APP是否展示效期','能改'],
