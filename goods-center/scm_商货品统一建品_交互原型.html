@@ -1198,10 +1198,10 @@ function selOne(c,v){v?SEL.add(c):SEL.delete(c);renderSel();const all=filtered()
 function selAll(v){filtered().forEach(x=>v?SEL.add(x.spu):SEL.delete(x.spu));renderList()}
 function renderSel(){const n=SEL.size;$('selbar').style.display=n?'flex':'none';$('selbar').innerHTML=`已选 ${n} 个商品 <button class="lk" onclick="SEL.clear();renderList()">清空</button>`;renderDd()}
 const BATCH_SPU=[{k:'shelfOn',t:'批量上架'},{k:'shelfOff',t:'批量下架'},{k:'valid',t:'批量设置效期管理'},{k:'excel',t:'Excel 批量修改',free:true}];
-const BATCH_ITEM=[{k:'itemOn',t:'批量启用'},{k:'itemOff',t:'批量停用'},{k:'purchY',t:'批量设为可采'},{k:'purchN',t:'批量设为不可采'},{k:'vendor',t:'批量设置默认供应商'},{k:'over',t:'批量设置入库超收',free:true},{k:'qc',t:'批量设置质检扣点 / 拒收下限'}];
+const BATCH_ITEM=[{k:'itemOn',t:'批量启用'},{k:'itemOff',t:'批量停用'},{k:'purchY',t:'批量设为可采'},{k:'purchN',t:'批量设为不可采'},{k:'vendor',t:'批量设置默认供应商'},{k:'over',t:'批量设置入库超收',free:true},{k:'overX',t:'批量导入入库超收',free:true},{k:'qc',t:'批量设置质检扣点 / 拒收下限'}];
 const BATCH_WH=[{k:'wh',t:'批量设置仓库信息'}];
 const BATCH=[...BATCH_SPU,...BATCH_ITEM,...BATCH_WH];
-function ddHtml(list,tip,perm){return`<div class="g">${tip}${perm?'':'<br><span style="color:var(--r)">当前岗位没有这类权限</span>'}</div>`+list.map(b=>{const on=perm&&(SEL.size||b.free);return`<a class="${on?'':'dis'}" onclick="${on?(b.k==='excel'?'closeDd();openExcel()':`openBatch('${b.k}')`):''}">${b.t}</a>`}).join('')}
+function ddHtml(list,tip,perm){return`<div class="g">${tip}${perm?'':'<br><span style="color:var(--r)">当前岗位没有这类权限</span>'}</div>`+list.map(b=>{const on=perm&&(SEL.size||b.free);return`<a class="${on?'':'dis'}" onclick="${on?(b.k==='excel'?'closeDd();openExcel()':b.k==='overX'?'closeDd();openOverX()':`openBatch('${b.k}')`):''}">${b.t}</a>`}).join('')}
 function renderDd(){const ib=$('ddItem').querySelector('.btn');ib.disabled=SRC==='三方';ib.title=SRC==='三方'?'三方商品的货品由商家维护':'';const wb=$('btnWh');if(wb){wb.disabled=!canWh()||!SEL.size;wb.title=canWh()?(SEL.size?'':'先勾选商品'):'当前岗位没有仓库信息权限'}$('ddSpuMenu').innerHTML=ddHtml(BATCH_SPU,'作用于勾选商品下的 SPU / SKU（商品运营）',canSpu());$('ddItemMenu').innerHTML=ddHtml(BATCH_ITEM,SRC==='三方'?'三方商品的货品由商家维护，不在这里批量操作':'作用于勾选商品关联的货品、原料（采购）',canItem()&&SRC==='自营')}
 function closeDd(){['ddSpu','ddItem'].forEach(id=>{const d=$(id);if(d)d.classList.remove('on')})}
 function toggleDd(e,id){e.stopPropagation();const was=$(id).classList.contains('on');closeDd();if(!was)$(id).classList.add('on')}
@@ -1270,7 +1270,7 @@ function submitBatch(){const {kind,vals:v}=B;B.res=targets(kind);B.n=batchSpus(k
 
 /* ============ Excel 批量修改 ============ */
 const XCOLS=[['SPU 编码','定位用，不能改'],['商品中文名称','能改；校验同建品，原料名、成品名、SKU 名一起联动'],['商品英文名称','能改；校验同建品'],['商品别名','能改'],['产地 / 品牌 / 商品描述','能改'],['效期管理 / 保质期','能改；货品同步'],['保存条件 / 履约方式','不在这个模板里，仓库在「货品 › 仓库信息」维护'],['APP是否展示效期','能改'],
-  ['商品属性、库存单位、原料','不能改（建品后锁定）'],['SKU 售卖规格数量 / 单位、绑定货品','不能改；要换规格请在编辑里停用旧规格、新加规格'],['货品可采 / 启停用 / 默认供应商 / 质检','不在这个模板里，用「批量操作」']];
+  ['商品属性、库存单位、原料','不能改（建品后锁定）'],['SKU 售卖规格数量 / 单位、绑定货品','不能改；要换规格请在编辑里停用旧规格、新加规格'],['货品可采 / 启停用 / 默认供应商 / 入库超收 / 质检','不在这个模板里，用「批量操作」']];
 let X=null;
 function openExcel(){X={step:1};renderExcel()}
 function renderExcel(){$('bTitle').textContent='Excel 批量修改';const n=SEL.size||filtered().length;
@@ -1288,6 +1288,32 @@ function renderExcel(){$('bTitle').textContent='Excel 批量修改';const n=SEL.
     ${X.step===3?`<div class="fh">不通过的行不会导入，改好后可以单独再传一次。</div>`:''}`;
     $('bFt').innerHTML=X.step===3?`<button class="btn" onclick="X.step=2;renderExcel()">重新上传</button><button class="btn pr" onclick="X.step=4;toast('已导入 ${pass.length} 处修改');renderExcel()">只导入通过的 ${pass.length} 处</button>`:`<button class="btn pr" onclick="closeBatch()">完成</button>`}
   else $('bFt').innerHTML=`<button class="btn" onclick="closeBatch()">取消</button>`;
+  $('bBody').innerHTML=h;$('mask').classList.add('on');$('dwBatch').classList.add('on')}
+
+/* ============ 批量导入入库超收：一行一个货品，一个仓库一列；空着不修改 ============ */
+let OX=null;
+function openOverX(){B={kind:'over',vals:{over:{}},done:false};OX={step:1,n:targets('over').filter(x=>x.ref).length,spu:batchSpus('over').length,sel:SEL.size>0,rows:[]};renderOverX()}
+/* 上传后逐行校验；示例文件取列表里真实的货品，覆盖通过 / 没改动 / 各种不通过 */
+function overXUpload(){const seen={},it=[];SPUS.filter(s=>s.src==='自营').forEach(s=>{const o=s.attr==='标品'?s.std:rawBy(s.rawCode);if(o){const c=s.attr==='标品'?o.item:o.code;if(!seen[c]){seen[c]=1;it.push({c,name:s.attr==='标品'?s.name:o.name,o,ss:s.attr==='标品'?[s]:spusOfRaw(o.code)})}}});
+  const fin=SPUS.find(s=>s.src==='自营'&&s.attr!=='标品'&&s.skus.some(k=>k.item)),W=WAREHOUSES,cur=(x,w)=>overRate(x.o,w);
+  const f=[[it[0].c,'15','15'],[it[1].c,'15',''],[it[2].c,'20','15'],[it[3].c,cur(it[3],W[0]),cur(it[3],W[1])],[it[4].c,'120','15'],[it[5].c,'15%左右','15'],[it[6].c,'15','15'],[it[6].c,'20','20'],['item209901010001','15','15'],[fin.skus.find(k=>k.item).item,'15','15']];
+  const at=c=>f.map((y,i)=>y[0]===c?i+2:0).filter(Boolean);OX.rows=f.map(([c,...v],i)=>{const x=it.find(y=>y.c===c),r={r:i+2,c,v,x,name:x?x.name:'—',err:'',same:false};
+    if(at(c).length>1)r.err=`货品编码重复（第 ${at(c).join('、')} 行）`;
+    if(!r.err&&!x){const s=SPUS.find(s=>s.attr!=='标品'&&s.skus.some(k=>k.item===c));if(s){r.name=skuNameOf(s,s.skus.find(k=>k.item===c));r.err='原料做的成品不可采，请改对应的原料'}else r.err='货品编码不存在'}
+    if(!r.err){const b=W.filter((w,j)=>v[j]!==''&&!(/^\d+$/.test(v[j])&&+v[j]<=99));if(b.length)r.err=b.join('、')+'：要填 0～99 的整数'}
+    if(!r.err)r.same=W.every((w,j)=>v[j]===''||String(+v[j])===cur(x,w));
+    r.diff=W.map((w,j)=>{const a=x?cur(x,w):'',t=a===''?'':a+'%';return v[j]===''?(t||'—'):!r.err&&String(+v[j])===a?t:`${t?t+' → ':''}<b>${esc(v[j])}${/^\d+$/.test(v[j])?'%':''}</b>`});return r});
+  OX.step=3;renderOverX()}
+function overXSubmit(){const ok=OX.rows.filter(r=>!r.err&&!r.same);ok.forEach(r=>{const e=ext(r.x.o),chg=[];e.over=WAREHOUSES.map((w,j)=>{const a=overRate(r.x.o,w);if(r.v[j]!==''&&String(+r.v[j])!==a)chg.push(`${w} ${a===''?'未设置':a+'%'} → ${+r.v[j]}%`);return{wh:w,rate:r.v[j]===''?a:+r.v[j]}}).filter(y=>y.rate!=='');r.x.ss.forEach(s=>log(s,'货品',r.c,'批量导入入库超收：'+chg.join('；')))});
+  OX.step=4;toast(`已修改 ${ok.length} 个货品`);renderList();renderOverX()}
+function renderOverX(){$('bTitle').textContent='货品 · 批量导入入库超收';const W=WAREHOUSES,R=OX.rows,ok=R.filter(r=>!r.err&&!r.same).length,bad=R.filter(r=>r.err).length;
+  let h=`<div class="stepbar">${['① 下载模板','② 上传文件','③ 校验预览','④ 完成'].map((t,i)=>`<span class="${OX.step===i+1?'on':''}">${t}</span>`).join('')}</div>`;
+  if(OX.step===1)h+=`<div class="sec"><div class="sec-hd">导出范围</div><div class="sec-bd">${OX.sel?'按勾选':'没勾选时按当前筛选'}导出 ${OX.spu} 个商品的 ${OX.n} 个货品<div style="margin-top:10px"><button class="btn pr" onclick="toast('已下载 入库超收批量导入.xlsx');OX.step=2;renderOverX()">下载模板</button> <button class="btn" onclick="OX.step=2;renderOverX()">已有文件，直接上传</button></div></div></div>
+    <div class="sec"><div class="sec-hd">模板列</div><div class="sec-bd" style="padding:0"><table><thead><tr><th style="width:280px">列</th><th>说明</th></tr></thead><tbody><tr><td>货品编码</td><td>定位用，不能改</td></tr><tr><td>货品名称</td><td>只供查看，不导入</td></tr>${W.map(w=>`<tr><td>${w} 超收比例(%)</td><td>已带出当前值；填 0～99 的整数，空着不修改</td></tr>`).join('')}</tbody></table></div></div>`;
+  if(OX.step===2)h+=`<div class="sec"><div class="sec-hd">上传</div><div class="sec-bd"><div class="up" style="width:100%;height:110px" onclick="overXUpload()">＋ 选择文件（.xlsx，最多 10,000 行）</div><div class="fh" style="margin-top:6px">表头被改动时整份文件不能导入</div></div></div>`;
+  if(OX.step>=3)h+=`<div class="sec"><div class="sec-hd">${OX.step===3?'校验结果':'导入结果'}<span class="tip">共 ${R.length} 行，${OX.step===3?'将修改':'已修改'} ${ok}，没有改动 ${R.length-ok-bad}，不通过 ${bad}</span></div><div class="sec-bd" style="padding:0;overflow-x:auto"><table><thead><tr><th>行号</th><th>货品编码</th><th>货品名称</th>${W.map(w=>`<th style="white-space:nowrap">${w}</th>`).join('')}<th>${OX.step===3?'校验':'结果'}</th></tr></thead><tbody>${R.map(r=>`<tr><td>${r.r}</td><td class="mono">${r.c}</td><td>${esc(r.name)}</td>${r.diff.map(d=>`<td style="white-space:nowrap">${d}</td>`).join('')}<td class="${r.err?'res-err':r.same?'res-skip':'res-ok'}">${r.err||(r.same?'没有改动':OX.step===3?'通过':'✓ 已修改')}</td></tr>`).join('')}</tbody></table></div></div>`;
+  const dl=bad?`<button class="btn" onclick="toast('已下载 入库超收导入_不通过.xlsx')">下载不通过的 ${bad} 行</button>`:'';
+  $('bFt').innerHTML=OX.step===3?`${dl}<button class="btn" onclick="OX.step=2;renderOverX()">重新上传</button><button class="btn pr" ${ok?'':'disabled'} onclick="overXSubmit()">只导入通过的 ${ok} 行</button>`:OX.step===4?`${dl}<button class="btn pr" onclick="closeBatch()">完成</button>`:`<button class="btn" onclick="closeBatch()">取消</button>`;
   $('bBody').innerHTML=h;$('mask').classList.add('on');$('dwBatch').classList.add('on')}
 
 document.querySelectorAll('.fi.more').forEach(e=>e.style.display='none');$('qCat').innerHTML='<option value="">全部</option>'+CATS.map(g=>`<optgroup label="${g.g}">`+g.items.map(c=>`<option value="${c}">${g.g} / ${c}</option>`).join('')+'</optgroup>').join('');
